@@ -71,7 +71,7 @@ function installCard() {
     h('div', { class: 'spread' },
       h('div', {}, h('b', {}, 'Install Feedessa'), h('div', { class: 'small muted' }, 'Open it like an app, straight from your home screen.')),
       h('div', { class: 'row' },
-        h('button', { class: 'btn small gold', onclick: async () => { if (!deferredInstall) return; deferredInstall.prompt(); await deferredInstall.userChoice.catch(() => null); deferredInstall = null; card.remove(); } }, 'Install'),
+        h('button', { class: 'btn small accent', onclick: async () => { if (!deferredInstall) return; deferredInstall.prompt(); await deferredInstall.userChoice.catch(() => null); deferredInstall = null; card.remove(); } }, 'Install'),
         h('button', { class: 'link small', 'aria-label': 'Not now', onclick: () => { try { localStorage.setItem('fd-install-dismissed', '1'); } catch { /* */ } card.remove(); } }, 'Not now'))));
   const show = () => card.classList.remove('hidden');
   if (deferredInstall) show(); else document.addEventListener('feedessa:installable', show, { once: true });
