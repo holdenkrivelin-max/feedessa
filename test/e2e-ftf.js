@@ -74,7 +74,7 @@ const CAMERA = () => {
   try {
     const maya = await person('ftfmaya', 'Maya Chen');
     const jo = await person('ftfjo', 'Jo Park');
-    await jo.evaluate(async () => { const fd = new FormData(); fd.set('body', 'Cortado and a croissant before work'); fd.set('category', 'food'); const r = await fetch('/api/posts', { method: 'POST', body: fd }); await r.json(); });
+    await jo.evaluate(async () => { const fd = new FormData(); fd.set('body', 'Cortado and a croissant before work'); fd.set('category', 'food'); const r = await fetch('/api/posts', { method: 'POST', body: fd }); const j = await r.json(); if (!r.ok) throw new Error('post failed ' + r.status + ' ' + JSON.stringify(j)); });
 
     // ---------- capture → Feed the Feed (from the capture result) ----------
     const cap = await sharp({ create: { width: 300, height: 220, channels: 3, background: '#3b2f2a' } }).jpeg().toFile(path.join(TMP, 'cup.jpg'));
@@ -87,7 +87,7 @@ const CAMERA = () => {
     await maya.waitForSelector('text=Captured ✓');
     await maya.locator('.sheet').getByRole('button', { name: /Feed the Feed/ }).click();
     await maya.waitForURL(/#\/ftf\?post=\d+/); await maya.waitForSelector('.ff-sec');
-    const ftfText = await maya.locator('main, #app').first().innerText();
+    const ftfText = await maya.locator('main').first().evaluate((e) => e.textContent); // textContent: .post uses content-visibility:auto, which hides off-screen text from innerText
     assert.ok(/Coffee/.test(ftfText), 'Coffee topic'); assert.ok(/Why this is related/.test(ftfText)); assert.ok(/Jo Park/.test(ftfText), 'a real person who posts about it');
     assert.ok(/Cortado and a croissant/.test(ftfText), 'newest related post');
     assert.equal(await maya.locator('.ff-sec').first().getByRole('button', { name: /^Follow/ }).count() > 0, true);
@@ -115,7 +115,7 @@ const CAMERA = () => {
     await shot(maya, 'tag-sheet');
     await maya.getByRole('button', { name: 'Tag it', exact: true }).click();
     await maya.waitForURL(/#\/tag\/\d+/); await maya.waitForSelector('.ff-around .ff-pcard', { timeout: 15000 });
-    const prod = await maya.locator('main, #app').first().innerText();
+    const prod = await maya.locator('main').first().evaluate((e) => e.textContent);
     assert.ok(/Nutella/.test(prod) && /Open Food Facts/.test(prod) && /Around here/.test(prod) && /Chapon|Chocolaterie|chocolaterie|Dayou/.test(prod), prod.slice(0, 600));
     assert.ok(/Independent/.test(prod), 'independent badge on a place without brand tags');
     await maya.locator('.ff-around').getByRole('tab', { name: 'List', exact: true }).click(); await maya.waitForSelector('.ff-plist');
