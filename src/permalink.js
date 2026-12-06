@@ -31,7 +31,10 @@ function page({ status = 200, title, description, canonical, image, body }) {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0b2e1f">
+  <meta name="theme-color" content="#0a0710">
+  <meta name="color-scheme" content="dark">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <style>html,body{background:#0a0710;color-scheme:dark}</style>
   <title>${esc(title)}</title>
   <meta name="description" content="${esc(desc)}">
   <link rel="canonical" href="${esc(url)}">
@@ -77,7 +80,7 @@ module.exports = (app) => {
       body: `<p class="kicker">Permalink</p>
         <h1>This post isn’t available</h1>
         <p class="muted">It may have been deleted, or the link might be wrong.</p>
-        <p class="permalink-cta"><a class="btn gold" href="/">Back to Feedessa</a></p>`,
+        <p class="permalink-cta"><a class="btn accent" href="/">Back to Feedessa</a></p>`,
     })(req, res);
 
     if (!id) return miss();
@@ -109,7 +112,7 @@ module.exports = (app) => {
           </div>
           <p class="muted" style="margin:.8rem 0 0">Post content stays in Feedessa, for people who follow the source. Sign up to follow ${esc(at)} and see their posts in your feed — never an algorithm.</p>
         </div>
-        <p class="permalink-cta"><a class="btn gold block" href="/#/auth">Join Feedessa to follow</a></p>
+        <p class="permalink-cta"><a class="btn accent block" href="/#/auth">Join Feedessa to follow</a></p>
         <p class="center small"><a href="/#/tour">See how Feedessa works</a></p>`,
     })(req, res);
   }));
