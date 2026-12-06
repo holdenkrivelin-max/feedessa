@@ -38,7 +38,7 @@ function authPage() {
   draw();
   mount(h('div', { class: 'landing' }, h('div', { class: 'inner' },
     fullLogo(),
-    h('h1', { class: 'tagline', style: 'color:var(--gold);font-size:1.2rem;font-weight:400' }, 'Your Interests. Your Feed. Nothing Else.'),
+    h('h1', { class: 'tagline', style: 'color:var(--gold);font-size:1.2rem;font-weight:400' }, 'Your Interests. Your Feed.'),
     panel,
     h('p', { class: 'center small', style: 'color:#b9c7bd;margin-top:1.2rem' }, 'A feed built only from what you follow. No algorithm. No trending pile. No fake activity.'),
     h('p', { class: 'center small', style: 'color:#8aa08f' }, h('span', { class: 'eona' }, eonaFace(), 'Powered by Eona OS')))));
@@ -61,7 +61,7 @@ async function onboardingPage(params) {
         return h('button', { class: 'catcard' + (on ? ' on' : ''), 'aria-pressed': String(on), type: 'button', onclick: () => { on ? picked.delete(c.id) : picked.add(c.id); draw(); } }, c.name, on && h('span', { class: 'tick' }, '✓'));
       }));
       draw();
-      main.replaceChildren(stepsBar(1), h('h1', {}, `Welcome, ${F.me.user.displayName}`), h('p', { class: 'tagline' }, 'Your Interests. Your Feed. Nothing Else.'),
+      main.replaceChildren(stepsBar(1), h('h1', {}, `Welcome, ${F.me.user.displayName}`), h('p', { class: 'tagline' }, 'Your Interests. Your Feed.'),
         h('p', {}, 'Pick the interests that matter to you. Picking only tells Feedessa where to show you creators and subjects to browse — ', h('b', {}, 'it never fills your feed.'), ' Your feed shows only what you choose to follow.'),
         grid, err,
         h('button', { class: 'btn gold block', style: 'margin-top:1rem', onclick: async (e) => {

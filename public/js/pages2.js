@@ -314,7 +314,7 @@ async function notificationsPage() {
 }
 
 function aboutPage() {
-  const body = [h('h1', {}, 'About Feedessa'), h('p', { class: 'tagline' }, 'Your Interests. Your Feed. Nothing Else.'),
+  const body = [h('h1', {}, 'About Feedessa'), h('p', { class: 'tagline' }, 'Your Interests. Your Feed.'),
     h('p', {}, 'Feedessa is a personal feed built only from what you choose to follow. There is no algorithm deciding what you see, no trending pile, and no fake activity. Your feed is newest-first, from creators, publishers, subjects, communities and categories you follow — and nothing else.'),
     h('div', { class: 'card' }, h('b', {}, 'Our promises'), h('ul', {}, h('li', {}, 'Nothing enters your feed unless you follow its source.'), h('li', {}, 'Every control — interests, hidden topics, sources, notifications — is yours and reversible.'), h('li', {}, 'Becka, your helper, only proposes. She changes nothing without your tap.'), h('li', {}, 'Everything you capture feeds the feed — only for people who follow you, the subject or the category.'), h('li', {}, 'Photo locations are stripped from uploads; coordinates are only saved if you choose.'))),
     h('p', { class: 'center muted small', style: 'margin-top:1.4rem' }, h('span', { class: 'eona' }, eonaFace(), 'Powered by Eona OS'))];

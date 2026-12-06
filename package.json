@@ -1,7 +1,7 @@
 {
   "name": "feedessa",
   "version": "0.1.0",
-  "description": "Feedessa - Your Interests. Your Feed. Nothing Else. A follow-built, never-algorithmic personal feed.",
+  "description": "Feedessa - Your Interests. Your Feed. A follow-built, never-algorithmic personal feed.",
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",

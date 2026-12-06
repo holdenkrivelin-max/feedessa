@@ -1,6 +1,6 @@
 # Feedessa
 
-**Your Interests. Your Feed. Nothing Else.**
+**Your Interests. Your Feed.**
 
 A personal feed that is *follow-built, never algorithmic*. Your home feed shows posts only from the creators, publishers,
 subjects, communities and (optionally) whole categories **you** follow — newest first. No trending pile, no injected
