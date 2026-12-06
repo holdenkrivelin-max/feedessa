@@ -88,8 +88,8 @@ class Client {
       jobs.start({ concurrency: 1, idleMs: 100 }); await sleep(400); await jobs.stop();
       assert.equal((await dbm.db.get("SELECT COUNT(*) AS n FROM jobs WHERE type = 'test.count'")).n, 0);
     });
-    await t('migration 010 is idempotent (re-running it is a no-op)', async () => {
-      const sql = fs.readFileSync(path.join(__dirname, '..', 'migrations', '010_scale.sql'), 'utf8');
+    await t('migration 009 is idempotent (re-running it is a no-op)', async () => {
+      const sql = fs.readFileSync(path.join(__dirname, '..', 'migrations', '009_scale.sql'), 'utf8');
       await dbm.getPool().query(sql); await dbm.getPool().query(sql);
     });
     await dbm.close();

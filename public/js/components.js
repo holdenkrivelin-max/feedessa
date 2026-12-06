@@ -190,7 +190,7 @@ function postCard(p, { onRemove, nested = false } = {}) {
   card.append(tags);
   if (p.center) card.append(centerBox(p, nested));
 
-  const likeBtn = h('button', { 'aria-pressed': String(p.liked), 'aria-label': 'Like' }, icon('heart'), h('span', { class: 'n-likes' }, String(p.likes)));
+  const likeBtn = h('button', { 'aria-pressed': String(p.liked), title: 'Like' }, icon('heart'), h('span', { class: 'n-likes' }, String(p.likes)));
   const paintLike = () => { likeBtn.classList.toggle('on', p.liked); likeBtn.setAttribute('aria-pressed', String(p.liked)); likeBtn.lastChild.textContent = String(p.likes); };
   paintLike();
   let likeBusy = false;
@@ -205,7 +205,7 @@ function postCard(p, { onRemove, nested = false } = {}) {
     } catch (e) { p.liked = before.liked; p.likes = before.likes; paintLike(); toast(e.message); }
     likeBusy = false;
   });
-  const cBtn = h('button', { 'aria-label': 'Comments' }, icon('chat'), h('span', { class: 'n-comments' }, String(p.comments)));
+  const cBtn = h('button', { title: 'Comments' }, icon('chat'), h('span', { class: 'n-comments' }, String(p.comments)));
   const saveBtn = h('button', { 'aria-pressed': String(p.saved) }, icon('bookmark'), h('span', {}, p.saved ? 'Saved' : 'Save'));
   saveBtn.classList.toggle('on', p.saved);
   const paintSave = () => { saveBtn.classList.toggle('on', p.saved); saveBtn.setAttribute('aria-pressed', String(p.saved)); saveBtn.lastChild.textContent = p.saved ? 'Saved' : 'Save'; };

@@ -33,7 +33,7 @@ module.exports = (app) => {
     EXISTS(SELECT 1 FROM follows f WHERE f.user_id = @me AND f.target_type='community' AND f.target_id = co.id) AS following`;
   const subjShape = (s) => ({ id: s.id, slug: s.slug, name: s.name, categorySlug: s.categorySlug, categoryName: s.categoryName, followers: s.followers, following: !!s.following });
   const commShape = (c) => ({ id: c.id, name: c.name, description: c.description, categorySlug: c.categorySlug, categoryName: c.categoryName, followers: c.followers, following: !!c.following });
-  // Single expressions so the pg_trgm GIN indexes from migration 010 can serve them.
+  // Single expressions so the pg_trgm GIN indexes from migration 009 can serve them.
   const SEARCH_USER = "AND (u.username || ' ' || u.display_name || ' ' || u.bio) LIKE @like ESCAPE '\\'";
 
   async function lists(me, catId, searching = false, like = '') {

@@ -1,4 +1,4 @@
-// Live updates over Server-Sent Events, fed by Postgres LISTEN/NOTIFY (triggers in migration 010).
+// Live updates over Server-Sent Events, fed by Postgres LISTEN/NOTIFY (triggers in migration 009).
 // Works on free hosting: one extra DB connection per app instance, plain HTTP streaming to browsers.
 // Every instance listens, so it scales horizontally with no broker. Turn off with REALTIME=off; clients then
 // fall back to polling /api/feed/updates. Note: LISTEN needs a session-mode connection (Supabase *Session*

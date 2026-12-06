@@ -160,6 +160,7 @@ module.exports = (app) => {
       if (scope === 'controls' || scope === 'all') for (const tb of ['hidden_topics', 'feed_prefs', 'notification_prefs', 'becka_dismissals', 'search_queries', 'becka_hidden_signals']) await t.run(`DELETE FROM ${tb} WHERE user_id = ?`, [uid]);
       if (scope === 'interests' || scope === 'all') await t.run('DELETE FROM user_interests WHERE user_id = ?', [uid]);
       if (scope === 'all') await t.run('DELETE FROM follows WHERE user_id = ?', [uid]);
+      await t.run('DELETE FROM becka_cache WHERE user_id = ?', [uid]); // the Becka badge count must not outlive a reset
     });
     res.json({ ok: true, ...(await controlPayload(uid)) });
   }));

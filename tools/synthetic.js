@@ -76,7 +76,7 @@ async function seed(db, { users = 20000, posts = 400000, likes = 600000, comment
     await db.exec(`WITH u AS (SELECT array_agg(id ORDER BY id) a FROM users WHERE username LIKE 'zz\\_synth\\_%'), p AS (SELECT min(id) lo, max(id) hi FROM posts)
       INSERT INTO saved_posts (user_id, post_id, created_at)
       SELECT DISTINCT ON (u.a[i], pid) u.a[i], pid, to_char(now() - (k || ' minutes')::interval, 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')
-      FROM u, p, generate_series(1, ${heavy}) i, generate_series(1, 200) k, LATERAL (SELECT p.lo + floor(random() * (p.hi - p.lo + 1))::int AS pid) x
+      FROM u, p, generate_series(1, ${heavy}) i, generate_series(1, 200) k, LATERAL (SELECT p.lo + floor(random() * (p.hi - p.lo + 1))::int + 0 * k AS pid) x -- 0*k: re-evaluate per row
       ON CONFLICT DO NOTHING`);
     await db.exec(`WITH u AS (SELECT array_agg(id ORDER BY id) a FROM users WHERE username LIKE 'zz\\_synth\\_%')
       INSERT INTO notifications (user_id, type, actor_id)

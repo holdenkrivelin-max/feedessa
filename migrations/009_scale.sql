@@ -1,4 +1,4 @@
--- 010: scale-ready schema. Idempotent: safe to re-run, safe on Supabase (no superuser needed except the
+-- 009: scale-ready schema. Idempotent: safe to re-run, safe on Supabase (no superuser needed except the
 -- optional pg_trgm extension, which is skipped with a NOTICE when it can't be created).
 
 -- ---------- denormalized counters (kept exact by row-level triggers) ----------

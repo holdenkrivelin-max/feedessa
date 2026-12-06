@@ -1,0 +1,34 @@
+# CI for a private repo: one short Linux job (Actions minutes are metered on private repos), no secrets needed.
+# Tests start their own throwaway Postgres from the embedded-postgres devDependency, so no service container.
+name: CI
+on:
+  push:
+    branches: [master, scale]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CI: "1"
+      LOG_LEVEL: error
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Syntax check
+        run: for f in $(git ls-files 'src/*.js' 'src/**/*.js' 'tools/*.js' 'test/*.js' 'public/js/*.js' 'public/sw.js'); do node --check "$f" || exit 1; done
+      - name: Tests (API, scale, bug sweep)
+        run: npm test
+      - name: Dependency audit (production deps, high+)
+        run: npm audit --omit=dev --audit-level=high
+        continue-on-error: true

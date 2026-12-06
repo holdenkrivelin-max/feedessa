@@ -59,8 +59,12 @@ With no `DATABASE_URL` set (development only) the app starts a local throw-away-
 Or point it at any Postgres: `DATABASE_URL=postgres://user:pass@host/db npm start`.
 
 ```bash
-npm test             # API + security tests (own temp Postgres, mock Supabase Storage, mock geocoder/vision)
+npm test             # API + security, scale (queue, pagination, rate limits, SSE, caching) and bug-sweep suites (own temp Postgres)
 npm run e2e          # Playwright phone-viewport end-to-end run + screenshots (needs Chrome; CHROME=/path, SHOTS=/dir)
+npm run migrate      # apply pending migrations and exit (or let the server do it on boot; MIGRATE_ON_BOOT=0 to stop that)
+npm run worker       # standalone background-job worker (set JOBS_WORKER=0 on the web service when you run this)
+npm run explain      # EXPLAIN ANALYZE the hot queries on a throwaway DB of synthetic rows -> perf/EXPLAIN.md
+npm run loadtest     # autocannon against the real server on a throwaway DB of synthetic rows -> perf/LOADTEST.md
 npm run reset-db     # delete every user/post (schema + the 10 categories stay)
 ```
 
@@ -87,6 +91,7 @@ npm run reset-db     # delete every user/post (schema + the 10 categories stay)
 | `DATABASE_SSL` | no | `off` for a Postgres without SSL |
 | `DATABASE_POOL_MAX` | no | Default `8` (Supabase free pooler allows ~15 clients) |
 | `DATA_DIR`, `UPLOAD_DIR` | dev only | Local dev data / media folders. Not used in production |
+| Scale knobs | no | Logging, rate limits, job worker, realtime, media variants, timeouts: see `.env.example` and [SCALING.md](SCALING.md#knobs). Defaults suit one free instance |
 
 If any of `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_BUCKET` is missing, media is saved on local disk —
 fine for development, **not** for Render's free tier (its disk is wiped on every restart).
@@ -159,3 +164,12 @@ size limits + metadata stripping, media only for signed-in users, parameterized 
 
 No password reset / email verification / account deletion yet; rate limits are per-instance; Capture isn't shown during
 onboarding (before an account is set up); the Eona OS "Face" is a simple placeholder glyph until the real symbol is supplied.
+
+## Scaling
+
+The app is stateless (sessions, rate limits and background jobs live in Postgres; media in Supabase Storage), so it runs
+as many instances as you like. It has keyset pagination, trigger-maintained counters, full-text + trigram search, a
+Postgres `SKIP LOCKED` job queue, live updates over SSE (Postgres LISTEN/NOTIFY, with a polling fallback), WebP/AVIF image
+variants, and an installable offline-capable PWA. Health checks: `/healthz` (liveness) and `/readyz` (database, realtime,
+jobs). Architecture, measured query times and load numbers, free-tier limits and the paid upgrade path are in
+**[SCALING.md](SCALING.md)**. CI (`.github/workflows/ci.yml`) runs every test suite on each push and pull request.
