@@ -1,5 +1,14 @@
 // Discover, Search, Following manager, categories/subjects/communities, profiles, follows.
 const { db, bad, wrap, slugify, cleanName, publicUser, likeEsc, notify, intParam, MAX_ID, POST_SELECT, shapeRows, feedPrefs, nowIso } = require('../lib');
+const { features } = require('../db');
+const { z, validate, id: idSchema, before: beforeSchema } = require('../validate');
+const jobs = require('../jobs');
+const log = require('../log');
+
+const FOLLOW_LIMIT = Number(process.env.FOLLOW_LIMIT) || 2000; // bounds feed fan-out per user
+const pageQuery = validate({ query: z.looseObject({ before: beforeSchema }) });
+// Full-text query from user input: letters/digits only, each term prefix-matched ("sour" finds "sourdough").
+const tsQuery = (q) => q.split(/\s+/).map((t) => t.replace(/[^\p{L}\p{N}_]/gu, '')).filter(Boolean).slice(0, 8).map((t) => t.toLowerCase() + ':*').join(' & ');
 
 module.exports = (app) => {
   const auth = app.locals.auth;
@@ -24,7 +33,8 @@ module.exports = (app) => {
     EXISTS(SELECT 1 FROM follows f WHERE f.user_id = @me AND f.target_type='community' AND f.target_id = co.id) AS following`;
   const subjShape = (s) => ({ id: s.id, slug: s.slug, name: s.name, categorySlug: s.categorySlug, categoryName: s.categoryName, followers: s.followers, following: !!s.following });
   const commShape = (c) => ({ id: c.id, name: c.name, description: c.description, categorySlug: c.categorySlug, categoryName: c.categoryName, followers: c.followers, following: !!c.following });
-  const SEARCH_USER = "AND (u.username LIKE @like ESCAPE '\\' OR u.display_name LIKE @like ESCAPE '\\' OR u.bio LIKE @like ESCAPE '\\')";
+  // Single expressions so the pg_trgm GIN indexes from migration 010 can serve them.
+  const SEARCH_USER = "AND (u.username || ' ' || u.display_name || ' ' || u.bio) LIKE @like ESCAPE '\\'";
 
   async function lists(me, catId, searching = false, like = '') {
     const p = { me, cat: catId || 0, like };
@@ -39,7 +49,7 @@ module.exports = (app) => {
       subjects: (await db.all(`SELECT ${SUBJ_COLS} FROM interests s JOIN interests c ON c.id = s.parent_id
         WHERE s.kind='subject' AND (@cat = 0 OR c.id = @cat) ${searching ? "AND s.name LIKE @like ESCAPE '\\'" : ''} ORDER BY lower(s.name) LIMIT 60`, p)).map(subjShape),
       communities: (await db.all(`SELECT ${COMM_COLS} FROM communities co JOIN interests c ON c.id = co.category_id
-        WHERE (@cat = 0 OR c.id = @cat) ${searching ? "AND (co.name LIKE @like ESCAPE '\\' OR co.description LIKE @like ESCAPE '\\')" : ''} ORDER BY lower(co.name) LIMIT 60`, p)).map(commShape),
+        WHERE (@cat = 0 OR c.id = @cat) ${searching ? "AND (co.name || ' ' || co.description) LIKE @like ESCAPE '\\'" : ''} ORDER BY lower(co.name) LIMIT 60`, p)).map(commShape),
     };
   }
 
@@ -105,11 +115,11 @@ module.exports = (app) => {
     catch (e) { if (e.code === '23505') return bad(res, 'That community already exists in this category.', 409); throw e; }
     res.json({ community: { id, name: nm, description: desc, categorySlug: cat.slug, categoryName: cat.name, followers: 0, following: false } });
   }));
-  app.get('/api/communities/:id', auth, wrap(async (req, res) => {
+  app.get('/api/communities/:id', auth, validate({ params: z.object({ id: idSchema }) }), pageQuery, wrap(async (req, res) => {
     const me = req.user.id;
-    const c = await db.get(`SELECT ${COMM_COLS} FROM communities co JOIN interests c ON c.id = co.category_id WHERE co.id = @id`, { me, id: intParam(req.params.id) });
+    const c = await db.get(`SELECT ${COMM_COLS} FROM communities co JOIN interests c ON c.id = co.category_id WHERE co.id = @id`, { me, id: req.params.id });
     if (!c) return bad(res, 'Community not found.', 404);
-    const before = intParam(req.query.before) || MAX_ID;
+    const before = req.valid.query.before;
     const rows = await db.all(`${POST_SELECT} WHERE p.community_id = @cid AND p.id < @before ORDER BY p.id DESC LIMIT 21`, { me, cid: c.id, before });
     const posts = await shapeRows(rows.slice(0, 20), me);
     res.json({ community: commShape(c), posts, next: rows.length > 20 ? posts[posts.length - 1].id : null });
@@ -121,11 +131,11 @@ module.exports = (app) => {
     if (!u) return bad(res, 'No creator with that username.', 404);
     res.json({ user: userCard(u, req.user.id) });
   }));
-  app.get('/api/users/:username', auth, wrap(async (req, res) => {
+  app.get('/api/users/:username', auth, pageQuery, wrap(async (req, res) => {
     const me = req.user.id;
-    const u = await db.get(`SELECT u.*, ${USER_FOLLOW} FROM users u WHERE lower(u.username) = lower(@un)`, { me, un: req.params.username });
+    const u = await db.get(`SELECT u.*, ${USER_FOLLOW} FROM users u WHERE lower(u.username) = lower(@un)`, { me, un: String(req.params.username).slice(0, 40) });
     if (!u) return bad(res, 'No such user.', 404);
-    const before = intParam(req.query.before) || MAX_ID;
+    const before = req.valid.query.before;
     const capOnly = req.query.captures === '1';
     const rows = await db.all(`${POST_SELECT} WHERE p.user_id = @uid ${capOnly ? 'AND p.is_capture' : ''} AND p.id < @before ORDER BY p.id DESC LIMIT 21`, { me, uid: u.id, before });
     const posts = await shapeRows(rows.slice(0, 20), me);
@@ -148,58 +158,43 @@ module.exports = (app) => {
     if (!FOLLOW_TYPES.includes(type) || !Number.isInteger(id) || id < 1 || id > MAX_ID) return bad(res, 'Invalid follow target.');
     if (!(await db.get(TARGETS[type], [id]))) return bad(res, 'That does not exist.', 404);
     if (type === 'user' && id === req.user.id) return bad(res, "You can't follow yourself — your own posts always show in your feed.");
+    if ((await db.get('SELECT COUNT(*) AS n FROM follows WHERE user_id = ?', [req.user.id])).n >= FOLLOW_LIMIT) return bad(res, `You can follow up to ${FOLLOW_LIMIT} sources. Unfollow something first.`, 409);
+    // INSERT ... ON CONFLICT DO NOTHING is atomic: double taps / parallel requests create one row, one notification.
     const r = await db.run('INSERT OR IGNORE INTO follows (user_id, target_type, target_id) VALUES (?,?,?)', [req.user.id, type, id]);
     if (r.changes && type === 'user') await notify(id, 'follow', req.user.id);
+    if (r.changes) jobs.enqueue('becka.refresh', { userId: req.user.id }, { dedupeKey: 'becka:' + req.user.id, delayMs: 2000, maxAttempts: 2 }).catch(() => {});
     res.json({ ok: true });
   }));
   app.delete('/api/follows', auth, wrap(async (req, res) => {
     const { type, id } = req.body || {};
-    if (!FOLLOW_TYPES.includes(type) || !Number.isInteger(id)) return bad(res, 'Invalid follow target.');
-    await db.run('DELETE FROM follows WHERE user_id=? AND target_type=? AND target_id=?', [req.user.id, type, id]);
+    if (!FOLLOW_TYPES.includes(type) || !Number.isInteger(id) || id < 1 || id > MAX_ID) return bad(res, 'Invalid follow target.');
+    const r = await db.run('DELETE FROM follows WHERE user_id=? AND target_type=? AND target_id=?', [req.user.id, type, id]);
+    if (r.changes) jobs.enqueue('becka.refresh', { userId: req.user.id }, { dedupeKey: 'becka:' + req.user.id, delayMs: 2000, maxAttempts: 2 }).catch(() => {});
     res.json({ ok: true });
   }));
 
   // ---------- Following manager ----------
   app.get('/api/following', auth, wrap(async (req, res) => {
     const me = req.user.id;
-    const f = (type) => db.all('SELECT target_id AS id, created_at FROM follows WHERE user_id=? AND target_type=? ORDER BY created_at DESC, id DESC', [me, type]);
-    const lastAt = (col, id) => db.get(`SELECT MAX(created_at) AS t, COUNT(*) AS n FROM posts WHERE ${col} = ?`, [id]); // col is a fixed literal below
-    const users = [];
-    for (const r of await f('user')) {
-      const u = await db.get('SELECT * FROM users WHERE id = ?', [r.id]);
-      const l = await lastAt('user_id', r.id);
-      users.push({ ...userCard({ ...u, following: true }, me), since: r.created_at, lastPostAt: l.t, posts: l.n });
-    }
-    const subjects = [];
-    for (const r of await f('subject')) {
-      const s = await db.get(`SELECT ${SUBJ_COLS} FROM interests s JOIN interests c ON c.id = s.parent_id WHERE s.id = @id`, { me, id: r.id });
-      const l = await lastAt('subject_id', r.id);
-      subjects.push({ ...subjShape(s), since: r.created_at, lastPostAt: l.t, posts: l.n });
-    }
-    const communities = [];
-    for (const r of await f('community')) {
-      const c = await db.get(`SELECT ${COMM_COLS} FROM communities co JOIN interests c ON c.id = co.category_id WHERE co.id = @id`, { me, id: r.id });
-      const l = await lastAt('community_id', r.id);
-      communities.push({ ...commShape(c), since: r.created_at, lastPostAt: l.t, posts: l.n });
-    }
-    const categories = [];
-    for (const r of await f('category')) {
-      const c = await db.get('SELECT id, slug, name FROM interests WHERE id = ?', [r.id]);
-      const l = await lastAt('category_id', r.id);
-      categories.push({ ...c, since: r.created_at, lastPostAt: l.t, posts: l.n });
-    }
-    const centers = [];
-    for (const r of await f('center')) {
-      const c = await db.get('SELECT id, name FROM centers WHERE id = ?', [r.id]);
-      if (!c) continue;
-      const l = await lastAt('center_id', r.id);
-      centers.push({ ...c, since: r.created_at, lastPostAt: l.t, posts: l.n });
-    }
+    // One set-based query per follow type (this used to issue 2 queries per followed source).
+    const last = (col, ref) => `(SELECT pp.created_at FROM posts pp WHERE pp.${col} = ${ref} ORDER BY pp.id DESC LIMIT 1) AS "lastPostAt",
+      (SELECT COUNT(*) FROM posts pp WHERE pp.${col} = ${ref}) AS "postCount"`; // col/ref are fixed literals below
+    const users = (await db.all(`SELECT u.*, fw.created_at AS since, ${last('user_id', 'u.id')} FROM follows fw JOIN users u ON u.id = fw.target_id
+      WHERE fw.user_id = @me AND fw.target_type = 'user' ORDER BY fw.created_at DESC, fw.id DESC`, { me }))
+      .map((u) => ({ ...userCard({ ...u, following: true }, me), since: u.since, lastPostAt: u.lastPostAt, posts: u.postCount }));
+    const subjects = (await db.all(`SELECT ${SUBJ_COLS}, fw.created_at AS since, ${last('subject_id', 's.id')} FROM follows fw JOIN interests s ON s.id = fw.target_id JOIN interests c ON c.id = s.parent_id
+      WHERE fw.user_id = @me AND fw.target_type = 'subject' ORDER BY fw.created_at DESC, fw.id DESC`, { me })).map((r) => ({ ...subjShape(r), since: r.since, lastPostAt: r.lastPostAt, posts: r.postCount }));
+    const communities = (await db.all(`SELECT ${COMM_COLS}, fw.created_at AS since, ${last('community_id', 'co.id')} FROM follows fw JOIN communities co ON co.id = fw.target_id JOIN interests c ON c.id = co.category_id
+      WHERE fw.user_id = @me AND fw.target_type = 'community' ORDER BY fw.created_at DESC, fw.id DESC`, { me })).map((r) => ({ ...commShape(r), since: r.since, lastPostAt: r.lastPostAt, posts: r.postCount }));
+    const categories = (await db.all(`SELECT i.id, i.slug, i.name, fw.created_at AS since, ${last('category_id', 'i.id')} FROM follows fw JOIN interests i ON i.id = fw.target_id AND i.kind = 'category'
+      WHERE fw.user_id = @me AND fw.target_type = 'category' ORDER BY fw.created_at DESC, fw.id DESC`, { me })).map((r) => ({ id: r.id, slug: r.slug, name: r.name, since: r.since, lastPostAt: r.lastPostAt, posts: r.postCount }));
+    const centers = (await db.all(`SELECT ce.id, ce.name, fw.created_at AS since, ${last('center_id', 'ce.id')} FROM follows fw JOIN centers ce ON ce.id = fw.target_id
+      WHERE fw.user_id = @me AND fw.target_type = 'center' ORDER BY fw.created_at DESC, fw.id DESC`, { me })).map((r) => ({ id: r.id, name: r.name, since: r.since, lastPostAt: r.lastPostAt, posts: r.postCount }));
     res.json({ creators: users.filter((u) => u.accountType === 'person'), publishers: users.filter((u) => u.accountType === 'publisher'), subjects, communities, categories, centers });
   }));
 
   // ---------- Search ----------
-  app.get('/api/search', auth, wrap(async (req, res) => {
+  app.get('/api/search', auth, pageQuery, wrap(async (req, res) => {
     const q = cleanName(req.query.q);
     if (q.length < 2) return bad(res, 'Type at least 2 characters.');
     if (q.length > 80) return bad(res, 'Search is limited to 80 characters.');
@@ -210,16 +205,28 @@ module.exports = (app) => {
         await db.run(`INSERT INTO search_queries (user_id, query, count, last_at) VALUES (?,?,1,?)
           ON CONFLICT (user_id, lower(query)) DO UPDATE SET count = search_queries.count + 1, last_at = EXCLUDED.last_at`, [me, q, nowIso()]);
       }
-    } catch (e) { console.warn('[search] record failed', e.message); }
+    } catch (e) { log.warn('search.record_failed', { err: e.message }); }
     const like = `%${likeEsc(q)}%`;
     const interests = await db.all(`SELECT i.id, i.slug, i.name,
         EXISTS(SELECT 1 FROM follows f WHERE f.user_id=@me AND f.target_type='category' AND f.target_id = i.id) AS following
       FROM interests i WHERE i.kind='category' AND i.name LIKE @like ESCAPE '\\' ORDER BY i.id`, { me, like });
     const L = await lists(me, null, true, like);
-    const rows = await db.all(`${POST_SELECT} WHERE (p.body LIKE @like ESCAPE '\\' OR p.place_name LIKE @like ESCAPE '\\' OR p.link_url LIKE @like ESCAPE '\\'
-        OR ce.name LIKE @like ESCAPE '\\' OR s.name LIKE @like ESCAPE '\\' OR c.name LIKE @like ESCAPE '\\') ORDER BY p.id DESC LIMIT 20`, { me, like });
+    // Posts: full-text (GIN on posts.search_tsv, prefix terms) OR the post's subject/category/center name matches
+    // (small tables, trigram-indexed) OR - when pg_trgm is installed - an indexed substring match on body/place.
+    // Still newest-first, never ranked by engagement. Keyset-paged with ?before=<post id>.
+    const tsq = tsQuery(q);
+    const before = req.valid.query.before;
+    const rows = await db.all(`${POST_SELECT} WHERE p.id < @before AND (
+        (@hasts AND p.search_tsv @@ to_tsquery('simple', @tsq))
+        OR p.center_id IN (SELECT id FROM centers WHERE name LIKE @like ESCAPE '\\')
+        OR p.subject_id IN (SELECT id FROM interests WHERE kind = 'subject' AND name LIKE @like ESCAPE '\\')
+        OR p.category_id IN (SELECT id FROM interests WHERE kind = 'category' AND name LIKE @like ESCAPE '\\')
+        ${features.trgm ? "OR p.body LIKE @like ESCAPE '\\' OR p.place_name LIKE @like ESCAPE '\\'" : ''}
+      ) ORDER BY p.id DESC LIMIT 21`, { me, like, before, hasts: !!tsq, tsq: tsq || 'x' });
+    const page = rows.slice(0, 20);
     const centers = await db.all("SELECT id, name FROM centers WHERE name LIKE ? ESCAPE '\\' ORDER BY lower(name) LIMIT 20", [like]);
     const followedC = new Set((await db.all("SELECT target_id AS id FROM follows WHERE user_id=? AND target_type='center'", [me])).map((r) => r.id));
-    res.json({ q, interests, ...L, posts: await shapeRows(rows, me), centers: centers.map((c) => ({ ...c, following: followedC.has(c.id) })) });
+    const posts = await shapeRows(page, me);
+    res.json({ q, interests, ...L, posts, next: rows.length > 20 ? posts[posts.length - 1].id : null, centers: centers.map((c) => ({ ...c, following: followedC.has(c.id) })) });
   }));
 };

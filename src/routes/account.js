@@ -5,29 +5,28 @@ const { db, nowIso, bad, wrap, publicUser, feedPrefs, notifPrefs, intParam } = r
 const USERNAME_RE = /^[A-Za-z0-9_]{3,20}$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
-const hits = new Map();
-function limit(max, windowMs) {
-  return (req, res, next) => {
-    const k = req.ip + '|' + req.path;
-    const now = Date.now();
-    const arr = (hits.get(k) || []).filter((t) => now - t < windowMs);
-    if (arr.length >= max) return bad(res, 'Too many attempts. Please wait a minute and try again.', 429);
-    arr.push(now);
-    hits.set(k, arr);
-    next();
-  };
+const { limiter } = require('../ratelimit');
+const { z, validate, id: idSchema } = require('../validate');
+
+// limit(max, windowMs[, { by, store }]) -> route middleware. Keyed per route pattern + IP (signed out) or
+// user (signed in). Auth endpoints use the shared Postgres store in production (see ratelimit.js).
+let limiterSeq = 0;
+function limit(max, windowMs, { by, store } = {}) {
+  const name = 'rl' + (++limiterSeq);
+  return limiter({ name, max, windowMs, store, by: by || ((req) => (req.user ? 'u:' + req.user.id : 'ip:' + req.ip)) });
 }
-setInterval(() => { const now = Date.now(); for (const [k, v] of hits) if (!v.some((t) => now - t < 600000)) hits.delete(k); }, 600000).unref();
+const byIp = (req) => 'ip:' + req.ip;
 
 module.exports = (app) => {
   const auth = (req, res, next) => (req.user ? next() : bad(res, 'Please sign in.', 401));
   app.locals.auth = auth;
   app.locals.limit = limit;
 
-  app.post('/api/auth/signup', limit(10, 60000), wrap(async (req, res) => {
+  app.post('/api/auth/signup', limit(10, 60000, { by: byIp }), limit(50, 3600e3, { by: byIp }), wrap(async (req, res) => {
     const { username, email, password, displayName } = req.body || {};
     if (typeof username !== 'string' || !USERNAME_RE.test(username)) return bad(res, 'Username must be 3–20 letters, numbers or underscores.');
     if (typeof email !== 'string' || !EMAIL_RE.test(email.trim()) || email.length > 200) return bad(res, 'Enter a valid email address.');
+    if (displayName !== undefined && displayName !== null && typeof displayName !== 'string') return bad(res, 'Display name must be text.');
     if (typeof password !== 'string' || password.length < 8) return bad(res, 'Password must be at least 8 characters.');
     if (password.length > 72) return bad(res, 'Password must be 72 characters or fewer.');
     const dn = (typeof displayName === 'string' && displayName.trim()) || username;
@@ -47,9 +46,10 @@ module.exports = (app) => {
   }));
 
   const DUMMY_HASH = bcrypt.hashSync('not-a-real-password', 11);
-  app.post('/api/auth/signin', limit(10, 60000), limit(30, 600000), wrap(async (req, res) => {
+  app.post('/api/auth/signin', limit(10, 60000, { by: byIp }), limit(30, 600000, { by: byIp }), wrap(async (req, res) => {
     const { identifier, password } = req.body || {};
     if (typeof identifier !== 'string' || typeof password !== 'string' || !identifier || !password) return bad(res, 'Enter your username or email and password.');
+    if (identifier.length > 200) return bad(res, 'Incorrect username/email or password.', 401);
     const id = identifier.trim();
     const u = await db.get('SELECT * FROM users WHERE lower(username) = lower(?) OR lower(email) = lower(?)', [id, id]);
     const ok = await bcrypt.compare(password.slice(0, 200), u ? u.password_hash : DUMMY_HASH);
@@ -77,7 +77,7 @@ module.exports = (app) => {
   app.get('/api/me', auth, wrap(async (req, res) => res.json(await mePayload(req.user))));
 
   const validCats = async (arr) => {
-    if (!Array.isArray(arr)) return null;
+    if (!Array.isArray(arr) || arr.length > 50) return null;
     const valid = new Set((await catRows()).map((c) => c.id));
     const out = [...new Set(arr.map(Number))];
     return out.every((id) => valid.has(id)) ? out : null;
@@ -126,7 +126,7 @@ module.exports = (app) => {
   }
   app.get('/api/control', auth, wrap(async (req, res) => res.json(await controlPayload(req.user.id))));
   app.put('/api/control', auth, wrap(async (req, res) => {
-    const { types, sources, notifications } = req.body || {};
+    const { types, sources, notifications } = req.body && typeof req.body === 'object' ? req.body : {};
     const uid = req.user.id;
     await feedPrefs(uid); await notifPrefs(uid);
     const sets = [];
@@ -147,6 +147,7 @@ module.exports = (app) => {
   }));
   app.delete('/api/control/hide', auth, wrap(async (req, res) => {
     const { type, id } = req.body || {};
+    if (!['subject', 'category'].includes(type) || !Number.isInteger(id)) return bad(res, 'Invalid topic.');
     await db.run('DELETE FROM hidden_topics WHERE user_id=? AND target_type=? AND target_id=?', [req.user.id, String(type), intParam(id)]);
     res.json(await controlPayload(req.user.id));
   }));
@@ -164,11 +165,14 @@ module.exports = (app) => {
   }));
 
   // ---------- notifications ----------
-  app.get('/api/notifications', auth, wrap(async (req, res) => {
+  // Newest first, keyset-paged with ?before=<notification id>.
+  app.get('/api/notifications', auth, validate({ query: z.looseObject({ before: z.union([z.literal(''), idSchema]).optional() }) }), wrap(async (req, res) => {
+    const before = req.valid.query.before || 2147483647;
     const rows = await db.all(`SELECT n.id, n.type, n.post_id, n.created_at, n.read_at, u.username, u.display_name,
         (SELECT substr(body,1,80) FROM posts WHERE id = n.post_id) AS snippet
-      FROM notifications n JOIN users u ON u.id = n.actor_id WHERE n.user_id = ? ORDER BY n.id DESC LIMIT 50`, [req.user.id]);
-    res.json({ notifications: rows.map((r) => ({ id: r.id, type: r.type, postId: r.post_id, createdAt: r.created_at, read: !!r.read_at, actor: { username: r.username, displayName: r.display_name }, snippet: r.snippet })) });
+      FROM notifications n JOIN users u ON u.id = n.actor_id WHERE n.user_id = ? AND n.id < ? ORDER BY n.id DESC LIMIT 51`, [req.user.id, before]);
+    const page = rows.slice(0, 50);
+    res.json({ notifications: page.map((r) => ({ id: r.id, type: r.type, postId: r.post_id, createdAt: r.created_at, read: !!r.read_at, actor: { username: r.username, displayName: r.display_name }, snippet: r.snippet })), next: rows.length > 50 ? page[page.length - 1].id : null });
   }));
   app.post('/api/notifications/read', auth, wrap(async (req, res) => {
     await db.run('UPDATE notifications SET read_at = ? WHERE user_id = ? AND read_at IS NULL', [nowIso(), req.user.id]);

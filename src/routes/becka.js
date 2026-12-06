@@ -3,6 +3,8 @@
 // user's own profile (interests, searches, likes, saves, comments, captures, follows, and who those follows
 // follow) and carries a plain-language "Why". No generated accounts or content.
 const { db, bad, wrap } = require('../lib');
+const jobs = require('../jobs');
+const log = require('../log');
 const { buildProfile, ids } = require('../profile');
 const { categoriesForText, tokenizeAsk } = require('../keywords');
 const CATEGORIES = require('../categories');
@@ -35,7 +37,7 @@ async function expandTerms(text) {
     const terms = (Array.isArray(arr) ? arr : []).map((x) => String(x || '').trim()).filter((x) => x.length >= 2 && x.length <= 60).slice(0, 12);
     return { terms, used: true };
   } catch (e) {
-    console.warn('[becka-ai] skipped:', e.message);
+    log.warn('becka_ai.skipped', { err: e.message });
     return { terms: [], used: false, error: true };
   }
 }
@@ -54,8 +56,7 @@ function whyFrom(signals, extra = []) {
 module.exports = (app) => {
   const auth = app.locals.auth;
 
-  app.get('/api/becka', auth, wrap(async (req, res) => {
-    const me = req.user.id;
+  async function beckaPayload(me) {
     const { signals } = await buildProfile(me);
     const dismissed = new Set((await db.all('SELECT key FROM becka_dismissals WHERE user_id = ?', [me])).map((r) => r.key));
     const out = [];
@@ -171,18 +172,39 @@ module.exports = (app) => {
       WHERE h.user_id = ? AND ((h.target_type='subject' AND h.target_id IN (${ids(followedSubs)})) OR (h.target_type='category' AND h.target_id IN (${ids(followedCats)})))`, [me])) {
       add({ key: `conflict:${h.type}:${h.id}`, kind: 'tidy', title: `“${h.name}” is followed and hidden`, reason: 'You follow it but also hide it in Feed Control, so it never shows. Choose one.', score: 2, accept: { label: 'Stop hiding it', action: 'unhide', type: h.type, id: h.id }, alt: { label: 'Unfollow it', action: 'unfollow', type: h.type, id: h.id } });
     }
-    const saved = await db.all('SELECT sv.post_id AS id, sv.created_at, p.body, p.kind, u.display_name FROM saved_posts sv JOIN posts p ON p.id = sv.post_id JOIN users u ON u.id = p.user_id WHERE sv.user_id = ? ORDER BY sv.created_at ASC', [me]);
-    if (saved.length) {
+    // Count + the single oldest save (used to load every saved post just to read the first one).
+    const savedN = (await db.get('SELECT COUNT(*) AS n FROM saved_posts WHERE user_id = ?', [me])).n;
+    const saved = savedN ? [await db.get('SELECT sv.post_id AS id, sv.created_at, p.body, p.kind, u.display_name FROM saved_posts sv JOIN posts p ON p.id = sv.post_id JOIN users u ON u.id = p.user_id WHERE sv.user_id = ? ORDER BY sv.created_at ASC, sv.post_id ASC LIMIT 1', [me])] : [];
+    if (savedN) {
       const old = saved[0];
       const days = Math.floor((Date.now() - new Date(old.created_at).getTime()) / DAY);
       const what = old.body ? `“${old.body.slice(0, 50)}${old.body.length > 50 ? '…' : ''}”` : `a ${old.kind} post`;
-      add({ key: `saved:${old.id}`, kind: 'reminder', title: `You saved ${saved.length} post${saved.length > 1 ? 's' : ''}`, reason: `The oldest, ${what} by ${old.display_name}, was saved ${days < 1 ? 'today' : days + ' day' + (days > 1 ? 's' : '') + ' ago'}.`, score: 3, accept: { label: 'Open saved', action: 'goto', href: '#/profile/saved' } });
+      add({ key: `saved:${old.id}`, kind: 'reminder', title: `You saved ${savedN} post${savedN > 1 ? 's' : ''}`, reason: `The oldest, ${what} by ${old.display_name}, was saved ${days < 1 ? 'today' : days + ' day' + (days > 1 ? 's' : '') + ' ago'}.`, score: 3, accept: { label: 'Open saved', action: 'goto', href: '#/profile/saved' } });
     }
 
     out.sort((a, b) => (b.score || 0) - (a.score || 0));
     const suggestions = out.slice(0, 20).map(({ score, ...rest }) => rest);
     const profile = signals.slice(0, 60).map((s) => ({ key: s.key, kind: s.kind, label: s.label, source: s.source, reason: s.reason, count: s.count || null, removable: true }));
-    res.json({ profile, suggestions, total: suggestions.length, recordSearches: !!(await db.get('SELECT record_searches FROM feed_prefs WHERE user_id=?', [me]) || { record_searches: true }).record_searches });
+    const prefRow = await db.get('SELECT record_searches FROM feed_prefs WHERE user_id=?', [me]);
+    // Keep the badge cache warm whenever the full list is computed.
+    await db.run(`INSERT INTO becka_cache (user_id, total, computed_at) VALUES (?, ?, now())
+      ON CONFLICT (user_id) DO UPDATE SET total = EXCLUDED.total, computed_at = now()`, [me, suggestions.length]).catch(() => {});
+    return { profile, suggestions, total: suggestions.length, recordSearches: prefRow ? !!prefRow.record_searches : true };
+  }
+  app.locals.beckaPayload = beckaPayload;
+  jobs.register('becka.refresh', async ({ userId }) => {
+    if (await db.get('SELECT 1 AS x FROM users WHERE id = ?', [userId])) await beckaPayload(userId);
+  });
+
+  app.get('/api/becka', auth, wrap(async (req, res) => res.json(await beckaPayload(req.user.id))));
+
+  // Badge count only: served from a cache that a background job refreshes, so rendering any screen doesn't
+  // recompute Becka's whole profile on the request path.
+  app.get('/api/becka/count', auth, wrap(async (req, res) => {
+    const me = req.user.id;
+    const row = await db.get("SELECT total, computed_at > now() - interval '10 minutes' AS fresh FROM becka_cache WHERE user_id = ?", [me]);
+    if (!row || !row.fresh) await jobs.enqueue('becka.refresh', { userId: me }, { dedupeKey: 'becka:' + me, maxAttempts: 2 });
+    res.json({ total: row ? row.total : null, fresh: !!(row && row.fresh) });
   }));
 
   app.post('/api/becka/dismiss', auth, wrap(async (req, res) => {
