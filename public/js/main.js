@@ -24,6 +24,15 @@ route('/center/:id', needAuth(centerPage));
 route('/post/:id', needAuth(postPage));
 route('/control', needAuth(() => controlPage()));
 route('/notifications', needAuth(() => notificationsPage()));
+route('/messages', needAuth(messagesPage));
+route('/messages/new', needAuth(newMessagePage));
+route('/messages/new-group', needAuth(newGroupPage));
+route('/messages/:id', needAuth(threadPage));
+route('/weekly', needAuth(weeklyPage));
+route('/predict', needAuth(predictPage));
+route('/polls', needAuth(pollsPage));
+route('/poll/:slug/archive', needAuth(pollArchivePage));
+route('/poll/:slug', needAuth(pollPage));
 route('/about', async () => { if (!F.me) await peekMe(); aboutPage(); });
 
 (async function boot() {

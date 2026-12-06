@@ -39,6 +39,7 @@ async function categoryPage(params) {
       h('p', { class: 'small' }, h('a', { href: '#/discover' }, '← Discover')),
       h('h1', {}, d.category.name),
       DISCOVER_NOTE('Browsing this page never changes your feed. Only a Follow tap does.'),
+      typeof topicSocialBar === 'function' ? topicSocialBar(d.category) : null,
       blocks,
       sectionHead('Recent posts here', h('span', { class: 'small muted' }, 'newest first · not in your feed unless you follow')));
     const list = h('div'); view.append(list);
@@ -203,7 +204,7 @@ async function userPage(params) {
       u.bio && h('p', {}, u.bio),
       h('div', { class: 'row wrap' }, d.postsIn.map((c) => h('a', { class: 'chip', href: '#/cat/' + c.slug }, c.name))),
       h('div', { class: 'row card', style: 'margin:.8rem 0' }, h('div', { class: 'stat' }, h('b', {}, String(d.stats.posts)), h('span', {}, 'posts')), h('div', { class: 'stat' }, h('b', {}, String(d.stats.captures)), h('span', {}, 'captures')), h('div', { class: 'stat' }, h('b', {}, String(d.stats.followers)), h('span', {}, 'followers'))),
-      followBtn('user', u.id, u.following, { onchange: () => toast('Updated your feed sources') }),
+      h('div', { class: 'row wrap' }, followBtn('user', u.id, u.following, { onchange: (on) => { u.following = on; toast('Updated your feed sources'); } }), typeof messageBtn === 'function' ? messageBtn(u) : null),
       tabs, content);
     content.style.marginTop = '.8rem';
     draw();

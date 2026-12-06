@@ -159,3 +159,27 @@ size limits + metadata stripping, media only for signed-in users, parameterized 
 
 No password reset / email verification / account deletion yet; rate limits are per-instance; Capture isn't shown during
 onboarding (before an account is set up); the Eona OS "Face" is a simple placeholder glyph until the real symbol is supplied.
+
+## Social layer (Messages, groups, weekly)
+
+- **Messages** (`#/messages`): iMessage-style DMs with anyone you follow. If they don't follow you back, the
+  message waits in their **Requests** until they accept or reply (no read receipts until then). Group chats
+  (named, emoji/photo, optional topic) with people you follow or who follow you; the creator is admin.
+  Public topic groups are listed on the topic page and joining is opt-in; new members don't see older history.
+  Typing dots, Delivered/Read receipts, tapbacks (❤️ 👍 👎 😂 ‼️ ❓), reply threads, photo/video messages
+  (same upload + Supabase Storage path as posts), delete-for-me, mute, block and report.
+- **Realtime**: Server-Sent Events at `/api/messages/stream`; the client falls back to polling every 5s.
+  The event bus is in-process (`src/social/realtime.js`), which fits a single instance (Render free).
+  For multiple instances, replace `publish()` with Postgres LISTEN/NOTIFY or Redis.
+- **What's In** (`#/predict`): stake free points (100 every week, never purchasable, no cash value) on the
+  hottest topic. `score = 3 × new follows + 2 × new posts + 1 × new likes` in the week (Mon 00:00 ET → Mon 00:00 ET).
+  Picks for the current week lock Thursday 00:00 ET, and after that picks go to next week. Winning stakes pay 2×,
+  and a week with no activity refunds. Resolution is idempotent and runs on startup and lazily on requests
+  (`src/social/weekly.js`), so a sleeping free host still settles weeks.
+- **Best of the Week** (`#/polls`, `#/poll/:topic`): one poll per topic per week. Users nominate real posts,
+  creators, subjects and communities (3 per person per poll, no self-nomination). One vote per person, and
+  results show after you vote or once the week ends. A past-weeks archive is available. Becka *proposes*
+  following last week's winners; nothing is followed automatically.
+- Migration: `migrations/010_social.sql` (idempotent, RLS enabled, no grants to Data API roles). No new env vars.
+- Tests: `npm run test:social` (API) and `npm run e2e:social` (Playwright, phone viewport; screenshots in
+  `/workspace/feedessa-shots/social` or `$SHOTS`).

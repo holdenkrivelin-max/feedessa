@@ -90,6 +90,7 @@ function buildApp() {
   require('./routes/captures')(app);
   require('./routes/becka')(app);
   require('./permalink')(app);
+  require('./social')(app);
 
   // Uploaded media: signed-in users only. Local disk in dev, signed Supabase URL redirect in production.
   app.get('/uploads/:name', (req, res, next) => (req.user ? next() : res.status(401).end()), storage.serve);
