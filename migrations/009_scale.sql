@@ -67,11 +67,14 @@ CREATE INDEX IF NOT EXISTS idx_posts_search_tsv ON posts USING gin (search_tsv);
 
 -- ---------- pg_trgm (optional; Supabase ships it) for fast substring search on names ----------
 DO $$
+DECLARE target text;
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_trgm') THEN
+    -- Supabase's app roles can CREATE the (trusted) extension but often have no USAGE on the `extensions` schema,
+    -- and then can't reference its operator class. Install where this role can actually use it.
+    target := CASE WHEN EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'extensions') AND has_schema_privilege('extensions', 'USAGE') THEN 'extensions' ELSE 'public' END;
     BEGIN
-      IF EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'extensions') THEN CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA extensions;
-      ELSE CREATE EXTENSION IF NOT EXISTS pg_trgm; END IF;
+      EXECUTE format('CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA %I', target);
     EXCEPTION WHEN OTHERS THEN RAISE NOTICE 'pg_trgm not available (%); substring search falls back to full-text + sequential ILIKE', SQLERRM;
     END;
   END IF;
@@ -80,7 +83,7 @@ DO $$
 DECLARE sch text; ops text;
 BEGIN
   SELECT n.nspname INTO sch FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace WHERE e.extname = 'pg_trgm';
-  IF sch IS NULL THEN RETURN; END IF;
+  IF sch IS NULL OR NOT has_schema_privilege(sch, 'USAGE') THEN RETURN; END IF; -- no usable pg_trgm: skip the trigram indexes
   ops := quote_ident(sch) || '.gin_trgm_ops';
   EXECUTE format('CREATE INDEX IF NOT EXISTS idx_trgm_posts_body ON posts USING gin (body %s)', ops);
   EXECUTE format('CREATE INDEX IF NOT EXISTS idx_trgm_posts_place ON posts USING gin (place_name %s)', ops);
