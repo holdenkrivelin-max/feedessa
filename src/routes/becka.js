@@ -182,6 +182,13 @@ module.exports = (app) => {
       add({ key: `saved:${old.id}`, kind: 'reminder', title: `You saved ${savedN} post${savedN > 1 ? 's' : ''}`, reason: `The oldest, ${what} by ${old.display_name}, was saved ${days < 1 ? 'today' : days + ' day' + (days > 1 ? 's' : '') + ' ago'}.`, score: 3, accept: { label: 'Open saved', action: 'goto', href: '#/profile/saved' } });
     }
 
+    // Extra proposal sources registered by other modules (e.g. weekly poll winners). Proposals only.
+    const seenKeys = new Set(out.map((s) => s.accept && s.accept.type ? `${s.accept.type}:${s.accept.id}` : s.key));
+    for (const extra of app.locals.beckaExtras || []) {
+      try {
+        await extra(me, (s) => { const k = s.accept && s.accept.type ? `${s.accept.type}:${s.accept.id}` : s.key; if (!seenKeys.has(k)) { seenKeys.add(k); add(s); } });
+      } catch (e) { console.error('[becka] extra source failed', e.message); }
+    }
     out.sort((a, b) => (b.score || 0) - (a.score || 0));
     const suggestions = out.slice(0, 20).map(({ score, ...rest }) => rest);
     const profile = signals.slice(0, 60).map((s) => ({ key: s.key, kind: s.kind, label: s.label, source: s.source, reason: s.reason, count: s.count || null, removable: true }));

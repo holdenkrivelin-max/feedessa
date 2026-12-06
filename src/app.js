@@ -105,7 +105,7 @@ function buildApp() {
   // ---------- compression (brotli/gzip), never for the SSE stream ----------
   app.use(compression({
     threshold: 1024,
-    filter: (req, res) => (req.path === '/api/stream' || String(res.getHeader('Content-Type') || '').includes('text/event-stream') ? false : compression.filter(req, res)),
+    filter: (req, res) => (/^\/api\/(messages\/)?stream$/.test(req.path) || String(res.getHeader('Content-Type') || '').includes('text/event-stream') ? false : compression.filter(req, res)),
   }));
 
   app.use(express.json({ limit: '50kb', strict: true }));
@@ -163,7 +163,7 @@ function buildApp() {
   const WPM = Number(process.env.API_WRITE_RATE_PER_MIN) || 120;
   const apiAll = limiter({ name: 'api', max: RPM, windowMs: 60000, store: 'memory', message: 'Slow down a little - too many requests. Try again in a minute.' });
   const apiWrite = limiter({ name: 'apiw', max: WPM, windowMs: 60000, store: 'memory', message: 'Slow down a little - too many changes at once. Try again in a minute.' });
-  app.use('/api', (req, res, next) => (req.path === '/stream' ? next() : apiAll(req, res, next)));
+  app.use('/api', (req, res, next) => (req.path === '/stream' || req.path === '/messages/stream' ? next() : apiAll(req, res, next)));
   app.use('/api', (req, res, next) => (['GET', 'HEAD', 'OPTIONS'].includes(req.method) ? next() : apiWrite(req, res, next)));
   app.use('/api', (req, res, next) => { if (!res.get('Cache-Control')) res.set('Cache-Control', 'private, no-store'); next(); });
 
@@ -173,6 +173,7 @@ function buildApp() {
   require('./routes/captures')(app);
   require('./routes/becka')(app);
   require('./permalink')(app);
+  require('./social')(app);
   require('./media-jobs');
 
   // Live updates (SSE). Clients fall back to polling /api/feed/updates when this answers 503.

@@ -28,6 +28,7 @@ async function main() {
     force.unref();
     server.close(); // stop accepting; in-flight requests finish
     server.closeIdleConnections?.();
+    try { require('./social/realtime').closeAll(); } catch { /* social layer absent */ }
     await realtime.stop(); // ends SSE streams so server.close can complete
     await jobs.stop(); // lets the running job finish
     await new Promise((r) => { const iv = setInterval(() => { server.getConnections((e, n) => { if (e || !n) { clearInterval(iv); r(); } }); }, 100); });

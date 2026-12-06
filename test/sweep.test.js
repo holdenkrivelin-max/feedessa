@@ -71,6 +71,13 @@ async function user(name) {
       ['POST', '/api/captures/1/publish'], ['DELETE', '/api/captures/1'], ['GET', '/api/categories'], ['GET', `/api/categories/${cat.slug}`], ['GET', '/api/discover'],
       ['POST', '/api/subjects'], ['GET', '/api/subjects'], ['POST', '/api/communities'], ['GET', `/api/communities/${comm.id}`], ['GET', '/api/users/lookup?username=sweep_b'],
       ['GET', '/api/users/sweep_b'], ['POST', '/api/follows'], ['DELETE', '/api/follows'], ['GET', '/api/following'], ['GET', '/api/search?q=sweep'],
+      ['GET', '/api/predictions'], ['POST', '/api/predictions'], ['GET', '/api/predictions/leaderboard'], ['GET', '/api/polls'], ['GET', '/api/polls/best-of-the-week'], ['GET', '/api/polls/best-of-the-week/candidates'],
+      ['POST', '/api/polls/best-of-the-week/nominate'], ['POST', '/api/polls/best-of-the-week/vote'], ['GET', '/api/polls/best-of-the-week/archive'],
+      ['GET', '/api/messages/unread'], ['GET', '/api/messages/conversations'], ['GET', '/api/messages/contacts'], ['POST', '/api/messages/dm'], ['GET', '/api/messages/c/1'], ['GET', '/api/messages/c/1/messages'],
+      ['POST', '/api/messages/c/1/messages'], ['POST', '/api/messages/c/1/read'], ['POST', '/api/messages/c/1/typing'], ['POST', '/api/messages/c/1/accept'], ['POST', '/api/messages/c/1/decline'],
+      ['DELETE', '/api/messages/c/1'], ['POST', '/api/messages/c/1/mute'], ['POST', '/api/messages/m/1/react'], ['DELETE', '/api/messages/m/1/react'], ['DELETE', '/api/messages/m/1'],
+      ['POST', '/api/messages/groups'], ['PATCH', '/api/messages/groups/1'], ['POST', '/api/messages/groups/1/members'], ['DELETE', '/api/messages/groups/1/members/2'], ['POST', '/api/messages/groups/1/leave'],
+      ['GET', '/api/messages/groups/public'], ['POST', '/api/messages/groups/1/join'], ['GET', '/api/blocks'], ['POST', '/api/blocks'], ['DELETE', '/api/blocks/2'], ['POST', '/api/reports'],
       ['GET', '/api/becka'], ['GET', '/api/becka/count'], ['POST', '/api/becka/dismiss'], ['POST', '/api/becka/forget'], ['POST', '/api/becka/ask'], ['GET', '/api/live'], ['GET', '/uploads/abc.jpg'],
     ];
     console.log('Auth: every route without a session');
@@ -82,7 +89,7 @@ async function user(name) {
           assert.equal(r.status, 401, `${m} ${u} -> ${r.status} ${r.text.slice(0, 80)}`);
         }
       }
-      const s = await fetch(BASE + '/api/stream', { headers: { 'x-forwarded-for': '10.9.250.1' } }); assert.equal(s.status, 401); await s.body?.cancel();
+      for (const u of ['/api/stream', '/api/messages/stream']) { const s = await fetch(BASE + u, { headers: { 'x-forwarded-for': '10.9.250.1' } }); assert.equal(s.status, 401, u); await s.body?.cancel(); }
     });
 
     console.log('Junk input on every route');
