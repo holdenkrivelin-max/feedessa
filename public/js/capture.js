@@ -105,7 +105,7 @@ function openCapture() {
         const at = draft.place && Number.isFinite(draft.place.lat) ? { lat: draft.place.lat, lng: draft.place.lng, label: place.value.trim() || draft.place.name || 'your capture' } : null;
         const catSlug = cat.value; const catName = (cats.find((c) => c.slug === catSlug) || {}).name || '';
         const subName = subSel.value ? subSel.options[subSel.selectedIndex].textContent : '';
-        draft = null; toast('Captured — it’s in your feed and your gallery');
+        draft = null;
         if (location.hash === '#/' || location.hash === '') render(); else go('#/');
         body.replaceChildren(h('div', { class: 'hx-result' }, art('camera', { compact: true }), h('h3', {}, 'Captured ✓'),
           h('p', { class: 'muted' }, 'It’s in your feed and your gallery. Want to go further? Your helpers can suggest more — they only propose.'),

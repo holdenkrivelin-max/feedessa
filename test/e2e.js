@@ -28,8 +28,16 @@ async function photo(name, c1, c2, label, withGps = false) {
 
 (async () => {
   const pg = devpg.start(TMP + '/pg', 54900 + Math.floor(Math.random() * 90)); await pg.ensureDb();
+  // Offline stand-in for OpenStreetMap (Nominatim + Overpass) so Beck's place flow is tested without the network.
+  const osm = require('http').createServer((req, res) => { const ch = []; req.on('data', (c) => ch.push(c)); req.on('end', () => {
+    const j = (x) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(x)); };
+    if (req.url.startsWith('/interpreter')) return j({ elements: [{ type: 'node', id: 7001, lat: 40.7671, lon: -73.9671, tags: { name: 'Test Kitchen Cafe', amenity: 'cafe' } }, { type: 'node', id: 7002, lat: 40.7682, lon: -73.9655, tags: { name: 'Test Noodle Bar', amenity: 'restaurant', cuisine: 'ramen' } }] });
+    if (req.url.startsWith('/search')) return j([{ lat: '40.7667', lon: '-73.9667', name: 'Testville', display_name: 'Testville' }]);
+    if (req.url.startsWith('/reverse')) return j({ error: 'none' });
+    res.writeHead(404); res.end(); }); });
+  await new Promise((r) => osm.listen(0, '127.0.0.1', r));
   fs.mkdirSync(TMP + '/tmpup');
-  const srv = spawn('node', ['src/server.js'], { cwd: path.join(__dirname, '..'), env: { ...process.env, PORT, DATABASE_URL: pg.url, DATA_DIR: TMP + '/data', UPLOAD_DIR: TMP + '/uploads', UPLOAD_TMP_DIR: TMP + '/tmpup', GEOCODER_DISABLED: '1', SESSION_SECRET: 'e2e-secret-e2e-secret', SUPABASE_URL: '' }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const srv = spawn('node', ['src/server.js'], { cwd: path.join(__dirname, '..'), env: { ...process.env, PORT, DATABASE_URL: pg.url, DATA_DIR: TMP + '/data', UPLOAD_DIR: TMP + '/uploads', UPLOAD_TMP_DIR: TMP + '/tmpup', GEOCODER_DISABLED: '', NOMINATIM_URL: `http://127.0.0.1:${osm.address().port}`, OVERPASS_URL: `http://127.0.0.1:${osm.address().port}/interpreter`, GEOCODER_CONTACT: 'e2e@example.test', BECKA_AI_API_KEY: '', SESSION_SECRET: 'e2e-secret-e2e-secret', SUPABASE_URL: '' }, stdio: ['ignore', 'pipe', 'pipe'] });
   let slog = ''; srv.stdout.on('data', (d) => (slog += d)); srv.stderr.on('data', (d) => (slog += d));
   for (let i = 0; i < 100; i++) { try { if ((await fetch(BASE + '/healthz')).ok) break; } catch { /* wait */ } await new Promise((r) => setTimeout(r, 150)); }
   const browser = await chromium.launch({ executablePath: CHROME, args: ['--no-sandbox'] });
@@ -161,6 +169,9 @@ async function photo(name, c1, c2, label, withGps = false) {
       await page.getByLabel('Main attraction', { exact: true }).fill(att); await page.getByLabel('Part of (the whole)').fill(whole);
       if (!capture.shownReview) { capture.shownReview = true; await page.locator('.sheet').evaluate((e) => e.scrollTo(0, 0)); await shot(page, 'capture-auto-tags'); }
       await page.locator('.sheet').getByRole('button', { name: 'Post', exact: true }).click();
+      await page.waitForSelector('text=Captured ✓'); assert.equal(await page.locator('.hx-result .hx-strip-b').count(), 2, 'capture result offers Beck and Becka');
+      if (!capture.shownResult) { capture.shownResult = true; await shot(page, 'capture-result-helpers'); }
+      await page.locator('.sheet').getByRole('button', { name: 'Done', exact: true }).click();
       await page.waitForSelector('.overlay', { state: 'detached' });
     };
     await capture(pB, jpgCap1, 'Great dinner at the new restaurant', 'Duck Confit', 'Chez Test'); log('bob captured #1 (category auto-suggested from the note)');
@@ -195,15 +206,44 @@ async function photo(name, c1, c2, label, withGps = false) {
     await pA.locator('.switch', { hasText: 'Photos' }).locator('.tg').click(); await pA.waitForSelector('text=Saved'); await pA.goto('/#/'); await pA.waitForSelector('text=hidden by your Feed Control');
     assert.equal(await pA.locator('.post img.media').count(), 0); await shot(pA, 'feed-filtered-by-control'); log('feed control hides photos and says how many are hidden');
     await pA.goto('/#/control'); await pA.locator('.switch', { hasText: 'Photos' }).locator('.tg').click(); await pA.waitForSelector('text=Saved');
-    // Becka
-    await pA.goto('/#/'); await pA.waitForSelector('.post'); await pA.locator('button[aria-label="Becka, your helper"]').click(); await pA.waitForSelector('text=Hi, I’m Becka.'); await pA.waitForTimeout(500); await shot(pA, 'becka');
+    // Becka (people) and Beck (topics & places): proposal-only helpers with a handoff between them
+    const following = (pg0) => pg0.evaluate(() => fetch('/api/following').then((r) => r.json()));
+    await pA.goto('/#/'); await pA.waitForSelector('.post'); assert.equal(await pA.locator('.hx-strip-b').count(), 2, 'feed has both helper entry points');
+    const fol0 = await following(pA);
+    await pA.locator('button[aria-label="Becka, people to follow"]').click(); await pA.waitForSelector('text=Hi, I’m Becka.'); await pA.waitForTimeout(500); await shot(pA, 'becka');
     await pA.waitForSelector('text=What I know you like');
-    const beckaCards = await pA.locator('.sugg').count(); log('becka shows ' + beckaCards + ' proposals + a transparent profile; nothing applied until tapped');
+    const beckaCards = await pA.locator('.hx-pane .hx-card').count(); log('becka shows ' + beckaCards + ' proposals + who-to-look-for + a transparent profile; nothing applied until tapped');
     await pA.fill('#becka-ask', 'sourdough'); await pA.locator('form', { has: pA.locator('#becka-ask') }).getByRole('button', { name: 'Ask' }).click();
-    await pA.waitForSelector('text=Sourdough Baking', { timeout: 8000 }); await shot(pA, 'becka-ask');
+    await pA.waitForSelector('.hx-thread .hx-card >> text=Sourdough Baking', { timeout: 8000 }); await shot(pA, 'becka-ask');
     log('Ask Becka returned real subject matches for sourdough');
-    if (beckaCards) { const before = await pA.evaluate(() => fetch('/api/following').then((r) => r.json())); await pA.locator('.sugg .btn.ghost', { hasText: 'Dismiss' }).first().click().catch(() => {}); const after = await pA.evaluate(() => fetch('/api/following').then((r) => r.json())); assert.deepEqual(before, after, 'dismiss changes no follows'); }
+    await pA.locator('.hx-thread .hx-card').first().getByRole('button', { name: 'Why?' }).click(); await pA.waitForSelector('.hx-thread .hx-why:not(.hidden)');
+    if (beckaCards) { await pA.locator('.hx-pane > div > .hx-card .hxb', { hasText: 'Not now' }).first().click().catch(() => {}); }
+    assert.deepEqual(await following(pA), fol0, 'opening, asking, Why and Not now change no follows');
+    // handoff Becka -> Beck
+    await pA.locator('.hx-thread .hxb.handoff').last().click(); await pA.waitForSelector('text=I’m Beck.'); await pA.waitForSelector('.hx-thread .hx-msg.me >> text=sourdough');
+    await pA.waitForSelector('.hx-thread .hx-card >> text=Baking and sourdough', { timeout: 8000 }); await shot(pA, 'beck-handoff-from-becka'); log('handoff: Becka → Beck carried the question');
+    assert.deepEqual(await following(pA), fol0, 'still nothing followed');
+    // Ask Beck about places in a city (mock OpenStreetMap)
+    await pA.fill('#beck-ask', 'ramen in Testville'); await pA.locator('form', { has: pA.locator('#beck-ask') }).getByRole('button', { name: 'Ask' }).click();
+    await pA.waitForSelector('.hx-thread .hx-card >> text=Follow Test Noodle Bar?', { timeout: 10000 }); await shot(pA, 'beck-ask-places');
+    const placeCard = pA.locator('.hx-thread .hx-card', { hasText: 'Follow Test Noodle Bar?' }).first();
+    await placeCard.getByRole('button', { name: 'Why?' }).click(); await placeCard.locator('.hx-why >> text=OpenStreetMap').waitFor();
+    assert.deepEqual(await following(pA), fol0, 'Beck showed places; nothing followed');
+    await placeCard.getByRole('button', { name: 'Follow place' }).click(); await pA.waitForSelector('text=Done — only because you tapped');
+    const fol1 = await following(pA); assert.ok(fol1.centers.some((c) => c.name === 'Test Noodle Bar'), 'place followed only after the tap');
+    // a topic follow from Beck's card
+    const topicCard = pA.locator('.hx-thread .hx-card', { hasText: 'Follow “Ramen and noodles”?' }).first();
+    await topicCard.getByRole('button', { name: 'Follow', exact: true }).click(); await pA.waitForSelector('text=Done — only because you tapped');
+    assert.ok((await following(pA)).subjects.some((x) => x.name === 'Ramen and noodles'));
+    // handoff Beck -> Becka
+    await pA.locator('.hx-thread .hxb.handoff', { hasText: 'Ask Becka' }).last().click(); await pA.waitForSelector('text=Hi, I’m Becka.'); await pA.waitForSelector('.hx-thread .hx-msg.me >> text=Ramen');
+    await pA.waitForTimeout(400); log('handoff: Beck → Becka carried the topic');
     await pA.locator('.sheet .x').click();
+    // topic page + category page + Discover entry points
+    await pA.goto('/#/topic/food/coffee'); await pA.waitForSelector('.hx-topic-hero >> text=Coffee'); await pA.waitForTimeout(400); await noOverflow(pA, 'topic page'); await shot(pA, 'beck-topic-page');
+    await pA.getByRole('button', { name: 'Follow topic' }).click(); await pA.waitForSelector('.hx-topic-hero >> text=Following ✓');
+    await pA.goto('/#/cat/food'); await pA.waitForSelector('.hx-catblock >> text=Beck’s guide to Food'); await pA.waitForSelector('.hx-catblock .hx-topic.on >> text=Coffee'); await noOverflow(pA, 'category page');
+    await pA.goto('/#/discover'); await pA.waitForSelector('.hx-strip'); log('helper entry points: feed, Discover, category, topic page, capture result');
     // Bob: notifications, gallery, profile, about
     await pB.goto('/#/notifications'); await pB.waitForSelector('text=started following you'); await pB.waitForSelector('text=commented on your post'); await shot(pB, 'notifications'); log('bob got follow / like / comment notifications');
     await pB.goto('/#/profile/gallery'); await pB.waitForSelector('.gallery a'); await shot(pB, 'profile-gallery');
@@ -221,7 +261,9 @@ async function photo(name, c1, c2, label, withGps = false) {
     await emptyAt('/search', 'Search for anything you care about', 'showcase-empty-search');
     await emptyAt('/search?q=zzzqqq', 'No results');
     await emptyAt('/cat/travel', 'No posts here yet');
-    await pD.locator('button[aria-label="Becka, your helper"]').click(); await pD.waitForSelector('.sheet .rempty'); await shot(pD, 'showcase-empty-becka'); await pD.locator('.sheet .x').click();
+    await pD.locator('button[aria-label="Becka, people to follow"]').click(); await pD.waitForSelector('.sheet .hx-empty'); await pD.waitForSelector('.hx-kb >> text=Travel and experiences'); await shot(pD, 'showcase-empty-becka');
+    await pD.getByRole('tab', { name: /^Beck topics/ }).click(); await pD.waitForSelector('text=I’m Beck.'); await pD.waitForSelector('.hx-pane > div > .hx-card'); assert.ok(await pD.locator('.hx-pane > div > .hx-card').count() >= 3, 'cold start: Beck teaches topics with zero other users'); await pD.waitForTimeout(300); await shot(pD, 'beck-cold-start');
+    await pD.locator('.sheet .x').click();
     await pD.locator('.capture-btn').click(); await pD.waitForSelector('text=Take a photo or video'); assert.ok(await pD.locator('.sheet .art').count() === 1); await shot(pD, 'showcase-capture-sheet'); await pD.locator('.sheet .x').click();
     // the center (expansion) empty state: create one via a capture, then view it as someone who follows nothing there
     await pD.goto('/#/profile'); await pD.getByRole('link', { name: 'Take the tour' }).click(); await pD.waitForSelector('.tour-step'); await pD.getByRole('button', { name: 'Close' }).click(); await pD.waitForSelector('text=Edit profile'); log('signed-in: Take the tour from Profile, Close returns to Profile');
@@ -242,7 +284,7 @@ async function photo(name, c1, c2, label, withGps = false) {
     try { for (const [i, p] of (browser.contexts() || []).entries()) { const pg0 = p.pages()[0]; if (pg0) await pg0.screenshot({ path: path.join(TMP, `fail-${i}.png`) }); } } catch { /* ignore */ }
     console.log('Failure screenshots in', TMP);
   } finally {
-    await browser.close(); srv.kill(); devpg.stop(TMP + '/pg');
+    await browser.close(); srv.kill(); osm.close(); devpg.stop(TMP + '/pg');
     const serverErrors = slog.split('\n').filter((l) => /error|exception|unhandled/i.test(l));
     console.log(problems.length || serverErrors.length ? '\nPROBLEMS:' : '\nNo console errors, page errors, failed requests or server errors.');
     problems.forEach((p) => console.log(' ✗', p)); serverErrors.forEach((p) => console.log(' ✗ server:', p));

@@ -159,7 +159,7 @@ module.exports = (app) => {
           if (ctx.dismissed.has(key)) continue;
           out.push({
             key, kind: 'place', place: p, following: followedRefs.has(p.ref), title: `Follow ${p.name}?`,
-            reason: `Why: ${g.why}, and it’s a ${p.kind}${p.cuisine ? ` (${p.cuisine})` : ''} ${fmtDist(p.distance)} from ${where.name}.`,
+            reason: `Why: ${g.why}, and it’s a ${p.kind}${p.cuisine ? ` (${p.cuisine})` : ''} ${fmtDist(p.distance)} from ${/city/.test(where.source || "") ? `central ${where.name}` : where.name}.`,
             accept: { label: 'Follow place', action: 'followPlace', ref: p.ref },
           });
         }

@@ -18,6 +18,20 @@ Brand: deep family green `#0b2e1f`, gold `#c9a227`, cream `#f5efe0`, Georgia ser
 | 4 Capture | Capture button on every screen (camera or upload), auto-tags (place from photo GPS / device location + OpenStreetMap Nominatim, category/subject from place type, your note and your history; optional vision API), edit before posting, posts in one tap, lands in your profile gallery |
 | 5 Expansion | Each post/capture has a **center** (main attraction + the whole it belongs to, up to 3 levels). Posts sharing a center/whole join an expanding thread (“N related captures at …”). Related items are shown only from you + sources you follow |
 
+## Becka and Beck (two helpers, proposals only)
+
+- **Becka — people curator** (`src/routes/becka.js`): creators, chefs, friends (people who follow you), companies and
+  communities. Signals: your interests, follows, likes, saves, searches, captures and who your follows follow. Every card says why.
+- **Beck — explorer** (`src/routes/beck.js`): topics and places. Knows a built-in knowledge base
+  (`src/knowledge/topics.json`: 124 topics across all 10 categories, with subtopics, related topics, short explainers and
+  what kinds of sources to look for) and finds real places on OpenStreetMap (`src/places.js`: Overpass, with a Nominatim
+  fallback; serialized ≤1 req/s, cached in `geocache`, User-Agent with `GEOCODER_CONTACT`). Topics are followed as subjects,
+  places as centers (`migrations/020_beck_places.sql` adds `osm_ref/lat/lng/place_kind` to centers and `helper_prefs` for a saved city).
+- Each has an Ask box (keyword + knowledge base; an optional `BECKA_AI_*` key only widens the words it matches) and hands
+  off to the other ("Ask Beck about places for this" / "Ask Becka who posts about X").
+- **Both only propose.** Nothing is followed until you tap Follow; "Not now" is remembered; the feed stays follow-only.
+- Entry points: top bar, feed, Discover, category pages, topic pages (`#/topic/<cat>/<slug>`) and the Capture result screen.
+
 ## The app sells itself (no demo data)
 
 The value of Feedessa is shown *inside* the app, with zero users and zero database rows:
@@ -62,7 +76,8 @@ npm run reset-db     # delete every user/post (schema + the 10 categories stay)
 | `VISION_API_KEY` | no | Turns on photo-recognition tags. Without it, tags come only from place, note and history — never invented |
 | `VISION_API_URL` / `VISION_MODEL` | no | OpenAI-compatible chat-completions endpoint and model (default OpenAI / `gpt-4o-mini`) |
 | `BECKA_AI_API_KEY` | no | Optional. Lets Ask Becka expand your words into related topics (it still only matches real creators, subjects and places). Leave empty for keyword-only matching |
-| `BECKA_AI_API_URL` / `BECKA_AI_MODEL` | no | OpenAI-compatible endpoint and model for Ask Becka (default OpenAI / `gpt-4o-mini`) |
+| `BECKA_AI_API_URL` / `BECKA_AI_MODEL` | no | OpenAI-compatible endpoint and model for Ask Becka / Ask Beck (default OpenAI / `gpt-4o-mini`) |
+| `OVERPASS_URL` | no | Overpass API endpoint(s) for Beck's place search, comma-separated (default `https://overpass-api.de/api/interpreter`); falls back to Nominatim if all are down |
 | `MAX_IMAGE_MB` / `MAX_VIDEO_MB` | no | Upload limits, default `10` / `50` |
 | `TRUST_PROXY` | no | Default `1` in production (one proxy hop, as on Render) |
 | `COOKIE_SECURE` | no | Default on in production; `0` only for plain-http testing |
@@ -105,12 +120,13 @@ src/server.js          Express app: security headers/CSP, signed cookie sessions
 src/db.js              pg pool, @named/? parameter helper, migrations runner, dev Postgres bootstrap
 migrations/*.sql       Append-only schema (users, interests[categories+subjects], follows[polymorphic], posts, likes, comments,
                        communities, saved_posts, hidden_topics, feed_prefs, notification_prefs, notifications, becka_dismissals,
-                       centers, capture_drafts, geocache)
+                       centers, capture_drafts, geocache, helper_prefs)
 src/categories.js      The 10 fixed categories (config, not demo data)
 src/storage.js         Supabase Storage / local disk, signed-URL redirects
 src/media.js           Image verification, EXIF GPS read, metadata strip + auto-rotate (sharp), video strip (ffmpeg if present)
 src/geo.js suggest.js vision.js keywords.js profile.js   Reverse geocoding, tag suggestions, vision hook, keyword→category map, Becka's interest profile
-src/routes/*           account (auth/me/feed control/notifications/search history), discover, posts (feed/centers), captures, becka
+src/knowledge.js places.js helperai.js   Beck's topic knowledge base (knowledge/topics.json), OpenStreetMap places, optional AI term expansion
+src/routes/*           account (auth/me/feed control/notifications/search history), discover, posts (feed/centers), captures, becka, beck
 public/                Vanilla-JS SPA (no build step, no inline scripts: strict CSP)
 tools/                 dev-postgres.js, reset-db.js, make-brand-assets.py
 test/                  api.test.js, e2e.js
