@@ -198,7 +198,7 @@ async function photo(name, c1, c2, label) {
     // ---------- poll ----------
     await jordan.goto('/#/poll/food'); await jordan.waitForSelector('text=Nothing nominated yet'); await shot(jordan, '17-poll-empty-state');
     await jordan.getByRole('button', { name: /Nominate/ }).click(); await jordan.waitForSelector('.sheet >> text=miso ramen');
-    await jordan.locator('.sheet .item', { hasText: 'miso ramen' }).getByRole('button', { name: 'Nominate' }).click(); await jordan.waitForSelector('text=Nominated');
+    await jordan.locator('.sheet .item', { hasText: 'miso ramen' }).getByRole('button', { name: 'Nominate' }).click(); await jordan.waitForSelector('.toast >> text=Nominated'); await jordan.waitForSelector('.sheet', { state: 'detached' }); // wait for the real result, not any text containing "nominated"
     await call(priya, 'POST', '/api/polls/food/nominate', { type: 'user', id: bake.user.id });
     await call(maya, 'POST', '/api/polls/food/nominate', { type: 'post', id: (await db.query("SELECT id FROM posts WHERE body LIKE 'Best dumplings%'")).rows[0].id });
     await jordan.reload(); await jordan.waitForSelector('text=Results appear after you vote');
