@@ -135,6 +135,15 @@ feed request takes about 10–15 ms of database time.
 Expect roughly **30–60 feed req/s** per instance with p95 in the low hundreds of ms. That is comfortably thousands of
 daily active users browsing normally (a person opening the app makes a few feed requests per minute, not per second).
 
+## Social layer (messages, weekly) and scaling
+Messages, groups, predictions and polls (`src/social/*`) use the same Postgres, jobs-free request path and rate limits as
+the rest. Their SSE stream (`/api/messages/stream`) is excluded from compression and from the API ceiling and is closed
+on graceful shutdown. **One known single-instance limit:** the message event bus and typing state live in process memory
+(`src/social/realtime.js`), so with 2+ instances a message reaches live viewers only on the instance they're connected to.
+Clients fall back to polling every 5 s, so nothing is lost, but delivery is not instant across instances. The fix before
+scaling out is to publish through Postgres `NOTIFY` (the app already has a LISTEN connection per instance for feed updates)
+or Redis.
+
 ## Free-tier realities
 - **Render free sleeps after ~15 minutes without traffic.** The next visitor waits ~30–60 s while it wakes. An open
   SSE connection counts as traffic, so the service stays awake while someone has the app open, and sleeps when nobody
