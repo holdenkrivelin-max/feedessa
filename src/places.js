@@ -1,3 +1,4 @@
+const log = require('./log');
 // Beck's place lookups, on free OpenStreetMap services:
 //   - Nominatim /search turns a city or place name into coordinates.
 //   - Overpass finds named places of the right type (cafés, museums, climbing gyms...) around a point.
@@ -52,6 +53,7 @@ async function geocode(q) {
     return out;
   } catch (e) {
     negative.set(key, Date.now() + 2 * 60e3);
+    log.warn('places.geocode_failed', { err: e.message });
     throw Object.assign(new Error('Place search is unavailable right now.'), { unavailable: true });
   }
 }
@@ -108,7 +110,7 @@ async function nearby({ lat, lng, filters, radius = 2500, limit = 12 }) {
           els = j.elements.map((e) => ({ type: e.type, id: e.id, lat: e.lat, lon: e.lon, center: e.center, tags: pick(e.tags || {}) }));
           await store(key, els);
           break;
-        } catch (e) { down.set(url, Date.now() + 5 * 60e3); console.warn('[places] overpass failed:', url.replace(/^https?:\/\//, '').split('/')[0], e.message); }
+        } catch (e) { down.set(url, Date.now() + 5 * 60e3); log.warn('places.overpass_failed', { host: url.replace(/^https?:\/\//, '').split('/')[0], err: e.message }); }
       }
       if (els === undefined) { negative.set(key, Date.now() + 2 * 60e3); els = null; }
     }
@@ -154,7 +156,7 @@ async function viaNominatim({ lat, lng, filters, radius }) {
         const j = await fetchJson(`${BASE}/search?format=jsonv2&limit=10&bounded=1&viewbox=${box}&q=${encodeURIComponent(w)}`, {}, 8000);
         rows = (Array.isArray(j) ? j : []).filter((r) => r.name && NOM_KEEP.test(r.category || r.class || '')).map((r) => ({ type: r.osm_type, id: r.osm_id, lat: +r.lat, lon: +r.lon, tags: { name: r.name, [r.category || r.class]: r.type } }));
         await store(key, rows);
-      } catch (e) { negative.set(key, Date.now() + 2 * 60e3); continue; }
+      } catch (e) { negative.set(key, Date.now() + 2 * 60e3); log.warn('places.nominatim_near_failed', { err: e.message }); continue; }
     }
     ok++; els.push(...rows);
   }

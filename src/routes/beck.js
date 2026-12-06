@@ -2,6 +2,7 @@
 // write a follow. A follow happens only when the user taps Follow, which calls POST /api/beck/follow-topic or
 // /api/beck/follow-place (or the ordinary /api/follows). Topics come from the built-in knowledge base
 // (general knowledge, no accounts); places come from OpenStreetMap and are cached. Nothing is invented.
+const log = require('../log');
 const { db, bad, wrap, slugify, findOrCreateCenter } = require('../lib');
 const { buildProfile } = require('../profile');
 const { expandTerms } = require('../helperai');
@@ -144,7 +145,7 @@ module.exports = (app) => {
 
   async function lookPlaces(me, ctx, q) {
     let where;
-    try { where = await resolveWhere(me, q); } catch (e) { return { places: [], unavailable: true, message: e.message }; }
+    try { where = await resolveWhere(me, q); } catch (e) { if (!e.unavailable) log.warn('beck.where_failed', { err: e.message }); return { places: [], unavailable: true, message: e.unavailable ? e.message : 'Place search is unavailable right now.' }; }
     if (!where) return { places: [], needLocation: true, message: 'Tell me a city, or share your location, and I’ll look for places.' };
     if (where.notFound) return { places: [], needLocation: true, message: `I couldn’t find “${where.notFound}” on the map. Try a nearby city name.` };
     const groups = placeTopics(ctx, q);
