@@ -10,6 +10,7 @@ const fs = require('fs');
 const path = require('path');
 const { Pool, types } = require('pg');
 const CATEGORIES = require('./categories');
+const log = require('./log');
 
 types.setTypeParser(20, (v) => parseInt(v, 10)); // COUNT(*) etc. as numbers
 
@@ -20,6 +21,8 @@ const IS_PROD = process.env.NODE_ENV === 'production';
 
 let pool = null;
 let devPg = null;
+let dbUrl = null;
+const features = { trgm: false };
 
 function sslFor(url) {
   const mode = (process.env.DATABASE_SSL || '').toLowerCase();
@@ -28,6 +31,18 @@ function sslFor(url) {
   try { host = new URL(url).hostname; } catch { /* ignore */ }
   if (!mode && ['localhost', '127.0.0.1', '::1', ''].includes(host)) return false;
   return { rejectUnauthorized: false }; // Supabase/Render poolers present certs that Node can't chain by default
+}
+
+// Strip sslmode from the URL so our ssl option is the source of truth.
+// pg-connection-string currently treats sslmode=require as verify-full, which fails on the
+// Supabase pooler's intermediate CA; sslFor() already enables TLS with a relaxed chain check.
+function stripSslParams(url) {
+  try {
+    const u = new URL(url);
+    u.searchParams.delete('sslmode');
+    u.searchParams.delete('ssl');
+    return u.toString();
+  } catch { return url; }
 }
 
 function translate(sql, params) {
@@ -88,21 +103,25 @@ async function init() {
     devPg = dev.start(path.join(DATA_DIR, 'pg'), Number(process.env.DEV_PG_PORT) || 54329);
     await devPg.ensureDb();
     url = devPg.url;
-    console.log('[db] DATABASE_URL not set — using local dev Postgres at', url);
+    log.info('db.dev_postgres', { url });
   }
-  // Strip sslmode from the URL so our ssl option is the source of truth.
-  // pg-connection-string currently treats sslmode=require as verify-full, which fails on the
-  // Supabase pooler's intermediate CA; sslFor() already enables TLS with a relaxed chain check.
-  let poolUrl = url;
-  try {
-    const u = new URL(url);
-    u.searchParams.delete('sslmode');
-    u.searchParams.delete('ssl');
-    poolUrl = u.toString();
-  } catch { /* keep original */ }
-  pool = new Pool({ connectionString: poolUrl, ssl: sslFor(url), max: Number(process.env.DATABASE_POOL_MAX) || 8, idleTimeoutMillis: 30000, connectionTimeoutMillis: 15000 });
-  pool.on('error', (e) => console.error('[db] idle client error', e.message));
-  await migrate();
+  dbUrl = url;
+  // Pool sized for the Supabase pooler: every app instance holds at most DATABASE_POOL_MAX server
+  // connections (+1 for the realtime listener). Keep instances x (pool + 1) under the pooler's client limit.
+  pool = new Pool({
+    connectionString: stripSslParams(url), ssl: sslFor(url),
+    max: Number(process.env.DATABASE_POOL_MAX) || 8,
+    idleTimeoutMillis: 30000, connectionTimeoutMillis: 15000, keepAlive: true,
+    query_timeout: Number(process.env.DATABASE_QUERY_TIMEOUT_MS) || 20000,
+    maxUses: 7500, // recycle connections now and then (pooler failovers, memory)
+  });
+  pool.on('error', (e) => log.error('db.idle_client_error', { err: e.message }));
+  if (process.env.MIGRATE_ON_BOOT !== '0') await migrate();
+  await seedCategories();
+  features.trgm = !!(await db.get("SELECT 1 AS x FROM pg_extension WHERE extname = 'pg_trgm'"));
+}
+async function seedCategories() {
+  // The 10 fixed interest categories are product structure, not demo data.
   for (const c of CATEGORIES) {
     await db.run(`INSERT INTO interests (kind, slug, name, parent_id) VALUES ('category', ?, ?, NULL)
       ON CONFLICT (slug) WHERE kind = 'category' DO UPDATE SET name = EXCLUDED.name`, [c.slug, c.name]);
@@ -124,7 +143,7 @@ async function migrate() {
       if (!done.rowCount) {
         await client.query(sql);
         await client.query('INSERT INTO schema_migrations (name) VALUES ($1)', [f]);
-        console.log('[db] applied migration', f);
+        log.info('db.migration_applied', { name: f });
       }
       await client.query('COMMIT');
     } catch (e) { try { await client.query('ROLLBACK'); } catch { /* ignore */ } throw e; }
@@ -132,6 +151,9 @@ async function migrate() {
   }
 }
 async function close() { if (pool) await pool.end(); pool = null; }
+const getPool = () => pool;
+const getUrl = () => dbUrl;
+const sslForUrl = sslFor;
 const nowIso = () => new Date().toISOString();
 
-module.exports = { db, init, close, nowIso, ROOT, DATA_DIR, UPLOAD_DIR, IS_PROD };
+module.exports = { db, init, close, migrate, nowIso, ROOT, DATA_DIR, UPLOAD_DIR, IS_PROD, getPool, getUrl, sslForUrl, stripSslParams, features };
