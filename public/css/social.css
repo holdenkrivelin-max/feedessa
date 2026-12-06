@@ -2,7 +2,7 @@
 :root{ --chatbg:var(--bg); }
 .btnicon{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .roundbtn{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--line);background:var(--raised);color:var(--text);text-decoration:none}
-.roundbtn.accent{background:var(--grad);border-color:var(--accent);color:var(--on-accent)}
+.roundbtn.accent{background:var(--grad);border-color:var(--accent);color:var(--on-crimson)}
 .roundbtn svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .bottomnav a.tab{position:relative}
 .bottomnav .tab .badge{top:0;right:calc(50% - 22px)}
@@ -24,7 +24,7 @@
 .conv.unread .cs{color:var(--text)}
 .ucount{background:var(--rose);color:var(--on-rose);border-radius:10px;font-size:.72rem;font-weight:700;padding:0 7px;line-height:20px;flex:none}
 .mutedicon{font-size:.8rem}
-.cav{border-radius:50%;background:var(--grad);color:var(--on-accent);display:grid;place-items:center;font-family:var(--serif);font-weight:700;flex:none;object-fit:cover}
+.cav{border-radius:50%;background:var(--grad);color:var(--on-crimson);display:grid;place-items:center;font-family:var(--serif);font-weight:700;flex:none;object-fit:cover}
 .cav.pub{border-radius:12px} .cav.group{background:var(--plum-tint);border:1px solid var(--accent);color:var(--text);font-family:var(--sans)}
 .social-empty{padding:1.8rem 1.2rem} .social-empty p{max-width:30rem;margin:.4rem auto}
 .big-emoji{font-size:2.6rem;line-height:1;margin-bottom:.4rem}
@@ -58,7 +58,7 @@
 .mini-av{margin-right:4px;width:26px;height:26px;border-radius:50%;background:var(--plum);color:var(--text);display:grid;place-items:center;font-size:.72rem;font-family:var(--serif);font-weight:700;flex:none}
 .mini-av.ghost{background:transparent}
 .bubble{position:relative;padding:.48rem .78rem;border-radius:19px;background:var(--raised);color:var(--text);border:1px solid var(--line);font-size:1rem;line-height:1.32;white-space:pre-wrap;overflow-wrap:anywhere;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;max-width:100%}
-.mrow.own .bubble{background:var(--grad);background-size:320% 320%;background-position:100% 100%;color:var(--on-accent);border-color:transparent}
+.mrow.own .bubble{background:var(--grad);background-size:320% 320%;background-position:100% 100%;color:var(--on-crimson);border-color:transparent}
 .bubble:focus-visible{outline:2px solid var(--accent)}
 /* tails */
 .bubble.tail::before,.bubble.tail::after{content:"";position:absolute;bottom:0;height:20px}
@@ -95,7 +95,7 @@
 .photobtn,.sendbtn{width:38px;height:38px;border-radius:50%;border:0;display:grid;place-items:center;flex:none}
 .photobtn{background:transparent;color:var(--accent)}
 .photobtn svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.sendbtn{background:var(--grad);color:var(--on-accent);box-shadow:var(--glow)}
+.sendbtn{background:var(--grad);color:var(--on-crimson);box-shadow:var(--glow)}
 .sendbtn:disabled{background:var(--raised);color:var(--muted);box-shadow:none;cursor:default}
 .sendbtn svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 .replybar{display:flex;align-items:center;gap:.5rem;padding:.4rem .8rem;border-bottom:1px solid var(--line);background:var(--plum-tint)}

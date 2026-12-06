@@ -20,7 +20,7 @@ let step = 0;
 const log = (m) => console.log('  •', m);
 
 async function photo(name, c1, c2, label, withGps = false) {
-  const svg = `<svg width="900" height="700" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs><rect width="900" height="700" fill="url(#g)"/><circle cx="450" cy="330" r="170" fill="none" stroke="#f5efe0" stroke-width="18"/><text x="450" y="600" font-size="64" font-family="Georgia,serif" fill="#f5efe0" text-anchor="middle">${label}</text></svg>`;
+  const svg = `<svg width="900" height="700" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs><rect width="900" height="700" fill="url(#g)"/><circle cx="450" cy="330" r="170" fill="none" stroke="#f9e9ef" stroke-width="18"/><text x="450" y="600" font-size="64" font-family="Georgia,serif" fill="#f9e9ef" text-anchor="middle">${label}</text></svg>`;
   let s = sharp(Buffer.from(svg)).jpeg({ quality: 85 });
   if (withGps) s = s.withExif({ IFD3: { GPSLatitudeRef: 'N', GPSLatitude: '40/1 46/1 0/1', GPSLongitudeRef: 'W', GPSLongitude: '73/1 58/1 0/1' } });
   const f = path.join(TMP, name); await s.toFile(f); return f;
@@ -69,9 +69,9 @@ async function photo(name, c1, c2, label, withGps = false) {
     if (tweak) await tweak(page);
   };
   const FOOD = 'Food and hospitality', ENT = 'Entertainment and culture';
-  const jpgA = await photo('a.jpg', '#3b1f4f', '#b48ad6', 'Sourdough');
-  const jpgCap1 = await photo('cap1.jpg', '#4a2147', '#b48ad6', 'Duck Confit', true);
-  const jpgCap2 = await photo('cap2.jpg', '#3d4a73', '#d98ca8', 'Tarte Tatin');
+  const jpgA = await photo('a.jpg', '#3d1430', '#ff5c8a', 'Sourdough');
+  const jpgCap1 = await photo('cap1.jpg', '#4a0d1f', '#f06ab0', 'Duck Confit', true);
+  const jpgCap2 = await photo('cap2.jpg', '#2c0e22', '#b77bff', 'Tarte Tatin');
 
   try {
     // ---------- landing ----------

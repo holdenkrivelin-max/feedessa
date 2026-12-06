@@ -607,9 +607,9 @@ function topicSocialBar(cat) {
   const groups = h('div', { id: 'topic-groups' }, loading());
   const box = h('div', { class: 'topicbar card' },
     h('div', { class: 'row wrap', style: 'gap:.4rem' },
-      h('button', { class: 'btn small ghost', onclick: () => groups.scrollIntoView({ behavior: 'smooth' }) }, '💬 Groups'),
-      h('a', { class: 'btn small accent', href: '#/poll/' + cat.slug }, '🏆 This week’s poll'),
-      h('a', { class: 'btn small ghost', href: '#/predict?topic=' + cat.slug }, '📈 Predict')),
+      h('button', { class: 'btn small ghost', onclick: () => groups.scrollIntoView({ behavior: 'smooth' }) }, h('span', { class: 'emo-tint', 'aria-hidden': 'true' }, '💬'), ' Groups'),
+      h('a', { class: 'btn small accent', href: '#/poll/' + cat.slug }, h('span', { class: 'emo-tint', 'aria-hidden': 'true' }, '🏆'), ' This week’s poll'),
+      h('a', { class: 'btn small ghost', href: '#/predict?topic=' + cat.slug }, h('span', { class: 'emo-tint', 'aria-hidden': 'true' }, '📈'), ' Predict')),
     h('div', { class: 'small muted', style: 'margin-top:.4rem' }, 'Talk about it, vote on the best of the week, or predict whether it’s in. None of this changes your feed.'));
   (async () => {
     try {

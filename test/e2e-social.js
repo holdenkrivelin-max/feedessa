@@ -21,7 +21,7 @@ const problems = [];
 const log = (m) => console.log('  •', m);
 
 async function photo(name, c1, c2, label) {
-  const svg = `<svg width="900" height="700" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs><rect width="900" height="700" fill="url(#g)"/><circle cx="450" cy="330" r="170" fill="none" stroke="#f5efe0" stroke-width="18"/><text x="450" y="600" font-size="64" font-family="Georgia,serif" fill="#f5efe0" text-anchor="middle">${label}</text></svg>`;
+  const svg = `<svg width="900" height="700" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs><rect width="900" height="700" fill="url(#g)"/><circle cx="450" cy="330" r="170" fill="none" stroke="#f9e9ef" stroke-width="18"/><text x="450" y="600" font-size="64" font-family="Georgia,serif" fill="#f9e9ef" text-anchor="middle">${label}</text></svg>`;
   const f = path.join(TMP, name); await sharp(Buffer.from(svg)).jpeg({ quality: 85 }).toFile(f); return f;
 }
 
@@ -68,8 +68,8 @@ async function photo(name, c1, c2, label) {
     const bake = await person('bkbakehouse', 'Brooklyn Bakehouse');
     await db.query("UPDATE users SET account_type='publisher', bio='Neighborhood bakery. Fresh loaves daily.' WHERE username='bkbakehouse'");
     await db.query("UPDATE users SET bio='Chef. Weeknight dinners & sourdough.' WHERE username='mayacooks'");
-    const jpg1 = await photo('ramen.jpg', '#5a3e1b', '#c9a227', 'Miso Ramen');
-    const jpg2 = await photo('loaf.jpg', '#0b2e1f', '#e0bb45', 'Country Loaf');
+    const jpg1 = await photo('ramen.jpg', '#4a0d1f', '#c8195a', 'Miso Ramen');
+    const jpg2 = await photo('loaf.jpg', '#1a0714', '#b4207f', 'Country Loaf');
     const mPost = await postAs(maya, 'Tonight: miso ramen with charred corn. Recipe in comments!', jpg1);
     const bPost = await postAs(bake, 'Fresh country loaves out of the oven at 7am', jpg2);
     await postAs(priya, 'Best dumplings I’ve had all year at a tiny spot in Queens');

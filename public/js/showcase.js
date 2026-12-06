@@ -61,12 +61,12 @@ function pvTag(text = 'Preview') { return h('span', { class: 'pv-tag' }, h('i', 
 function pv(children, { note, cls = '' } = {}) {
   return h('div', { class: 'pv ' + cls }, pvTag(), h('div', { class: 'pv-body' }, children), note && h('p', { class: 'pv-note' }, note));
 }
-const THUMBS = { loaf: ['#b48ad6', '#3b1f4f'], rain: ['#3d4a73', '#130d1c'], stage: ['#6b2e5b', '#1c1230'], plate: ['#d98ca8', '#4a2147'], wing: ['#3b1f4f', '#d98ca8'], news: ['#251b33', '#54426a'] };
+const THUMBS = { loaf: ['#c8195a', '#3d1430'], rain: ['#3a1f5c', '#160a11'], stage: ['#6e1a45', '#1a0714'], plate: ['#f06ab0', '#4a0d1f'], wing: ['#3d1430', '#ff5c8a'], news: ['#221019', '#5e2a43'] };
 function thumb(kind) {
   const [a, b] = THUMBS[kind] || THUMBS.loaf;
   const t = h('div', { class: 'mthumb', 'aria-hidden': 'true', style: `background:linear-gradient(135deg,${a},${b})` });
   const s = document.createElementNS(SVGNS, 'svg'); s.setAttribute('viewBox', '0 0 100 40'); s.setAttribute('preserveAspectRatio', 'xMidYMid slice');
-  s.innerHTML = '<circle cx="78" cy="14" r="9" fill="rgba(236,230,242,.85)"/><path d="M0 40L26 18l16 12 22-20 36 30z" fill="rgba(10,7,16,.45)"/>';
+  s.innerHTML = '<circle cx="78" cy="14" r="9" fill="rgba(249,233,239,.85)"/><path d="M0 40L26 18l16 12 22-20 36 30z" fill="rgba(11,6,9,.45)"/>';
   t.append(s); return t;
 }
 // A mock post. Class is .mpost (never .post) so it can't be mistaken for, or counted as, a real post.

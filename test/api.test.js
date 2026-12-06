@@ -111,8 +111,8 @@ async function signup(c, username) {
       assert.equal((await A.post('/api/subjects', { categorySlug: 'food', name: 'sourdough baking' })).status, 409);
       comm = (await B.post('/api/communities', { categorySlug: 'food', name: 'Home Bakers', description: 'bread' })).body.community; assert.ok(comm.id);
     });
-    const png = await sharp({ create: { width: 64, height: 48, channels: 3, background: '#b48ad6' } }).png().toBuffer();
-    const jpgGps = await sharp({ create: { width: 200, height: 150, channels: 3, background: '#2f1a42' } }).jpeg().withExif({ IFD3: { GPSLatitudeRef: 'N', GPSLatitude: '40/1 46/1 0/1', GPSLongitudeRef: 'W', GPSLongitude: '73/1 58/1 0/1' } }).toBuffer();
+    const png = await sharp({ create: { width: 64, height: 48, channels: 3, background: '#ff5c8a' } }).png().toBuffer();
+    const jpgGps = await sharp({ create: { width: 200, height: 150, channels: 3, background: '#3d1430' } }).jpeg().withExif({ IFD3: { GPSLatitudeRef: 'N', GPSLatitude: '40/1 46/1 0/1', GPSLongitudeRef: 'W', GPSLongitude: '73/1 58/1 0/1' } }).toBuffer();
     const postForm = (fields, file, name = 'p.png', type = 'image/png') => { const f = new FormData(); Object.entries(fields).forEach(([k, v]) => f.set(k, v)); if (file) f.set('media', new Blob([file], { type }), name); return f; };
     let p1, p2;
     await t('post text + image; link; validation', async () => {
@@ -682,10 +682,10 @@ async function signup(c, username) {
       assert.match(r.text, /property="og:title" content="BOB \(@bob\) on Feedessa"/);
       assert.match(r.text, /property="og:description" content="Join Feedessa to follow @bob\. Your Interests\. Your Feed\."/);
       assert.match(r.text, new RegExp(`property="og:url" content="${BASE}/p/${p1.id}"`));
-      assert.match(r.text, new RegExp(`property="og:image" content="${BASE}/brand/icon-512\\.png"`));
+      assert.match(r.text, new RegExp(`property="og:image" content="${BASE}/brand/icon-512\\.png(?:\\?r=\\w+)?"`));
       assert.match(r.text, /name="twitter:card" content="summary"/);
       assert.match(r.text, /name="twitter:title" content="BOB \(@bob\) on Feedessa"/);
-      assert.match(r.text, new RegExp(`name="twitter:image" content="${BASE}/brand/icon-512\\.png"`));
+      assert.match(r.text, new RegExp(`name="twitter:image" content="${BASE}/brand/icon-512\\.png(?:\\?r=\\w+)?"`));
     });
     await t('signed-in visitor is redirected to the in-app post', async () => {
       const r = await B.req('GET', '/p/' + p1.id);

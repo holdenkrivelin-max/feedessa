@@ -15,8 +15,8 @@ async function weeklyPage() {
     view.replaceChildren(
       h('h1', {}, 'This week'), weeklyTabs('hub'),
       h('p', { class: 'muted small' }, `Week of ${weekLabel(p.week.current)} · resets ${etTime(p.week.endsAt)}`),
-      h('a', { class: 'bigcard', href: '#/predict' }, h('div', { class: 'bc-emoji' }, '📈'), h('div', {}, h('h3', {}, 'What’s In'), h('p', {}, `Stake free points on which topic will be hottest. You have ${p.balance} points. Everyone gets ${p.allowance} free every Monday.`))),
-      h('a', { class: 'bigcard', href: '#/polls' }, h('div', { class: 'bc-emoji' }, '🏆'), h('div', {}, h('h3', {}, 'Best of the Week'), h('p', {}, 'Nominate and vote for the best posts, creators and sources in each topic. One vote per poll.'))),
+      h('a', { class: 'bigcard', href: '#/predict' }, h('div', { class: 'bc-emoji' }, h('span', { class: 'emo-tint' }, '📈')), h('div', {}, h('h3', {}, 'What’s In'), h('p', {}, `Stake free points on which topic will be hottest. You have ${p.balance} points. Everyone gets ${p.allowance} free every Monday.`))),
+      h('a', { class: 'bigcard', href: '#/polls' }, h('div', { class: 'bc-emoji' }, h('span', { class: 'emo-tint' }, '🏆')), h('div', {}, h('h3', {}, 'Best of the Week'), h('p', {}, 'Nominate and vote for the best posts, creators and sources in each topic. One vote per poll.'))),
       h('div', { class: 'note' }, 'Everything here is counted in the open from real activity and real votes. There’s no hidden algorithm, and none of it changes your feed. Only your own Follow taps do that.'));
   } catch (e) { view.replaceChildren(errBox(e)); }
 }
@@ -101,7 +101,7 @@ async function pollPage(params) {
       const isMine = p.myVote === n.id;
       return h('div', { class: 'nom' + (isMine ? ' voted' : '') },
         h('div', { class: 'row', style: 'align-items:flex-start' },
-          n.target.media ? h('img', { class: 'nomthumb', src: n.target.media, alt: '' }) : h('div', { class: 'nomtype' }, { post: '📝', user: '👤', subject: '🏷️', community: '👥' }[n.type]),
+          n.target.media ? h('img', { class: 'nomthumb', src: n.target.media, alt: '' }) : h('div', { class: 'nomtype' }, h('span', { class: 'emo-tint' }, { post: '📝', user: '👤', subject: '🏷️', community: '👥' }[n.type])),
           h('div', { class: 'grow' },
             n.target.href ? h('a', { class: 't', href: n.target.href }, n.target.title) : h('div', { class: 't' }, n.target.title),
             h('div', { class: 's' }, n.target.subtitle, n.nominatedBy ? ` · nominated by @${n.nominatedBy}` : ''))),
@@ -133,7 +133,7 @@ function nominateSheet(p, done) {
       const r = await api(`/polls/${p.topic.slug}/candidates?q=` + encodeURIComponent(input.value.trim()));
       const taken = new Set(p.nominations.map((n) => n.type + ':' + n.target.id));
       const cands = r.candidates.filter((c) => !taken.has(c.type + ':' + c.id));
-      list.replaceChildren(cands.length ? cands.map((c) => h('div', { class: 'item' }, h('div', { class: 'nomtype' }, { post: '📝', user: '👤', subject: '🏷️', community: '👥' }[c.type]),
+      list.replaceChildren(cands.length ? cands.map((c) => h('div', { class: 'item' }, h('div', { class: 'nomtype' }, h('span', { class: 'emo-tint' }, { post: '📝', user: '👤', subject: '🏷️', community: '👥' }[c.type])),
         h('div', { class: 'grow' }, h('div', { class: 't clamp' }, c.title), h('div', { class: 's' }, c.subtitle)),
         h('button', { class: 'btn small accent', onclick: async () => { try { await api(`/polls/${p.topic.slug}/nominate`, { method: 'POST', body: { type: c.type, id: c.id } }); m.close(); toast('Nominated'); done(); } catch (e) { toast(e.message); } } }, 'Nominate')))
         : h('div', { class: 'empty small' }, input.value.trim() ? 'Nothing in this topic matches.' : 'Nothing in this topic to nominate yet. Once people post here, their posts and profiles show up.'));
@@ -151,7 +151,7 @@ async function pollArchivePage(params) {
       h('h1', {}, 'Past weeks'), h('h2', { class: 'subtle' }, r.topic.name),
       r.weeks.length ? h('div', { class: 'list' }, r.weeks.map((w) => h('div', { class: 'card' },
         h('div', { class: 'spread' }, h('b', {}, `Week of ${weekLabel(w.week)}`), h('a', { class: 'small', href: `#/poll/${params.slug}?week=${w.week}` }, `${w.totalVotes} ${w.totalVotes === 1 ? 'vote' : 'votes'} →`)),
-        w.top.length ? h('ol', { class: 'leader' }, w.top.map((n, i) => h('li', {}, h('span', {}, i === 0 && n.votes ? '🏆 ' : '', n.target.href ? h('a', { href: n.target.href }, n.target.title.slice(0, 60)) : n.target.title.slice(0, 60)), h('span', { class: 'small muted' }, `${n.votes}`)))) : h('p', { class: 'small muted' }, 'No nominations.'))))
+        w.top.length ? h('ol', { class: 'leader' }, w.top.map((n, i) => h('li', {}, h('span', {}, i === 0 && n.votes ? [h('span', { class: 'emo-tint' }, '🏆'), ' '] : '', n.target.href ? h('a', { href: n.target.href }, n.target.title.slice(0, 60)) : n.target.title.slice(0, 60)), h('span', { class: 'small muted' }, `${n.votes}`)))) : h('p', { class: 'small muted' }, 'No nominations.'))))
         : h('div', { class: 'empty small' }, 'No past weeks yet. Results show up here every Monday.'));
   } catch (e) { view.replaceChildren(errBox(e)); }
 }

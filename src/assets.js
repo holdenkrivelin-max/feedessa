@@ -43,6 +43,7 @@ function middleware(publicDir) {
   const cacheHeaders = (req, res, next) => {
     const h = a.hashes[req.path];
     if (h && req.query.v === h) res.set('Cache-Control', 'public, max-age=31536000, immutable');
+    else if (req.path.startsWith('/fonts/')) res.set('Cache-Control', 'public, max-age=31536000, immutable'); // font files are renamed, never edited
     else if (req.path.startsWith('/brand/')) res.set('Cache-Control', 'public, max-age=604800, stale-while-revalidate=86400');
     else res.set('Cache-Control', 'no-cache');
     next();

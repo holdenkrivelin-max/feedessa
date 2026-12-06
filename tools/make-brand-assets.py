@@ -1,27 +1,27 @@
 #!/usr/bin/env python3
 """Generate Feedessa brand assets from the official full logo (spiral + wordmark on black).
 
-The supplied artwork is a gold/cream metallic spiral. The "Midnight" brand recolours it to amethyst and
-dusky-rose metallic tones with a gradient map (luminance -> colour ramp), so all the original shading,
-highlights and glow are kept. The gold originals are kept, unused, in public/brand/original/.
+The supplied artwork is a metallic spiral. The "Dark Circus" brand recolours it to crimson silk with
+magenta highlights, and the pale parts to ivory-pink, with a gradient map (luminance -> colour ramp), so all the
+original shading, highlights and glow are kept. The source artwork lives in tools/brand-source/ (never served).
 
-Usage: python3 tools/make-brand-assets.py /path/to/official-logo.png [--original]
-  --original   skip the recolour and write the artwork as supplied (the old gold brand)
+Usage: python3 tools/make-brand-assets.py tools/brand-source/official-logo.png [--original]
+  --original   skip the recolour and write the artwork as supplied (not used by the app)
 Writes into public/brand/:
   logo-full.png, logo-full.webp (800 wide), logo-full@2x.webp (1200 wide)
   logo-mark.png/.webp   square, spiral-only mark (auto-cropped from the top of the logo)
   favicon-32.png, favicon-180.png (apple-touch), icon-192.png/.webp, icon-512.png
-  splash/*.png          iOS launch screens (apple-touch-startup-image): near-black plum, soft glow, centred mark
+  splash/*.png          iOS launch screens (apple-touch-startup-image): velvet black, crimson spotlight, centred mark
 The spiral is found automatically: the first contiguous band of non-black rows (the swirl)
 before the gap above the wordmark. Override with --mark-box=left,top,right,bottom if needed.
 """
 import sys, os, colorsys
 from PIL import Image
 
-BG = (10, 7, 16)  # --bg #0a0710: the logo's black background becomes the app background
-# luminance stops -> colour. Amethyst ramp for the "gold" parts of the artwork, rose ramp for the "cream" parts.
-AMETHYST = [(0.0, BG), (0.12, (26, 15, 40)), (0.30, (62, 34, 88)), (0.50, (124, 82, 168)), (0.70, (180, 138, 214)), (0.88, (211, 182, 234)), (1.0, (239, 227, 248))]
-ROSE = [(0.0, BG), (0.20, (50, 24, 44)), (0.40, (122, 61, 98)), (0.60, (184, 106, 140)), (0.80, (217, 140, 168)), (1.0, (248, 222, 232))]
+BG = (11, 6, 9)  # --bg #0b0609: the logo's black background becomes the app background
+# luminance stops -> colour. Crimson-silk ramp (magenta highlights) for the saturated parts of the artwork, ivory-pink ramp for the pale parts.
+AMETHYST = [(0.0, BG), (0.12, (30, 6, 16)), (0.28, (74, 13, 31)), (0.46, (150, 20, 60)), (0.62, (205, 30, 88)), (0.78, (255, 92, 138)), (0.90, (255, 140, 190)), (1.0, (255, 226, 238))]
+ROSE = [(0.0, BG), (0.20, (52, 16, 34)), (0.40, (128, 40, 84)), (0.60, (206, 92, 148)), (0.80, (246, 168, 202)), (1.0, (255, 238, 244))]
 
 def ramp(stops, t):
     for (a, ca), (b, cb) in zip(stops, stops[1:]):
@@ -101,7 +101,7 @@ for name, s in [('favicon-32.png', 32), ('favicon-180.png', 180), ('icon-192.png
 sq.resize((192, 192), Image.LANCZOS).save(os.path.join(out, 'icon-192.webp'), quality=90, method=6)
 print('wrote brand assets to', os.path.abspath(out))
 
-# iOS launch screens: near-black plum with a soft plum glow and vignette, the mark centred.
+# iOS launch screens: velvet black with a crimson spotlight glow and vignette, the mark centred.
 from PIL import ImageDraw, ImageFilter, ImageChops
 SPLASH = [(1290, 2796), (1179, 2556), (1284, 2778), (1170, 2532), (1125, 2436), (1242, 2688), (828, 1792), (750, 1334), (1668, 2388), (1536, 2048), (2048, 2732)]
 sp_dir = os.path.join(out, 'splash'); os.makedirs(sp_dir, exist_ok=True)
@@ -111,11 +111,11 @@ for w, h in SPLASH:
     r = int(min(w, h) * 0.55)
     ImageDraw.Draw(glow).ellipse((w // 2 - r, int(h * 0.42) - r, w // 2 + r, int(h * 0.42) + r), fill=150)
     glow = glow.filter(ImageFilter.GaussianBlur(r * 0.55))
-    base = Image.composite(Image.new('RGB', (w, h), (59, 31, 79)), base, glow)
+    base = Image.composite(Image.new('RGB', (w, h), (92, 16, 48)), base, glow)
     vig = Image.new('L', (w, h), 0)
     ImageDraw.Draw(vig).ellipse((-w * 0.25, -h * 0.1, w * 1.25, h * 1.1), fill=255)
     vig = vig.filter(ImageFilter.GaussianBlur(min(w, h) * 0.2))
-    base = Image.composite(base, Image.new('RGB', (w, h), (3, 1, 6)), vig)
+    base = Image.composite(base, Image.new('RGB', (w, h), (4, 1, 3)), vig)
     m = sq.resize((int(min(w, h) * 0.42),) * 2, Image.LANCZOS)
     # the mark's own background is near-black: key it out by luminance so the glow shows through
     mask = m.convert('L').point(lambda v: max(0, min(255, int((v - 14) * 9))))

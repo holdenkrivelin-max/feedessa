@@ -1,15 +1,18 @@
 'use strict';
 // ---- shared UI components ----
+// Brand images are not fingerprinted when referenced from JS; bump BRAND_REV whenever public/brand/ is regenerated.
+const BRAND_REV = 'circus1';
+const brandUrl = (p) => `${p}?r=${BRAND_REV}`;
 function brandMark() {
-  const img = h('img', { class: 'mark', src: '/brand/icon-192.png', srcset: '/brand/icon-192.png 192w, /brand/logo-mark.png 512w', sizes: '34px', width: '34', height: '34', alt: '' });
+  const img = h('img', { class: 'mark', src: brandUrl('/brand/icon-192.png'), srcset: `${brandUrl('/brand/icon-192.png')} 192w, ${brandUrl('/brand/logo-mark.png')} 512w`, sizes: '34px', width: '34', height: '34', alt: '' });
   img.addEventListener('error', () => img.replaceWith(h('span', { class: 'mark-fallback', 'aria-hidden': 'true' }, 'F')), { once: true });
   return img;
 }
 function fullLogo() {
   const box = h('div', { class: 'logo-panel' });
-  const img = h('img', { src: '/brand/logo-full.png', srcset: '/brand/logo-full.png 800w, /brand/logo-full@2x.webp 1200w', sizes: '(max-width: 440px) 90vw, 400px', width: '800', height: '987', alt: 'Feedessa — Your Interests. Your Feed.' });
+  const img = h('img', { src: brandUrl('/brand/logo-full.png'), srcset: `${brandUrl('/brand/logo-full.png')} 800w, ${brandUrl('/brand/logo-full@2x.webp')} 1200w`, sizes: '(max-width: 440px) 90vw, 400px', width: '800', height: '987', alt: 'Feedessa — Your Interests. Your Feed.' });
   const pic = h('picture', {},
-    h('source', { type: 'image/webp', srcset: '/brand/logo-full.webp 800w, /brand/logo-full@2x.webp 1200w', sizes: '(max-width: 440px) 90vw, 400px' }),
+    h('source', { type: 'image/webp', srcset: `${brandUrl('/brand/logo-full.webp')} 800w, ${brandUrl('/brand/logo-full@2x.webp')} 1200w`, sizes: '(max-width: 440px) 90vw, 400px' }),
     img);
   img.addEventListener('error', () => pic.replaceWith(h('div', { class: 'wordmark' }, 'FEEDESSA')), { once: true });
   box.append(pic);

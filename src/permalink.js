@@ -23,7 +23,7 @@ function page({ status = 200, title, description, canonical, image, body }) {
   return (req, res) => {
     const origin = publicOrigin(req);
     const url = canonical || `${origin}${req.path}`;
-    const img = image || `${origin}/brand/icon-512.png`;
+    const img = image || `${origin}/brand/icon-512.png?r=circus1`;
     const desc = description || 'Your Interests. Your Feed.';
     res.status(status).type('html').set('Cache-Control', status === 200 ? 'public, max-age=60, must-revalidate' : 'no-store');
     res.send(`<!doctype html>
@@ -31,10 +31,10 @@ function page({ status = 200, title, description, canonical, image, body }) {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0a0710">
+  <meta name="theme-color" content="#0b0609">
   <meta name="color-scheme" content="dark">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <style>html,body{background:#0a0710;color-scheme:dark}</style>
+  <style>html,body{background:#0b0609;color-scheme:dark}</style>
   <title>${esc(title)}</title>
   <meta name="description" content="${esc(desc)}">
   <link rel="canonical" href="${esc(url)}">
@@ -48,16 +48,17 @@ function page({ status = 200, title, description, canonical, image, body }) {
   <meta name="twitter:title" content="${esc(title)}">
   <meta name="twitter:description" content="${esc(desc)}">
   <meta name="twitter:image" content="${esc(img)}">
-  <link rel="icon" type="image/png" sizes="32x32" href="/brand/favicon-32.png">
-  <link rel="apple-touch-icon" sizes="180x180" href="/brand/favicon-180.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/brand/favicon-32.png?r=circus1">
+  <link rel="apple-touch-icon" sizes="180x180" href="/brand/favicon-180.png?r=circus1">
   <link rel="stylesheet" href="/css/app.css">
   <link rel="stylesheet" href="/css/showcase.css">
+  <link rel="stylesheet" href="/css/circus.css">
 </head>
 <body>
   <div class="shell permalink-page">
     <header class="topbar">
       <a class="brand" href="/">
-        <img class="mark" src="/brand/icon-192.png" width="34" height="34" alt="">
+        <img class="mark" src="/brand/icon-192.png?r=circus1" width="34" height="34" alt="">
         <span class="brand-name">Feedessa</span>
       </a>
     </header>
