@@ -141,3 +141,10 @@ main{flex:1;padding:1rem .9rem 7.5rem}
 @keyframes sp{to{transform:rotate(360deg)}}
 .src{font-size:.7rem;color:var(--muted);font-weight:400}
 @media (min-width:700px){ .shell{border-left:1px solid var(--line);border-right:1px solid var(--line)} }
+
+.share-sheet{display:flex;flex-direction:column;gap:.55rem;padding:.15rem 0 .35rem}
+.share-sheet .btn{width:100%}
+.permalink-page main{padding-bottom:2.2rem}
+.permalink-page .footer{padding-bottom:1.6rem}
+.permalink-card{margin:1rem 0}
+.permalink-cta{margin:1.1rem 0 .8rem}

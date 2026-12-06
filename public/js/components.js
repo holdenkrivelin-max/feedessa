@@ -107,6 +107,39 @@ function modal(title, content, { onclose } = {}) {
   return { close, el: ov };
 }
 
+
+function postPermalink(p) { return `${location.origin}/p/${p.id}`; }
+function sharePost(p) {
+  const url = postPermalink(p);
+  const title = 'Feedessa';
+  const text = `A post by ${p.author.displayName} on Feedessa`;
+  const fallback = () => {
+    let m;
+    const copy = h('button', { class: 'btn block', type: 'button' }, 'Copy link');
+    copy.addEventListener('click', async () => {
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(url);
+        else throw new Error('no clipboard');
+        toast('Link copied');
+        m.close();
+      } catch {
+        const inp = h('input', { value: url, readonly: true, 'aria-label': 'Post link' });
+        copy.replaceWith(inp);
+        inp.focus(); inp.select();
+        try { document.execCommand('copy'); toast('Link copied'); m.close(); } catch { toast('Copy the link above'); }
+      }
+    });
+    const sms = h('a', { class: 'btn block ghost', href: 'sms:&body=' + encodeURIComponent(text + ' ' + url) }, 'Text it');
+    const mail = h('a', { class: 'btn block ghost', href: 'mailto:?subject=' + encodeURIComponent(title) + '&body=' + encodeURIComponent(text + '\n' + url) }, 'Email');
+    m = modal('Share', h('div', { class: 'share-sheet' }, copy, sms, mail));
+  };
+  if (navigator.share) {
+    navigator.share({ title, text, url }).catch((e) => { if (e && e.name === 'AbortError') return; fallback(); });
+    return;
+  }
+  fallback();
+}
+
 // ---------- post card ----------
 function mediaEl(p) {
   if (!p.media) return null;
@@ -153,7 +186,9 @@ function postCard(p, { onRemove, nested = false } = {}) {
     } catch (e) { toast(e.message); }
     saveBtn.disabled = false;
   });
-  const acts = h('div', { class: 'actions' }, likeBtn, cBtn, saveBtn);
+  const shareBtn = h('button', { type: 'button', 'aria-label': 'Share' }, icon('share'), h('span', {}, 'Share'));
+  shareBtn.addEventListener('click', () => sharePost(p));
+  const acts = h('div', { class: 'actions' }, likeBtn, cBtn, saveBtn, shareBtn);
   if (p.own) acts.append(h('button', { 'aria-label': 'Delete post', onclick: async () => {
     if (!confirm('Delete this post? This cannot be undone.')) return;
     try { await api('/posts/' + p.id, { method: 'DELETE' }); card.remove(); toast('Post deleted'); if (onRemove) onRemove(p); } catch (e) { toast(e.message); }

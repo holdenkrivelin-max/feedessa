@@ -419,6 +419,51 @@ async function signup(c, username) {
         assert.ok(!ask.body.suggestions.some((s) => /invented|fake/i.test(s.title)));
       } finally { s3.kill(); mock.close(); }
     });
+    console.log('Permalinks & Open Graph');
+    const getHtml = async (url, cookie) => {
+      const r = await fetch(BASE + url, { redirect: 'manual', headers: cookie ? { cookie } : {} });
+      return { status: r.status, text: await r.text(), headers: r.headers };
+    };
+    await t('missing permalink is a clean 404, not the SPA', async () => {
+      const r = await getHtml('/p/999999999');
+      assert.equal(r.status, 404);
+      assert.match(r.headers.get('content-type') || '', /text\/html/);
+      assert.match(r.text, /isn.t available/i);
+      assert.ok(!r.text.includes('id="app"'), 'must not serve the SPA shell');
+      assert.match(r.text, /Feedessa/);
+      assert.match(r.text, /Back to Feedessa/);
+    });
+    await t('invalid permalink ids are clean 404s', async () => {
+      for (const u of ['/p/0', '/p/abc', '/p/-1', '/p/9999999999']) {
+        const r = await getHtml(u);
+        assert.equal(r.status, 404, u);
+        assert.ok(!r.text.includes('id="app"'), u);
+      }
+    });
+    await t('logged-out permalink shows the author, hides content, and serves OG + Twitter tags', async () => {
+      const r = await getHtml('/p/' + p1.id);
+      assert.equal(r.status, 200, r.text.slice(0, 400));
+      assert.match(r.text, /@bob/);
+      assert.match(r.text, /BOB/);
+      assert.match(r.text, /Join Feedessa to follow/i);
+      assert.ok(!r.text.includes('hello world'), 'must not leak post body');
+      assert.ok(!r.text.includes('/uploads/'), 'must not leak media path');
+      assert.ok(!r.text.includes(p1.media.url), 'must not leak media url');
+      assert.match(r.text, /property="og:site_name" content="Feedessa"/);
+      assert.match(r.text, /property="og:title" content="BOB \(@bob\) on Feedessa"/);
+      assert.match(r.text, /property="og:description" content="Join Feedessa to follow @bob\. Your Interests\. Your Feed\."/);
+      assert.match(r.text, new RegExp(`property="og:url" content="${BASE}/p/${p1.id}"`));
+      assert.match(r.text, new RegExp(`property="og:image" content="${BASE}/brand/icon-512\\.png"`));
+      assert.match(r.text, /name="twitter:card" content="summary"/);
+      assert.match(r.text, /name="twitter:title" content="BOB \(@bob\) on Feedessa"/);
+      assert.match(r.text, new RegExp(`name="twitter:image" content="${BASE}/brand/icon-512\\.png"`));
+    });
+    await t('signed-in visitor is redirected to the in-app post', async () => {
+      const r = await B.req('GET', '/p/' + p1.id);
+      assert.equal(r.status, 302);
+      assert.equal(r.headers.get('location'), '/#/post/' + p1.id);
+    });
+
     await t('production refuses to start without DATABASE_URL / SESSION_SECRET', async () => {
       for (const env of [{ NODE_ENV: 'production', DATABASE_URL: '' }, { NODE_ENV: 'production', SESSION_SECRET: '' }]) {
         const p = spawn('node', ['src/server.js'], { cwd: path.join(__dirname, '..'), env: { ...baseEnv, PORT: PORT + 700, ...env }, stdio: 'pipe' });
