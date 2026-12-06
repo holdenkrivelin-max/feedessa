@@ -1,24 +1,43 @@
 // Home feed, posts, likes, comments, saves, centers (expansion threads).
-const { db, bad, wrap, cleanName, notify, intParam, MAX_ID, VISIBLE_SQL, PREFS_SQL, prefParams, POST_SELECT, shapePost, shapeRows, getPost,
-  findOrCreateCenter, centerChain, relatedScope, SUBTREE, likeEsc, uploadOne, rmTmp, storage, IMAGE_TYPES } = require('../lib');
-const { processUpload } = require('../media');
+const { db, bad, wrap, cleanName, notify, intParam, MAX_ID, VISIBLE_SQL, PREFS_SQL, prefParams, POST_SELECT, FEED_SQL, feedIdsSql, shapePost, shapeRows, getPost,
+  findOrCreateCenter, centerChain, centerChains, relatedCountsByRoot, relatedScope, SUBTREE, likeEsc, uploadOne, rmTmp, storage, IMAGE_TYPES } = require('../lib');
+const { processUpload, variantName, VARIANTS } = require('../media');
+const { z, validate, id: idSchema, before: beforeSchema, encodeCursor, decodeCursor } = require('../validate');
+const jobs = require('../jobs');
+
+const PAGE = 20;
+const idParams = validate({ params: z.object({ id: idSchema }) });
+const pageQuery = validate({ query: z.looseObject({ before: beforeSchema }) });
+// Image variants (thumb/display/AVIF) are produced by a background job so the upload request returns fast.
+const enqueueVariants = (postId, name, mime) => (name && /^image\/(jpeg|png|webp)$/.test(mime || '')
+  ? jobs.enqueue('media.variants', { postId, name }, { dedupeKey: 'variants:' + name }) : null);
 
 module.exports = (app) => {
   const auth = app.locals.auth;
 
   // ---------- home feed: reverse-chronological, followed sources only ----------
-  app.get('/api/feed', auth, wrap(async (req, res) => {
+  app.get('/api/feed', auth, pageQuery, wrap(async (req, res) => {
     const me = req.user.id;
-    const before = intParam(req.query.before) || MAX_ID;
+    const before = req.valid.query.before;
     const pp = await prefParams(me);
-    const rows = await db.all(`${POST_SELECT} WHERE ${VISIBLE_SQL} AND ${PREFS_SQL} AND p.id < @before ORDER BY p.id DESC LIMIT 21`, { ...pp, before });
-    const posts = await shapeRows(rows.slice(0, 20), me);
-    const f = Object.fromEntries((await db.all('SELECT target_type AS t, COUNT(*) AS n FROM follows WHERE user_id = ? GROUP BY target_type', [me])).map((x) => [x.t, x.n]));
-    // Transparency: how many posts from followed sources your own Feed Control is keeping out of view.
-    const total = (await db.get(`SELECT COUNT(*) AS n FROM posts p WHERE ${VISIBLE_SQL}`, { me })).n;
-    const shown = (await db.get(`SELECT COUNT(*) AS n FROM posts p WHERE ${VISIBLE_SQL} AND ${PREFS_SQL}`, pp)).n;
-    const hiddenTopics = (await db.get('SELECT COUNT(*) AS n FROM hidden_topics WHERE user_id = ?', [me])).n;
-    res.json({ posts, next: rows.length > 20 ? posts[posts.length - 1].id : null, followCounts: f, filteredOut: total - shown, hiddenTopics });
+    const rows = await db.all(FEED_SQL, { ...pp, before, after: 0, lim: PAGE + 1 });
+    const posts = await shapeRows(rows.slice(0, PAGE), me);
+    const out = { posts, next: rows.length > PAGE ? posts[posts.length - 1].id : null };
+    if (before === MAX_ID) { // first page only: header facts (these used to be recomputed on every page)
+      out.followCounts = Object.fromEntries((await db.all('SELECT target_type AS t, COUNT(*) AS n FROM follows WHERE user_id = ? GROUP BY target_type', [me])).map((x) => [x.t, x.n]));
+      // Transparency: how many of the newest posts from followed sources your own Feed Control keeps out of view
+      // (bounded to the newest 500 so it stays cheap at any size).
+      out.filteredOut = (await db.get(`${feedIdsSql('all')} SELECT COUNT(*) AS n FROM posts p WHERE p.id IN (SELECT id FROM top) AND NOT ${PREFS_SQL}`, { ...pp, before: MAX_ID, after: 0, lim: 500 })).n;
+      out.hiddenTopics = (await db.get('SELECT COUNT(*) AS n FROM hidden_topics WHERE user_id = ?', [me])).n;
+    }
+    res.json(out);
+  }));
+  // Freshness check (polling fallback when live updates are off): how many feed posts are newer than `after`.
+  app.get('/api/feed/updates', auth, validate({ query: z.looseObject({ after: idSchema }) }), wrap(async (req, res) => {
+    const pp = await prefParams(req.user.id);
+    const r = await db.get(`${feedIdsSql('prefs')} SELECT COUNT(*) AS n, MAX(id) AS newest FROM top`, { ...pp, before: MAX_ID, after: req.valid.query.after, lim: 100 });
+    res.set('Cache-Control', 'private, no-store');
+    res.json({ count: r.n, newest: r.newest || null, capped: r.n >= 100 });
   }));
 
   // ---------- create / delete ----------
@@ -48,7 +67,7 @@ module.exports = (app) => {
   }
   app.locals.resolveTags = resolveTags;
 
-  app.post('/api/posts', auth, uploadOne, wrap(async (req, res) => {
+  app.post('/api/posts', auth, app.locals.limit(Number(process.env.POST_RATE_PER_MIN) || 30, 60000), uploadOne, wrap(async (req, res) => {
     const f = req.file;
     const fail = (m) => { rmTmp(f); return bad(res, m); };
     const body = typeof req.body.body === 'string' ? req.body.body.trim() : '';
@@ -69,17 +88,27 @@ module.exports = (app) => {
       try { await processUpload(f); await storage.save(f.path, f.filename, f.mimetype); } catch (e) { return fail(e.message); }
     }
     const kind = f ? (IMAGE_TYPES[f.mimetype] ? 'image' : 'video') : link ? 'link' : 'text';
-    const id = await db.insert('INSERT INTO posts (user_id, kind, body, media_path, media_type, link_url, category_id, subject_id, community_id, center_id) VALUES (?,?,?,?,?,?,?,?,?,?)',
-      [req.user.id, kind, body, f ? f.filename : null, f ? f.mimetype : null, link || null, tags.categoryId, tags.subjectId, tags.communityId, tags.centerId]);
-    await db.run('INSERT OR IGNORE INTO creator_categories (user_id, interest_id) VALUES (?,?)', [req.user.id, tags.categoryId]);
+    let id;
+    try {
+      id = await db.tx(async (t) => {
+        const pid = await t.insert('INSERT INTO posts (user_id, kind, body, media_path, media_type, link_url, category_id, subject_id, community_id, center_id) VALUES (?,?,?,?,?,?,?,?,?,?)',
+          [req.user.id, kind, body, f ? f.filename : null, f ? f.mimetype : null, link || null, tags.categoryId, tags.subjectId, tags.communityId, tags.centerId]);
+        await t.run('INSERT OR IGNORE INTO creator_categories (user_id, interest_id) VALUES (?,?)', [req.user.id, tags.categoryId]);
+        return pid;
+      });
+    } catch (e) { if (f) await storage.remove(f.filename); throw e; } // don't orphan the stored file
+    if (f) await enqueueVariants(id, f.filename, f.mimetype);
     res.json({ post: await shapePost(await getPost(id, req.user.id), req.user.id) });
   }));
 
-  app.delete('/api/posts/:id', auth, wrap(async (req, res) => {
-    const p = await db.get('SELECT * FROM posts WHERE id = ? AND user_id = ?', [intParam(req.params.id), req.user.id]);
+  app.delete('/api/posts/:id', auth, idParams, wrap(async (req, res) => {
+    // Single atomic statement: two concurrent deletes can't both "succeed" and double-remove media.
+    const p = await db.get('DELETE FROM posts WHERE id = ? AND user_id = ? RETURNING id, media_path', [req.params.id, req.user.id]);
     if (!p) return bad(res, 'Post not found.', 404);
-    await db.run('DELETE FROM posts WHERE id = ?', [p.id]);
-    if (p.media_path) await storage.remove(p.media_path);
+    if (p.media_path) {
+      await storage.remove(p.media_path);
+      for (const v of VARIANTS) await storage.remove(variantName(p.media_path, v.suffix));
+    }
     res.json({ ok: true });
   }));
 
@@ -89,55 +118,65 @@ module.exports = (app) => {
     if (!row) { bad(res, 'Post not found.', 404); return null; }
     return row;
   };
-  const likeCount = async (id) => (await db.get('SELECT COUNT(*) AS n FROM likes WHERE post_id=?', [id])).n;
-  app.get('/api/posts/:id', auth, wrap(async (req, res) => {
+  const likeCount = async (id) => (await db.get('SELECT like_count AS n FROM posts WHERE id=?', [id]))?.n ?? 0; // trigger-maintained counter
+  app.get('/api/posts/:id', auth, idParams, wrap(async (req, res) => {
     const p = await readable(req, res); if (!p) return;
     res.json({ post: await shapePost(p, req.user.id) });
   }));
-  app.post('/api/posts/:id/like', auth, wrap(async (req, res) => {
+  app.post('/api/posts/:id/like', auth, idParams, wrap(async (req, res) => {
     const p = await readable(req, res); if (!p) return;
     const r = await db.run('INSERT OR IGNORE INTO likes (user_id, post_id) VALUES (?,?)', [req.user.id, p.id]);
     if (r.changes) await notify(p.user_id, 'like', req.user.id, p.id);
     res.json({ liked: true, likes: await likeCount(p.id) });
   }));
-  app.delete('/api/posts/:id/like', auth, wrap(async (req, res) => {
+  app.delete('/api/posts/:id/like', auth, idParams, wrap(async (req, res) => {
     const p = await readable(req, res); if (!p) return;
     await db.run('DELETE FROM likes WHERE user_id=? AND post_id=?', [req.user.id, p.id]);
     res.json({ liked: false, likes: await likeCount(p.id) });
   }));
-  app.post('/api/posts/:id/save', auth, wrap(async (req, res) => {
+  app.post('/api/posts/:id/save', auth, idParams, wrap(async (req, res) => {
     const p = await readable(req, res); if (!p) return;
     await db.run('INSERT OR IGNORE INTO saved_posts (user_id, post_id) VALUES (?,?)', [req.user.id, p.id]);
     res.json({ saved: true });
   }));
-  app.delete('/api/posts/:id/save', auth, wrap(async (req, res) => {
+  app.delete('/api/posts/:id/save', auth, idParams, wrap(async (req, res) => {
     const p = await readable(req, res); if (!p) return;
     await db.run('DELETE FROM saved_posts WHERE user_id=? AND post_id=?', [req.user.id, p.id]);
     res.json({ saved: false });
   }));
-  app.get('/api/saved', auth, wrap(async (req, res) => {
+  // Saved posts, newest save first. Keyset cursor on (saved_at, post_id) - opaque to the client.
+  app.get('/api/saved', auth, validate({ query: z.looseObject({ cursor: z.string().max(200).optional() }) }), wrap(async (req, res) => {
     const me = req.user.id;
-    const rows = await db.all(`${POST_SELECT} JOIN saved_posts sv ON sv.post_id = p.id AND sv.user_id = @me ORDER BY sv.created_at DESC, p.id DESC LIMIT 100`, { me });
-    res.json({ posts: await shapeRows(rows, me) });
+    const c = decodeCursor(req.valid.query.cursor);
+    const ok = c && typeof c.t === 'string' && Number.isInteger(c.id);
+    const rows = await db.all(`${POST_SELECT} JOIN saved_posts sv ON sv.post_id = p.id AND sv.user_id = @me
+      WHERE (@noc OR (sv.created_at, sv.post_id) < (@ct, @cid)) ORDER BY sv.created_at DESC, sv.post_id DESC LIMIT ${PAGE + 1}`.replace('SELECT ', 'SELECT sv.created_at AS saved_at, '),
+    { me, noc: !ok, ct: ok ? c.t : '', cid: ok ? c.id : 0 });
+    const page = rows.slice(0, PAGE);
+    const last = page[page.length - 1];
+    res.json({ posts: await shapeRows(page, me), next: rows.length > PAGE ? encodeCursor({ t: last.saved_at, id: last.id }) : null });
   }));
 
-  app.get('/api/posts/:id/comments', auth, wrap(async (req, res) => {
+  // Oldest first, keyset-paged with ?after=<comment id>.
+  app.get('/api/posts/:id/comments', auth, idParams, validate({ query: z.looseObject({ after: z.union([z.literal(''), idSchema]).optional() }) }), wrap(async (req, res) => {
     const p = await readable(req, res); if (!p) return;
-    const rows = await db.all('SELECT c.id, c.body, c.created_at, c.user_id, u.username, u.display_name FROM comments c JOIN users u ON u.id = c.user_id WHERE c.post_id = ? ORDER BY c.id ASC LIMIT 500', [p.id]);
-    res.json({ comments: rows.map((c) => ({ id: c.id, body: c.body, createdAt: c.created_at, own: c.user_id === req.user.id, author: { username: c.username, displayName: c.display_name } })) });
+    const after = req.valid.query.after || 0;
+    const LIM = 100;
+    const rows = await db.all('SELECT c.id, c.body, c.created_at, c.user_id, u.username, u.display_name FROM comments c JOIN users u ON u.id = c.user_id WHERE c.post_id = ? AND c.id > ? ORDER BY c.id ASC LIMIT ?', [p.id, after, LIM + 1]);
+    const page = rows.slice(0, LIM);
+    res.json({ comments: page.map((c) => ({ id: c.id, body: c.body, createdAt: c.created_at, own: c.user_id === req.user.id, author: { username: c.username, displayName: c.display_name } })), next: rows.length > LIM ? page[page.length - 1].id : null });
   }));
-  app.post('/api/posts/:id/comments', auth, app.locals.limit(30, 60000), wrap(async (req, res) => {
+  const commentBody = z.object({ body: z.string({ error: 'Write a comment first.' }).trim().min(1, 'Write a comment first.').max(1000, 'Comments are limited to 1000 characters.') });
+  app.post('/api/posts/:id/comments', auth, idParams, app.locals.limit(Number(process.env.COMMENT_RATE_PER_MIN) || 30, 60000), validate({ body: commentBody }), wrap(async (req, res) => {
     const p = await readable(req, res); if (!p) return;
-    const body = typeof req.body?.body === 'string' ? req.body.body.trim() : '';
-    if (!body) return bad(res, 'Write a comment first.');
-    if (body.length > 1000) return bad(res, 'Comments are limited to 1000 characters.');
+    const body = req.body.body;
     const id = await db.insert('INSERT INTO comments (post_id, user_id, body) VALUES (?,?,?)', [p.id, req.user.id, body]);
     await notify(p.user_id, 'comment', req.user.id, p.id);
     const c = await db.get('SELECT created_at FROM comments WHERE id = ?', [id]);
     res.json({ comment: { id, body, createdAt: c.created_at, own: true, author: { username: req.user.username, displayName: req.user.display_name } } });
   }));
-  app.delete('/api/comments/:id', auth, wrap(async (req, res) => {
-    const r = await db.run('DELETE FROM comments WHERE id = ? AND user_id = ?', [intParam(req.params.id), req.user.id]);
+  app.delete('/api/comments/:id', auth, idParams, wrap(async (req, res) => {
+    const r = await db.run('DELETE FROM comments WHERE id = ? AND user_id = ?', [req.params.id, req.user.id]);
     if (!r.changes) return bad(res, 'Comment not found.', 404);
     res.json({ ok: true });
   }));
@@ -147,34 +186,31 @@ module.exports = (app) => {
   app.get('/api/centers/search', auth, wrap(async (req, res) => {
     const q = cleanName(req.query.q);
     if (q.length < 2) return res.json({ centers: [] });
-    const rows = await db.all("SELECT id, name FROM centers WHERE name LIKE ? ESCAPE '\\' ORDER BY lower(name) LIMIT 8", [`%${likeEsc(q)}%`]);
-    const out = [];
-    for (const r of rows) out.push({ id: r.id, name: r.name, chain: (await centerChain(r.id)).map((c) => c.name) });
-    res.json({ centers: out });
+    if (q.length > 80) return bad(res, 'Search is limited to 80 characters.');
+    const rows = await db.all("SELECT id, name FROM centers WHERE name LIKE ? ESCAPE '\\' ORDER BY lower(name), id LIMIT 8", [`%${likeEsc(q)}%`]);
+    const chains = await centerChains(rows.map((r) => r.id));
+    res.json({ centers: rows.map((r) => ({ id: r.id, name: r.name, chain: (chains.get(r.id) || []).map((c) => c.name) })) });
   }));
 
   // The expanding thread around a center: its whole subtree, filtered by the follow rule (+ your own posts).
-  app.get('/api/centers/:id', auth, wrap(async (req, res) => {
+  app.get('/api/centers/:id', auth, idParams, pageQuery, wrap(async (req, res) => {
     const me = req.user.id;
-    const c = await db.get('SELECT id, name, parent_id FROM centers WHERE id = ?', [intParam(req.params.id)]);
+    const c = await db.get('SELECT id, name, parent_id FROM centers WHERE id = ?', [req.params.id]);
     if (!c) return bad(res, 'Center not found.', 404);
-    const before = intParam(req.query.before) || MAX_ID;
+    const before = req.valid.query.before;
     const rows = await db.all(`${SUBTREE} ${POST_SELECT} WHERE p.center_id IN (SELECT id FROM sub) AND ${VISIBLE_SQL} AND p.id < @before ORDER BY p.id DESC LIMIT 21`, { root: c.id, me, before });
     const posts = await shapeRows(rows.slice(0, 20), me, { withRelated: false });
-    const kidRows = await db.all('SELECT id, name FROM centers WHERE parent_id = ? ORDER BY lower(name)', [c.id]);
-    const children = [];
-    for (const k of kidRows) {
-      const n = (await db.get(`${SUBTREE} SELECT COUNT(*) AS n FROM posts p WHERE p.center_id IN (SELECT id FROM sub) AND ${VISIBLE_SQL}`, { root: k.id, me })).n;
-      if (n > 0) children.push({ id: k.id, name: k.name, n });
-    }
-    const total = (await db.get(`${SUBTREE} SELECT COUNT(*) AS n FROM posts p WHERE p.center_id IN (SELECT id FROM sub) AND ${VISIBLE_SQL}`, { root: c.id, me })).n;
+    const kidRows = await db.all('SELECT id, name FROM centers WHERE parent_id = ? ORDER BY lower(name), id LIMIT 200', [c.id]);
+    const counts = await relatedCountsByRoot([c.id, ...kidRows.map((k) => k.id)], me); // one query for all children
+    const children = kidRows.map((k) => ({ id: k.id, name: k.name, n: counts.get(k.id) || 0 })).filter((k) => k.n > 0);
+    const total = counts.get(c.id) || 0;
     const all = (await db.get(`${SUBTREE} SELECT COUNT(*) AS n FROM posts p WHERE p.center_id IN (SELECT id FROM sub)`, { root: c.id })).n;
     const following = !!(await db.get("SELECT 1 AS x FROM follows WHERE user_id=? AND target_type='center' AND target_id=?", [me, c.id]));
     res.json({ center: { id: c.id, name: c.name, chain: await centerChain(c.id), following }, total, notFollowed: all - total, children, posts, next: rows.length > 20 ? posts[posts.length - 1].id : null });
   }));
 
   // Related items for one post (shown expandable in the feed).
-  app.get('/api/posts/:id/related', auth, wrap(async (req, res) => {
+  app.get('/api/posts/:id/related', auth, idParams, wrap(async (req, res) => {
     const me = req.user.id;
     const p = await readable(req, res); if (!p) return;
     if (!p.center_id) return res.json({ posts: [], count: 0, scope: null });
@@ -185,10 +221,10 @@ module.exports = (app) => {
   }));
 
   // Edit a post's center (user-owned tags).
-  app.put('/api/posts/:id/center', auth, wrap(async (req, res) => {
-    const p = await db.get('SELECT id FROM posts WHERE id = ? AND user_id = ?', [intParam(req.params.id), req.user.id]);
+  app.put('/api/posts/:id/center', auth, idParams, wrap(async (req, res) => {
+    const p = await db.get('SELECT id FROM posts WHERE id = ? AND user_id = ?', [req.params.id, req.user.id]);
     if (!p) return bad(res, 'Post not found.', 404);
-    const c = req.body?.center || {};
+    const c = req.body?.center && typeof req.body.center === 'object' ? req.body.center : {};
     let id = null;
     try { id = await findOrCreateCenter([c.larger, c.whole, c.attraction].map((x) => (typeof x === 'string' ? x : '')), req.user.id); } catch (e) { return bad(res, e.message); }
     await db.run('UPDATE posts SET center_id = ? WHERE id = ?', [id, p.id]);
