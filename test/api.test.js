@@ -129,7 +129,7 @@ async function signup(c, username) {
     await t('upload type restrictions (html / exe / fake image)', async () => {
       assert.equal((await B.req('POST', '/api/posts', undefined, { form: postForm({ body: 'x', category: 'food' }, Buffer.from('<script>alert(1)</script>'), 'x.html', 'text/html') })).status, 400);
       assert.equal((await B.req('POST', '/api/posts', undefined, { form: postForm({ body: 'x', category: 'food' }, Buffer.from('not an image'), 'x.png', 'image/png') })).status, 400);
-      assert.deepEqual(fs.readdirSync(TMP + '/uploads'), [p1.media.url.split('/').pop()], 'rejected uploads are not left on disk');
+      assert.deepEqual(fs.readdirSync(TMP + '/uploads').filter((f) => !/_[td]\.(webp|avif)$/.test(f)), [p1.media.url.split('/').pop()], 'rejected uploads are not left on disk (generated _t/_d variants of p1 are expected)');
     });
     await t('upload size limits (video 50MB, image 10MB)', async () => {
       const big = Buffer.alloc(51 * 1024 * 1024); let r = await B.req('POST', '/api/posts', undefined, { form: postForm({ body: 'x', category: 'food' }, big, 'v.mp4', 'video/mp4') }); assert.equal(r.status, 400); assert.ok(/too large/i.test(r.body.error));
