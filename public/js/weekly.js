@@ -2,7 +2,7 @@
 // ---- Weekly: "What's In" predictions (free points) and "Best of the Week" polls ----
 const weekLabel = (ymd) => new Date(ymd + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 const etTime = (iso) => new Date(iso).toLocaleString(undefined, { timeZone: 'America/New_York', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' ET';
-const weeklyTabs = (active) => h('div', { class: 'seg' },
+const weeklyTabs = (active) => h('div', { class: 'segtabs' },
   h('a', { href: '#/weekly', class: active === 'hub' ? 'on' : '' }, 'This week'),
   h('a', { href: '#/predict', class: active === 'predict' ? 'on' : '' }, 'Predict'),
   h('a', { href: '#/polls', class: active === 'polls' ? 'on' : '' }, 'Best of'));
@@ -30,10 +30,10 @@ async function predictPage(params) {
     const max = Math.max(1, ...p.topics.map((t) => t.score));
     const winners = new Set(p.lastResult ? p.lastResult.winners : []);
     const rows = p.topics.map((t) => h('div', { class: 'ptopic' + (params.query.topic === t.slug ? ' focus' : ''), id: 'pt-' + t.slug },
-      h('div', { class: 'spread' }, h('b', {}, t.name), t.myStake ? h('span', { class: 'chip gold' }, `Your stake: ${t.myStake}`) : null),
+      h('div', { class: 'spread' }, h('b', {}, t.name), t.myStake ? h('span', { class: 'chip accent' }, `Your stake: ${t.myStake}`) : null),
       h('div', { class: 'pbar', 'aria-hidden': 'true' }, h('i', { style: `width:${Math.round((t.score / max) * 100)}%` })),
       h('div', { class: 'small muted' }, `So far: ${t.follows} follows · ${t.posts} posts · ${t.likes} likes = `, h('b', {}, `${t.score} pts`), t.people ? ` · ${t.people} ${t.people === 1 ? 'person' : 'people'} staked ${t.poolStake}` : ''),
-      h('button', { class: 'btn small gold', style: 'margin-top:.4rem', disabled: p.balance < 1, onclick: () => stakeSheet(t, p) }, p.balance < 1 ? 'No points left this week' : 'Stake points')));
+      h('button', { class: 'btn small accent', style: 'margin-top:.4rem', disabled: p.balance < 1, onclick: () => stakeSheet(t, p) }, p.balance < 1 ? 'No points left this week' : 'Stake points')));
     view.replaceChildren(
       h('h1', {}, 'What’s In'), weeklyTabs('predict'),
       h('div', { class: 'pointscard' }, h('div', {}, h('small', {}, 'Your points'), h('b', { 'data-testid': 'balance' }, String(p.balance))),
@@ -53,7 +53,7 @@ async function predictPage(params) {
           p.lastResult.leaderboard.length ? h('ol', { class: 'leader' }, p.lastResult.leaderboard.map((r) => h('li', {}, h('a', { href: '#/u/' + r.user.username }, r.user.displayName), h('span', { class: r.net > 0 ? 'win' : r.net < 0 ? 'lose' : '' }, `${r.net > 0 ? '+' : ''}${r.net}`)))) : h('p', { class: 'small muted' }, 'No one played that week.'))) : null,
       p.history.length ? h('div', {}, sectionHead('Your picks'), h('div', { class: 'list' }, p.history.map((x) => h('div', { class: 'item' },
         h('div', { class: 'grow' }, h('div', { class: 't' }, x.topic), h('div', { class: 's' }, `Week of ${weekLabel(x.week)} · staked ${x.stake}`)),
-        h('span', { class: 'chip' + (x.payout > x.stake ? ' gold' : '') }, x.payout === null ? 'Open' : x.payout > x.stake ? `Won ${x.payout}` : x.payout === x.stake ? 'Refunded' : 'Lost'))))) : h('div', { class: 'empty small', style: 'margin-top:1rem' }, 'You haven’t made a pick yet. Choose a topic above and stake a few points. It’s free.'));
+        h('span', { class: 'chip' + (x.payout > x.stake ? ' accent' : '') }, x.payout === null ? 'Open' : x.payout > x.stake ? `Won ${x.payout}` : x.payout === x.stake ? 'Refunded' : 'Lost'))))) : h('div', { class: 'empty small', style: 'margin-top:1rem' }, 'You haven’t made a pick yet. Choose a topic above and stake a few points. It’s free.'));
     if (params.query.topic) { const el = document.getElementById('pt-' + params.query.topic); if (el) el.scrollIntoView({ block: 'center' }); }
   };
   function stakeSheet(t, p) {
@@ -68,7 +68,7 @@ async function predictPage(params) {
     } },
       h('p', {}, `How many points on `, h('b', {}, t.name), `? You have ${p.balance}. If it’s the hottest topic ${p.week.targetIsNext ? 'next week' : 'this week'}, you get ${p.multiplier}× back.`),
       input, h('div', { style: 'height:.5rem' }), quick, err, h('div', { style: 'height:.7rem' }),
-      h('button', { class: 'btn gold block', type: 'submit' }, 'Stake'), h('p', { class: 'small muted center' }, 'Picks are final. Free points only.'));
+      h('button', { class: 'btn accent block', type: 'submit' }, 'Stake'), h('p', { class: 'small muted center' }, 'Picks are final. Free points only.'));
     const m = modal('Stake points', body);
     setTimeout(() => input.focus(), 50);
   }
@@ -86,7 +86,7 @@ async function pollsPage() {
       h('p', { class: 'small muted' }, `One poll per topic. Closes ${etTime(r.week.endsAt)}. One vote each, and results show once you’ve voted.`),
       h('div', { class: 'list' }, sorted.map((p) => h('a', { class: 'item polllink', href: '#/poll/' + p.slug },
         h('div', { class: 'grow' }, h('div', { class: 't' }, p.name, p.mine ? h('span', { class: 'chip', style: 'margin-left:.4rem' }, 'Your interest') : null), h('div', { class: 's' }, `${p.nominations} nominated · ${p.votes} ${p.votes === 1 ? 'vote' : 'votes'}`)),
-        h('span', { class: 'chip' + (p.voted ? ' on' : ' gold') }, p.voted ? 'Voted ✓' : 'Vote')))));
+        h('span', { class: 'chip' + (p.voted ? ' on' : ' accent') }, p.voted ? 'Voted ✓' : 'Vote')))));
   } catch (e) { view.replaceChildren(errBox(e)); }
 }
 
@@ -107,7 +107,7 @@ async function pollPage(params) {
             h('div', { class: 's' }, n.target.subtitle, n.nominatedBy ? ` · nominated by @${n.nominatedBy}` : ''))),
         p.showResults ? h('div', { class: 'res' }, h('div', { class: 'pbar' }, h('i', { style: `width:${pct}%` })), h('span', { class: 'small' }, h('b', {}, `${pct}%`), ` · ${n.votes} ${n.votes === 1 ? 'vote' : 'votes'}`, isMine ? ' · your vote ✓' : '')) : null,
         h('div', { class: 'row wrap', style: 'margin-top:.4rem' },
-          !p.ended && !p.myVote ? h('button', { class: 'btn small gold', onclick: async () => { try { await api(`/polls/${params.slug}/vote`, { method: 'POST', body: { nominationId: n.id } }); toast('Vote counted'); await draw(); } catch (e) { toast(e.message); } } }, 'Vote') : null,
+          !p.ended && !p.myVote ? h('button', { class: 'btn small accent', onclick: async () => { try { await api(`/polls/${params.slug}/vote`, { method: 'POST', body: { nominationId: n.id } }); toast('Vote counted'); await draw(); } catch (e) { toast(e.message); } } }, 'Vote') : null,
           (p.showResults || p.ended) && !n.follow.isMe ? followBtn(n.follow.type, n.follow.id, n.follow.following, { label: n.type === 'post' ? 'Follow author' : 'Follow' }) : null));
     });
     view.replaceChildren(
@@ -135,7 +135,7 @@ function nominateSheet(p, done) {
       const cands = r.candidates.filter((c) => !taken.has(c.type + ':' + c.id));
       list.replaceChildren(cands.length ? cands.map((c) => h('div', { class: 'item' }, h('div', { class: 'nomtype' }, { post: '📝', user: '👤', subject: '🏷️', community: '👥' }[c.type]),
         h('div', { class: 'grow' }, h('div', { class: 't clamp' }, c.title), h('div', { class: 's' }, c.subtitle)),
-        h('button', { class: 'btn small gold', onclick: async () => { try { await api(`/polls/${p.topic.slug}/nominate`, { method: 'POST', body: { type: c.type, id: c.id } }); m.close(); toast('Nominated'); done(); } catch (e) { toast(e.message); } } }, 'Nominate')))
+        h('button', { class: 'btn small accent', onclick: async () => { try { await api(`/polls/${p.topic.slug}/nominate`, { method: 'POST', body: { type: c.type, id: c.id } }); m.close(); toast('Nominated'); done(); } catch (e) { toast(e.message); } } }, 'Nominate')))
         : h('div', { class: 'empty small' }, input.value.trim() ? 'Nothing in this topic matches.' : 'Nothing in this topic to nominate yet. Once people post here, their posts and profiles show up.'));
     } catch (e) { list.replaceChildren(errBox(e)); }
   };

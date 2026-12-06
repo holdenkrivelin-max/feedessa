@@ -95,7 +95,7 @@ async function messagesPage(params) {
   const view = h('div', { class: 'msgs' }, loading());
   shell(view, 'messages');
   const list = h('div', { class: 'convlist' });
-  const seg = h('div', { class: 'seg', role: 'tablist' });
+  const seg = h('div', { class: 'segtabs', role: 'tablist' });
   const paintSeg = (counts) => seg.replaceChildren(
     h('a', { role: 'tab', class: box === 'inbox' ? 'on' : '', href: '#/messages', 'aria-selected': String(box === 'inbox') }, 'Chats'),
     h('a', { role: 'tab', class: box === 'requests' ? 'on' : '', href: '#/messages?box=requests', 'aria-selected': String(box === 'requests') }, 'Requests', counts && counts.requests ? h('span', { class: 'pill' }, String(counts.requests)) : null));
@@ -104,7 +104,7 @@ async function messagesPage(params) {
     h('div', { class: 'spread', style: 'margin-bottom:.4rem' }, h('h1', { style: 'margin:0' }, 'Messages'),
       h('div', { class: 'row', style: 'gap:.4rem' },
         h('a', { class: 'roundbtn', href: '#/messages/new-group', 'aria-label': 'New group', title: 'New group' }, svgIcon('group')),
-        h('a', { class: 'roundbtn gold', href: '#/messages/new', 'aria-label': 'New message', title: 'New message' }, svgIcon('compose')))),
+        h('a', { class: 'roundbtn accent', href: '#/messages/new', 'aria-label': 'New message', title: 'New message' }, svgIcon('compose')))),
     seg,
     h('a', { class: 'weekly-banner', href: '#/weekly' }, h('b', {}, 'This week on Feedessa'), h('span', {}, 'Predict what’s in · Vote Best of the Week →')),
     list);
@@ -144,7 +144,7 @@ function emptyInbox() {
     h('h3', {}, 'Talk with the people you follow'),
     h('p', {}, 'Message any creator, chef, friend or company you follow. If they don’t follow you back, your message waits in their Requests until they accept.'),
     h('p', {}, 'Start a group around a topic, like a supper club for Food or a watch party for Sports.'),
-    h('div', { class: 'row wrap', style: 'justify-content:center' }, h('a', { class: 'btn gold', href: '#/messages/new' }, 'New message'), h('a', { class: 'btn ghost', href: '#/messages/new-group' }, 'New group')));
+    h('div', { class: 'row wrap', style: 'justify-content:center' }, h('a', { class: 'btn accent', href: '#/messages/new' }, 'New message'), h('a', { class: 'btn ghost', href: '#/messages/new-group' }, 'New group')));
 }
 function emptyRequests() {
   return h('div', { class: 'empty social-empty' },
@@ -180,13 +180,13 @@ async function newMessagePage() {
       if (!r.contacts.length) {
         results.replaceChildren(input.value.trim() ? h('div', { class: 'empty small' }, 'No one you follow matches that.') : h('div', { class: 'empty social-empty' },
           h('div', { class: 'big-emoji', 'aria-hidden': 'true' }, '👋'), h('h3', {}, 'Follow someone to message them'),
-          h('p', {}, 'Messages are only for people you choose to follow, so there’s no spam from strangers.'), h('a', { class: 'btn gold', href: '#/discover' }, 'Find creators in Discover')));
+          h('p', {}, 'Messages are only for people you choose to follow, so there’s no spam from strangers.'), h('a', { class: 'btn accent', href: '#/discover' }, 'Find creators in Discover')));
         return;
       }
       results.replaceChildren(...r.contacts.map((u) => h('div', { class: 'item' },
         h('div', { class: 'avatar' + (u.accountType === 'publisher' ? ' pub' : '') }, initial(u.displayName)),
         h('div', { class: 'grow' }, h('div', { class: 't' }, u.displayName), h('div', { class: 's' }, '@' + u.username + (u.iFollow && u.followsMe ? ' · You follow each other' : u.iFollow ? ' · You follow them' : ' · Follows you'))),
-        u.canMessage ? h('button', { class: 'btn small gold', onclick: () => openDm(u.id, u.username) }, 'Message') : followBtn('user', u.id, false, { label: 'Follow to message', onchange: (on) => on && load() }))));
+        u.canMessage ? h('button', { class: 'btn small accent', onclick: () => openDm(u.id, u.username) }, 'Message') : followBtn('user', u.id, false, { label: 'Follow to message', onchange: (on) => on && load() }))));
     } catch (e) { results.replaceChildren(errBox(e)); }
   };
   input.addEventListener('input', () => { clearTimeout(tmr); tmr = setTimeout(load, 250); });
@@ -217,7 +217,7 @@ async function newGroupPage(params) {
       h('div', { class: 'avatar' }, initial(u.displayName)),
       h('div', { class: 'grow' }, h('div', { class: 't' }, u.displayName), h('div', { class: 's' }, '@' + u.username + (u.iFollow ? '' : ' · follows you'))))) : h('div', { class: 'empty small' }, 'Follow people, or get followed, to add them to groups. You can still make a public topic group and let people join.'));
     const err = h('div');
-    const create = h('button', { class: 'btn gold block', type: 'submit' }, 'Create group');
+    const create = h('button', { class: 'btn accent block', type: 'submit' }, 'Create group');
     const form = h('form', { onsubmit: async (e) => {
       e.preventDefault(); err.replaceChildren(); create.disabled = true;
       try {
@@ -242,7 +242,7 @@ async function threadPage(params) {
   root.classList.add('chat-mode');
   const S = { conv: null, msgs: new Map(), hasMore: false, typing: new Map(), replyTo: null, file: null, oldestLoaded: null, lastTypingSent: 0 };
   const header = h('div', { class: 'chathead' });
-  const thread = h('div', { class: 'thread', 'aria-live': 'polite' });
+  const thread = h('div', { class: 'chatthread', 'aria-live': 'polite' });
   const banner = h('div');
   const replyBar = h('div', { class: 'replybar hidden' });
   const fileBar = h('div', { class: 'replybar hidden' });
@@ -300,7 +300,7 @@ async function threadPage(params) {
       banner.append(h('div', { class: 'chatnote request' },
         h('div', {}, h('b', {}, `${c.title} wants to message you.`), h('br'), h('span', { class: 'small' }, c.iFollow ? '' : 'You don’t follow them. ', 'They won’t know you’ve seen this unless you accept or reply.')),
         h('div', { class: 'row wrap', style: 'margin-top:.5rem' },
-          h('button', { class: 'btn small gold', onclick: async () => { const r = await api(`/messages/c/${id}/accept`, { method: 'POST' }); S.conv = r.conversation; paintAll(); markRead(); toast('Accepted'); } }, 'Accept'),
+          h('button', { class: 'btn small accent', onclick: async () => { const r = await api(`/messages/c/${id}/accept`, { method: 'POST' }); S.conv = r.conversation; paintAll(); markRead(); toast('Accepted'); } }, 'Accept'),
           h('button', { class: 'btn small ghost', onclick: async () => { await api(`/messages/c/${id}/decline`, { method: 'POST' }); toast('Request deleted'); go('#/messages?box=requests'); } }, 'Delete'),
           h('button', { class: 'btn small danger', onclick: () => blockFlow(c.other, () => go('#/messages?box=requests')) }, 'Block'))));
     } else if (c.kind === 'group' && c.me && c.me.status !== 'active') banner.append(h('div', { class: 'chatnote' }, 'You’re no longer in this group.'));
@@ -409,8 +409,8 @@ async function threadPage(params) {
     modal('Thread', body);
     try {
       const r = await api(`/messages/c/${id}/messages?thread=${m.id}`);
-      body.replaceChildren(h('div', { class: 'thread mini' }, r.messages.map((x) => h('div', { class: 'mrow' + (x.own ? ' own' : '') }, h('div', { class: 'bcol' }, !x.own ? h('div', { class: 'sname' }, x.sender ? x.sender.displayName : '') : null, h('div', { class: 'bubble tail' }, x.media ? '📷 ' : '', x.body || (x.media ? 'Photo' : '')), h('div', { class: 'tiny muted' }, listTime(x.createdAt)))))),
-        S.conv.canSend ? h('button', { class: 'btn small gold', onclick: () => { document.querySelector('.overlay .x').click(); setReply(m); } }, 'Reply') : null);
+      body.replaceChildren(h('div', { class: 'chatthread mini' }, r.messages.map((x) => h('div', { class: 'mrow' + (x.own ? ' own' : '') }, h('div', { class: 'bcol' }, !x.own ? h('div', { class: 'sname' }, x.sender ? x.sender.displayName : '') : null, h('div', { class: 'bubble tail' }, x.media ? '📷 ' : '', x.body || (x.media ? 'Photo' : '')), h('div', { class: 'tiny muted' }, listTime(x.createdAt)))))),
+        S.conv.canSend ? h('button', { class: 'btn small accent', onclick: () => { document.querySelector('.overlay .x').click(); setReply(m); } }, 'Reply') : null);
     } catch (e) { body.replaceChildren(errBox(e)); }
   }
 
@@ -506,7 +506,7 @@ async function threadPage(params) {
     }
     const admin = c.me && c.me.role === 'admin';
     const top = h('div', { class: 'center' }, convAvatar(c, 72), h('h2', { style: 'margin:.4rem 0 0' }, c.title),
-      c.topic ? h('a', { class: 'chip gold', href: '#/cat/' + c.topic.categorySlug, onclick: () => sheet.close() }, c.topic.name) : null,
+      c.topic ? h('a', { class: 'chip accent', href: '#/cat/' + c.topic.categorySlug, onclick: () => sheet.close() }, c.topic.name) : null,
       h('p', { class: 'small muted' }, c.isPublic ? 'Public: listed on its topic page; anyone can choose to join.' : 'Private: only people added by members.'));
     body.append(top);
     if (admin) {
@@ -521,7 +521,7 @@ async function threadPage(params) {
         h('div', { class: 'row' }, emo, name), h('div', { style: 'height:.5rem' }), topic,
         h('label', { class: 'checkrow' }, pub, h('span', {}, 'Public on the topic page')),
         h('div', { class: 'row wrap' },
-          h('button', { class: 'btn small gold', onclick: async () => { try { const r = await api('/messages/groups/' + id, { method: 'PATCH', body: { name: name.value, emoji: emo.value, topicId: topic.value ? Number(topic.value) : null, isPublic: pub.checked } }); S.conv = r.conversation; sheet.close(); await loadLatest(); paintAll(); toast('Saved'); } catch (e) { toast(e.message); } } }, 'Save'),
+          h('button', { class: 'btn small accent', onclick: async () => { try { const r = await api('/messages/groups/' + id, { method: 'PATCH', body: { name: name.value, emoji: emo.value, topicId: topic.value ? Number(topic.value) : null, isPublic: pub.checked } }); S.conv = r.conversation; sheet.close(); await loadLatest(); paintAll(); toast('Saved'); } catch (e) { toast(e.message); } } }, 'Save'),
           h('button', { class: 'btn small ghost', onclick: () => photo.click() }, 'Change photo'), photo)));
     }
     body.append(h('div', { class: 'card', style: 'margin:.6rem 0' }, muteRow));
@@ -529,7 +529,7 @@ async function threadPage(params) {
       h('div', { class: 'avatar' }, initial(m.displayName)),
       h('div', { class: 'grow' }, m.isMe ? h('div', { class: 't' }, 'You') : h('a', { class: 't', href: '#/u/' + m.username, onclick: () => sheet.close() }, m.displayName), h('div', { class: 's' }, '@' + m.username + (m.role === 'admin' ? ' · Admin' : ''))),
       admin && !m.isMe ? h('button', { class: 'btn small danger', onclick: async () => { if (!confirm(`Remove ${m.displayName} from the group?`)) return; try { const r = await api(`/messages/groups/${id}/members/${m.id}`, { method: 'DELETE' }); S.conv = r.conversation; sheet.close(); await loadLatest(); paintAll(); } catch (e) { toast(e.message); } } }, 'Remove') : null)));
-    body.append(sectionHead(`${c.members.length} ${c.members.length === 1 ? 'person' : 'people'}`, c.me && c.me.status === 'active' ? h('button', { class: 'btn small gold', onclick: () => { sheet.close(); addPeople(); } }, '+ Add people') : null), members,
+    body.append(sectionHead(`${c.members.length} ${c.members.length === 1 ? 'person' : 'people'}`, c.me && c.me.status === 'active' ? h('button', { class: 'btn small accent', onclick: () => { sheet.close(); addPeople(); } }, '+ Add people') : null), members,
       h('div', { class: 'actlist', style: 'margin-top:1rem' },
         h('button', { class: 'actrow danger', onclick: () => { sheet.close(); reportFlow({ conversationId: id, name: c.title }); } }, 'Report group'),
         c.me && c.me.status === 'active' ? h('button', { class: 'actrow danger', onclick: async () => { if (!confirm('Leave this group?')) return; await api(`/messages/groups/${id}/leave`, { method: 'POST' }); sheet.close(); toast('You left the group'); go('#/messages'); } }, 'Leave group') : null));
@@ -546,7 +546,7 @@ async function threadPage(params) {
       body.replaceChildren(h('p', { class: 'small muted' }, 'People you follow or who follow you. They’ll only see messages from after they join.'),
         h('div', { class: 'list' }, cands.map((u) => h('label', { class: 'item checkitem' }, h('input', { type: 'checkbox', onchange: (e) => (e.target.checked ? picked.add(u.id) : picked.delete(u.id)) }), h('div', { class: 'avatar' }, initial(u.displayName)), h('div', { class: 'grow' }, h('div', { class: 't' }, u.displayName), h('div', { class: 's' }, '@' + u.username))))),
         h('div', { style: 'height:.7rem' }),
-        h('button', { class: 'btn gold block', onclick: async () => { if (!picked.size) return toast('Pick at least one person'); try { const x = await api(`/messages/groups/${id}/members`, { method: 'POST', body: { userIds: [...picked] } }); S.conv = x.conversation; sheet.close(); await loadLatest(); paintAll(); } catch (e) { toast(e.message); } } }, 'Add'));
+        h('button', { class: 'btn accent block', onclick: async () => { if (!picked.size) return toast('Pick at least one person'); try { const x = await api(`/messages/groups/${id}/members`, { method: 'POST', body: { userIds: [...picked] } }); S.conv = x.conversation; sheet.close(); await loadLatest(); paintAll(); } catch (e) { toast(e.message); } } }, 'Add'));
     } catch (e) { body.replaceChildren(errBox(e)); }
   }
 
@@ -608,7 +608,7 @@ function topicSocialBar(cat) {
   const box = h('div', { class: 'topicbar card' },
     h('div', { class: 'row wrap', style: 'gap:.4rem' },
       h('button', { class: 'btn small ghost', onclick: () => groups.scrollIntoView({ behavior: 'smooth' }) }, '💬 Groups'),
-      h('a', { class: 'btn small gold', href: '#/poll/' + cat.slug }, '🏆 This week’s poll'),
+      h('a', { class: 'btn small accent', href: '#/poll/' + cat.slug }, '🏆 This week’s poll'),
       h('a', { class: 'btn small ghost', href: '#/predict?topic=' + cat.slug }, '📈 Predict')),
     h('div', { class: 'small muted', style: 'margin-top:.4rem' }, 'Talk about it, vote on the best of the week, or predict whether it’s in. None of this changes your feed.'));
   (async () => {
@@ -618,7 +618,7 @@ function topicSocialBar(cat) {
         r.groups.length ? h('div', { class: 'list' }, r.groups.map((g) => h('div', { class: 'item' },
           g.photo ? h('img', { class: 'cav', src: g.photo, alt: '', style: 'width:40px;height:40px' }) : h('div', { class: 'cav group', style: 'width:40px;height:40px;font-size:18px' }, g.emoji || initial(g.name)),
           h('div', { class: 'grow' }, h('div', { class: 't' }, g.name), h('div', { class: 's' }, `${g.members} ${g.members === 1 ? 'member' : 'members'} · ${g.topic}`)),
-          g.joined ? h('a', { class: 'btn small ghost', href: '#/messages/' + g.id }, 'Open') : h('button', { class: 'btn small gold', onclick: async () => { try { await api(`/messages/groups/${g.id}/join`, { method: 'POST' }); go('#/messages/' + g.id); } catch (e) { toast(e.message); } } }, 'Join'))))
+          g.joined ? h('a', { class: 'btn small ghost', href: '#/messages/' + g.id }, 'Open') : h('button', { class: 'btn small accent', onclick: async () => { try { await api(`/messages/groups/${g.id}/join`, { method: 'POST' }); go('#/messages/' + g.id); } catch (e) { toast(e.message); } } }, 'Join'))))
           : h('div', { class: 'empty small' }, `No public groups for ${cat.name} yet. Start one and people who care about it can choose to join.`));
     } catch (e) { groups.replaceChildren(errBox(e)); }
   })();
