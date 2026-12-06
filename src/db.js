@@ -90,7 +90,17 @@ async function init() {
     url = devPg.url;
     console.log('[db] DATABASE_URL not set — using local dev Postgres at', url);
   }
-  pool = new Pool({ connectionString: url, ssl: sslFor(url), max: Number(process.env.DATABASE_POOL_MAX) || 8, idleTimeoutMillis: 30000, connectionTimeoutMillis: 15000 });
+  // Strip sslmode from the URL so our ssl option is the source of truth.
+  // pg-connection-string currently treats sslmode=require as verify-full, which fails on the
+  // Supabase pooler's intermediate CA; sslFor() already enables TLS with a relaxed chain check.
+  let poolUrl = url;
+  try {
+    const u = new URL(url);
+    u.searchParams.delete('sslmode');
+    u.searchParams.delete('ssl');
+    poolUrl = u.toString();
+  } catch { /* keep original */ }
+  pool = new Pool({ connectionString: poolUrl, ssl: sslFor(url), max: Number(process.env.DATABASE_POOL_MAX) || 8, idleTimeoutMillis: 30000, connectionTimeoutMillis: 15000 });
   pool.on('error', (e) => console.error('[db] idle client error', e.message));
   await migrate();
   for (const c of CATEGORIES) {

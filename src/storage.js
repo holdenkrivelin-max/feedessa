@@ -10,7 +10,9 @@ const { UPLOAD_DIR } = require('./db');
 
 const cfg = () => ({
   url: (process.env.SUPABASE_URL || '').replace(/\/+$/, ''),
-  key: process.env.SUPABASE_SERVICE_ROLE_KEY || '',
+  // SUPABASE_KEY is an alias so a server-only legacy anon key can be used when the service_role key is unavailable.
+  // This value must never be sent to browsers.
+  key: process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_KEY || '',
   bucket: process.env.SUPABASE_BUCKET || '',
 });
 const enabled = () => { const c = cfg(); return !!(c.url && c.key && c.bucket); };

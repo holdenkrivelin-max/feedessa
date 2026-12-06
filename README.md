@@ -40,10 +40,10 @@ npm run reset-db     # delete every user/post (schema + the 10 categories stay)
 | Variable | Required | Purpose |
 |---|---|---|
 | `NODE_ENV` | prod: `production` | Production mode: requires `DATABASE_URL` + `SESSION_SECRET`, secure cookies, HSTS, trust proxy |
-| `DATABASE_URL` | **prod** | Postgres connection string (Supabase: *Session pooler* string — IPv4-friendly, works on Render). SSL is automatic for non-local hosts |
+| `DATABASE_URL` | **prod** | Postgres connection string. Use the Supabase *Session pooler* string (IPv4-friendly, works on Render). Copy the host from the Connect dialog — the `aws-N` cluster index is not always 0. SSL is automatic for non-local hosts |
 | `SESSION_SECRET` | **prod** | 16+ random characters; signs the session cookie (`render.yaml` generates one) |
 | `SUPABASE_URL` | **prod** | `https://<project-ref>.supabase.co` |
-| `SUPABASE_SERVICE_ROLE_KEY` | **prod** | Service-role key (server-side only; never sent to browsers) |
+| `SUPABASE_SERVICE_ROLE_KEY` | **prod** | Storage API key, server-side only; never sent to browsers. A service-role key is preferred. `SUPABASE_KEY` is an accepted alias (for example a legacy anon key used only on the server with bucket RLS policies) |
 | `SUPABASE_BUCKET` | **prod** | Storage bucket name (private is fine — media is served via short-lived signed URLs, only to signed-in users) |
 | `PORT` | no | Default `3000` (Render sets it) |
 | `GEOCODER_CONTACT` | recommended | Your email/URL, put in the User-Agent for OpenStreetMap Nominatim (their usage policy) |
