@@ -81,10 +81,12 @@ function installCard() {
 // ---- service worker (offline shell + last feed) ----
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   window.addEventListener('load', () => {
+    // A first visit also fires controllerchange (the new worker claims the page); only a REPLACED worker is an update.
+    const hadController = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.register('/sw.js').catch(() => { /* not fatal */ });
     let reloaded = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (reloaded || !navigator.serviceWorker.controller) return;
+      if (reloaded || !hadController || !navigator.serviceWorker.controller) return;
       reloaded = true;
       toast('Feedessa was updated — pull to refresh for the newest version.');
     });
