@@ -21,6 +21,7 @@ function authPage() {
           ? await api('/auth/signin', { method: 'POST', body: { identifier: v('identifier'), password: v('password') } })
           : await api('/auth/signup', { method: 'POST', body: { username: v('username'), email: v('email'), displayName: v('displayName'), password: v('password') } });
         await refreshMe();
+        liveStart();
         go(r.onboarded ? '#/' : '#/onboarding');
       } catch (er) { errSlot.replaceChildren(errBox(er)); btn.disabled = false; }
     } },
@@ -153,10 +154,11 @@ function createDialog(kind, categorySlug, done) {
 
 // ===== Home feed =====
 async function feedPage() {
-  const view = h('div', {}, loading());
+  const view = h('div', {}, skeletonPosts(3));
   shell(view, 'home');
   try {
     const first = await api('/feed');
+    if (!view.isConnected) return;
     const fc = first.followCounts || {};
     const totalFollows = Object.values(fc).reduce((a, b) => a + b, 0);
     const summary = h('div', { class: 'card small', style: 'margin-bottom:.9rem' },
@@ -166,7 +168,23 @@ async function feedPage() {
         ? `Following ${plural(fc.user || 0, 'creator/publisher')}, ${plural(fc.subject || 0, 'subject')}, ${plural(fc.community || 0, 'community', 'communities')}, ${plural(fc.category || 0, 'whole category', 'whole categories')}, ${plural(fc.center || 0, 'place or attraction')}. `
         : 'You aren’t following anything yet. '),
       first.filteredOut > 0 && h('div', { style: 'margin-top:.3rem' }, `${plural(first.filteredOut, 'post')} from followed sources ${first.filteredOut === 1 ? 'is' : 'are'} hidden by your Feed Control. `, h('a', { href: '#/control' }, 'Review')));
-    view.replaceChildren(summary);
+    // "New posts" pill: live (SSE) or polled. Never auto-inserts; you choose when to look.
+    let top = first.posts.length ? first.posts[0].id : 0;
+    const pill = h('button', { class: 'newpill hidden', onclick: () => { window.scrollTo({ top: 0, behavior: 'smooth' }); render(); } });
+    let checking = false;
+    const check = async () => {
+      if (checking || !pill.isConnected) return;
+      checking = true;
+      try {
+        const u = await api('/feed/updates?after=' + (top || 1));
+        if (u.count > 0) { pill.textContent = `${u.capped ? u.count + '+' : u.count} new ${u.count === 1 ? 'post' : 'posts'} · show`; pill.classList.remove('hidden'); }
+      } catch { /* quiet */ }
+      checking = false;
+    };
+    const offs = [onLive('post', check), onLive('tick', check)];
+    const gone = new MutationObserver(() => { if (!pill.isConnected) { offs.forEach((f) => f()); gone.disconnect(); } });
+    gone.observe(document.getElementById('app'), { childList: true });
+    view.replaceChildren(pill, installCard(), summary);
     const empty = await emptyFeed(totalFollows, first.filteredOut);
     // reuse the first page, then page onward
     let firstUsed = false;

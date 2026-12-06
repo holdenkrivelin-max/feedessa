@@ -27,6 +27,7 @@ route('/about', async () => { if (!F.me) { try { await refreshMe(); } catch { /*
 
 (async function boot() {
   try { await refreshMe(); } catch { F.me = null; }
+  if (F.me) liveStart();
   if (!F.me && !(location.hash || '').startsWith('#/about') && location.hash !== '#/auth') { location.hash = '#/auth'; return; }
   render();
 })();
