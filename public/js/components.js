@@ -116,11 +116,35 @@ const sectionHead = (title, extra) => h('div', { class: 'section-h' }, h('h3', {
 function listOrEmpty(items, emptyText) { return items.length ? h('div', { class: 'list' }, items) : h('div', { class: 'empty small' }, emptyText); }
 
 function modal(title, content, { onclose } = {}) {
-  const close = () => { ov.remove(); document.body.style.overflow = ''; if (onclose) onclose(); };
+  const opener = document.activeElement;
+  let closed = false;
+  const close = () => {
+    if (closed) return; closed = true;
+    ov.remove(); document.removeEventListener('keydown', onKey, true);
+    if (!document.querySelector('.overlay')) document.body.style.overflow = '';
+    if (onclose) onclose();
+    if (opener && opener.isConnected && typeof opener.focus === 'function') opener.focus({ preventScroll: true }); // focus goes back where it was
+  };
+  // Escape closes the top-most sheet; Tab stays inside it (aria-modal).
+  const onKey = (e) => {
+    const top = [...document.querySelectorAll('.overlay')].pop();
+    if (top !== ov) return;
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); return; }
+    if (e.key === 'Tab') {
+      const f = [...ov.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])')].filter((x) => x.offsetParent !== null);
+      if (!f.length) return;
+      const first = f[0], last = f[f.length - 1];
+      if (e.shiftKey && (document.activeElement === first || !ov.contains(document.activeElement))) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && (document.activeElement === last || !ov.contains(document.activeElement))) { e.preventDefault(); first.focus(); }
+    }
+  };
+  const xBtn = h('button', { class: 'x', 'aria-label': 'Close', onclick: close }, '×');
   const ov = h('div', { class: 'overlay', role: 'dialog', 'aria-modal': 'true', 'aria-label': title, onclick: (e) => { if (e.target === ov) close(); } },
-    h('div', { class: 'sheet' }, h('div', { class: 'sh' }, h('h2', { style: 'margin:0' }, title), h('button', { class: 'x', 'aria-label': 'Close', onclick: close }, '×')), content));
+    h('div', { class: 'sheet' }, h('div', { class: 'sh' }, h('h2', { style: 'margin:0' }, title), xBtn), content));
   document.body.append(ov);
   document.body.style.overflow = 'hidden';
+  document.addEventListener('keydown', onKey, true);
+  xBtn.focus({ preventScroll: true });
   return { close, el: ov };
 }
 
@@ -198,7 +222,7 @@ function postCard(p, { onRemove, nested = false } = {}) {
   card.append(tags);
   if (p.center) card.append(centerBox(p, nested));
 
-  const likeBtn = h('button', { 'aria-pressed': String(p.liked), title: 'Like' }, icon('heart'), h('span', { class: 'n-likes' }, String(p.likes)));
+  const likeBtn = h('button', { 'aria-pressed': String(p.liked), title: 'Like', 'aria-label': 'Like' }, icon('heart'), h('span', { class: 'n-likes' }, String(p.likes)));
   const paintLike = () => { likeBtn.classList.toggle('on', p.liked); likeBtn.setAttribute('aria-pressed', String(p.liked)); likeBtn.lastChild.textContent = String(p.likes); };
   paintLike();
   let likeBusy = false;
@@ -213,7 +237,7 @@ function postCard(p, { onRemove, nested = false } = {}) {
     } catch (e) { p.liked = before.liked; p.likes = before.likes; paintLike(); toast(e.message); }
     likeBusy = false;
   });
-  const cBtn = h('button', { title: 'Comments' }, icon('chat'), h('span', { class: 'n-comments' }, String(p.comments)));
+  const cBtn = h('button', { title: 'Comments', 'aria-label': 'Comments', 'aria-expanded': 'false' }, icon('chat'), h('span', { class: 'n-comments' }, String(p.comments)));
   const saveBtn = h('button', { 'aria-pressed': String(p.saved) }, icon('bookmark'), h('span', {}, p.saved ? 'Saved' : 'Save'));
   saveBtn.classList.toggle('on', p.saved);
   const paintSave = () => { saveBtn.classList.toggle('on', p.saved); saveBtn.setAttribute('aria-pressed', String(p.saved)); saveBtn.lastChild.textContent = p.saved ? 'Saved' : 'Save'; };
@@ -241,7 +265,8 @@ function postCard(p, { onRemove, nested = false } = {}) {
 
   let cBox = null;
   cBtn.addEventListener('click', async () => {
-    if (cBox) { cBox.remove(); cBox = null; return; }
+    if (cBox) { cBox.remove(); cBox = null; cBtn.setAttribute('aria-expanded', 'false'); return; }
+    cBtn.setAttribute('aria-expanded', 'true');
     cBox = h('div', { class: 'comments' }, loading());
     card.append(cBox);
     const listEl = h('div');

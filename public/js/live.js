@@ -18,19 +18,30 @@ function liveStart() {
   ['post', 'counts', 'notif'].forEach((t) => es.addEventListener(t, (e) => { let d = {}; try { d = JSON.parse(e.data); } catch { /* */ } emitLive(t, d); }));
   es.onerror = () => {
     // CLOSED = the server refused (e.g. 503 "unavailable"): switch to polling. CONNECTING = auto-retry.
-    if (es.readyState === EventSource.CLOSED || !opened) { es.close(); Live.es = null; Live.mode = 'off'; livePoll(); }
+    if (es.readyState === EventSource.CLOSED || !opened) { es.close(); Live.es = null; Live.mode = 'off'; livePoll(); liveRetryLater(); }
   };
+}
+// Polling is a fallback, not a life sentence: a deploy or a free-tier wake-up briefly answers 502/503, which
+// closes the EventSource for good. Try live updates again every 2 minutes while the tab is visible.
+function liveRetryLater() {
+  clearTimeout(Live.retryTimer);
+  Live.retryTimer = setTimeout(() => {
+    if (!F.me || Live.mode !== 'poll') return;
+    if (document.hidden) return liveRetryLater();
+    liveStop(); liveStart();
+  }, 120000);
 }
 function livePoll() {
   if (Live.mode === 'poll') return;
   Live.mode = 'poll';
   const tick = () => { if (!document.hidden && F.me) emitLive('tick', {}); };
   Live.pollTimer = setInterval(tick, 60000);
-  document.addEventListener('visibilitychange', tick);
+  Live.visTick = tick; document.addEventListener('visibilitychange', tick);
 }
 function liveStop() {
   if (Live.es) Live.es.close();
-  clearInterval(Live.pollTimer);
+  clearInterval(Live.pollTimer); clearTimeout(Live.retryTimer);
+  if (Live.visTick) { document.removeEventListener('visibilitychange', Live.visTick); Live.visTick = null; }
   Live.es = null; Live.mode = 'off';
 }
 

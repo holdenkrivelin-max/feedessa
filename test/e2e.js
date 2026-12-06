@@ -187,7 +187,7 @@ async function photo(name, c1, c2, label, withGps = false) {
 
     // like / comment / save on the first (newest) post (a capture with a related one)
     const first = pA.locator('.post').first();
-    await first.getByRole('button', { name: /^\s*0\s*$/ }).first().click(); await pA.waitForTimeout(300);
+    await first.getByRole('button', { name: 'Like' }).first().click(); await pA.waitForTimeout(300);
     await first.locator('.actions button').nth(1).click(); await pA.fill('input[aria-label="Add a comment"]', 'Looks delicious! <b>x</b>'); await pA.getByRole('button', { name: 'Post', exact: true }).click();
     await pA.waitForSelector('.comment');
     assert.equal(await pA.locator('.comment b', { hasText: 'x' }).count(), 0, 'comment HTML is escaped, not rendered');

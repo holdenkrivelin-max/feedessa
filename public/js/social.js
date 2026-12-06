@@ -306,7 +306,7 @@ async function threadPage(params) {
     } else if (c.kind === 'group' && c.me && c.me.status !== 'active') banner.append(h('div', { class: 'chatnote' }, 'You’re no longer in this group.'));
     composer.classList.toggle('disabled', !canCompose());
     ta.disabled = !canCompose(); photoBtn.disabled = !canCompose();
-    ta.placeholder = canCompose() ? (c.kind === 'group' ? 'Message ' + c.title : 'iMessage') : 'Messaging is off';
+    ta.placeholder = canCompose() ? (c.kind === 'group' ? 'Message ' + ([...(c.title || '')].length > 20 ? [...c.title].slice(0, 19).join('').trim() + '…' : c.title) : 'iMessage') : 'Messaging is off'; // one line: long group names used to wrap and clip
     syncSend();
   }
   function paintAll() { paintHeader(); paintBanner(); paintThread(); }
