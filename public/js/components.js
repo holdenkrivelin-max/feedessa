@@ -24,8 +24,8 @@ function eonaFooter() {
 // Layout for signed-in, onboarded screens. Capture button lives in the bottom bar on every one of them.
 function shell(content, active) {
   const tab = (href, name, label, key) => h('a', { class: 'tab' + (active === key ? ' active' : ''), href }, icon(name), label);
-  const beckaBtn = h('button', { class: 'iconbtn', 'aria-label': 'Becka, your helper', title: 'Becka', onclick: () => openBecka() }, 'B', h('span', { class: 'badge hidden', id: 'becka-badge' }));
-  beckaBtn.style.fontFamily = 'Georgia,serif'; beckaBtn.style.fontWeight = '700';
+  const beckaBtn = h('button', { class: 'iconbtn hx-iconbtn', 'aria-label': 'Becka, people to follow', title: 'Becka — people', onclick: () => openHelper('becka') }, helperAvatar('becka', 30), h('span', { class: 'badge hidden', id: 'becka-badge' }));
+  const beckBtn = h('button', { class: 'iconbtn hx-iconbtn', 'aria-label': 'Beck, topics and places', title: 'Beck — topics & places', onclick: () => openHelper('beck') }, helperAvatar('beck', 30));
   const bell = h('a', { class: 'iconbtn', href: '#/notifications', 'aria-label': 'Notifications' }, icon('bell'), h('span', { class: 'badge' + (F.me.unread ? '' : ' hidden'), id: 'bell-badge' }, String(F.me.unread || '')));
   bell.querySelector('svg').style.cssText = 'width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8';
   const plus = h('a', { class: 'iconbtn', href: '#/compose', 'aria-label': 'Write a post', title: 'Write a post' }, icon('plus'));
@@ -35,7 +35,7 @@ function shell(content, active) {
     h('button', { class: 'capture-btn', 'aria-label': 'Capture', onclick: () => openCapture() }, icon('camera'), h('span', { class: 'capture-label' }, 'Capture')),
     tab('#/search', 'search', 'Search', 'search'), tab('#/profile', 'user', 'Profile', 'profile'));
   const root = h('div', { class: 'shell' },
-    h('header', { class: 'topbar' }, h('a', { class: 'brand', href: '#/' }, brandMark(), h('span', { class: 'brand-name' }, 'Feedessa')), plus, beckaBtn, bell),
+    h('header', { class: 'topbar' }, h('a', { class: 'brand', href: '#/' }, brandMark(), h('span', { class: 'brand-name' }, 'Feedessa')), plus, beckaBtn, beckBtn, bell),
     h('main', { id: 'view' }, content), eonaFooter(), nav);
   mount(root);
   refreshBeckaBadge();

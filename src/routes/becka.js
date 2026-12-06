@@ -6,39 +6,10 @@ const { db, bad, wrap } = require('../lib');
 const { buildProfile, ids } = require('../profile');
 const { categoriesForText, tokenizeAsk } = require('../keywords');
 const CATEGORIES = require('../categories');
+const { expandTerms } = require('../helperai');
+const kb = require('../knowledge');
 
 const DAY = 864e5;
-
-async function expandTerms(text) {
-  if (!process.env.BECKA_AI_API_KEY) return { terms: [], used: false };
-  try {
-    const ctl = new AbortController();
-    const t = setTimeout(() => ctl.abort(), 12000);
-    const r = await fetch(process.env.BECKA_AI_API_URL || 'https://api.openai.com/v1/chat/completions', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${process.env.BECKA_AI_API_KEY}` },
-      body: JSON.stringify({
-        model: process.env.BECKA_AI_MODEL || 'gpt-4o-mini', max_tokens: 200, temperature: 0,
-        messages: [
-          { role: 'system', content: 'Expand the user\'s interests into related search topics. Reply with ONLY a JSON array of 3 to 12 short topic phrases (1-4 words). No proper names of specific people, brands, or places you are not certain exist. No commentary.' },
-          { role: 'user', content: String(text).slice(0, 400) },
-        ],
-      }),
-      signal: ctl.signal,
-    }).finally(() => clearTimeout(t));
-    if (!r.ok) throw new Error('becka-ai ' + r.status);
-    const j = await r.json();
-    const txt = j.choices?.[0]?.message?.content || '';
-    const m = txt.match(/\[[\s\S]*\]/);
-    if (!m) return { terms: [], used: true };
-    const arr = JSON.parse(m[0]);
-    const terms = (Array.isArray(arr) ? arr : []).map((x) => String(x || '').trim()).filter((x) => x.length >= 2 && x.length <= 60).slice(0, 12);
-    return { terms, used: true };
-  } catch (e) {
-    console.warn('[becka-ai] skipped:', e.message);
-    return { terms: [], used: false, error: true };
-  }
-}
 
 function whyFrom(signals, extra = []) {
   const bits = [...extra, ...signals.filter((s) => s.kind === 'search' || s.kind.startsWith('like') || s.kind === 'interest' || s.kind.startsWith('save') || s.kind.startsWith('capture') || s.kind === 'network').slice(0, 4).map((s) => s.reason.replace(/\.$/, ''))];
@@ -49,6 +20,15 @@ function whyFrom(signals, extra = []) {
   if (compact.length) return 'Why: ' + compact.join(' and ') + '.';
   const first = bits[0] || 'This matches things you already follow or engage with';
   return 'Why: ' + first.charAt(0).toLowerCase() + first.slice(1) + (first.endsWith('.') ? '' : '.');
+}
+
+// Plain role label for a proposal card (no guessing about who someone is beyond what the records say).
+function roleOf(x) {
+  if (x.kind === 'friend') return 'Friend · follows you';
+  if (x.kind === 'publisher') return 'Company or publisher';
+  if (x.kind === 'creator') return /food|hospitality/i.test(x.reason || '') ? 'Creator · food and chefs' : 'Creator';
+  if (x.kind === 'community') return 'Community';
+  return null;
 }
 
 module.exports = (app) => {
@@ -111,6 +91,13 @@ module.exports = (app) => {
 
     // Creators & publishers (FoF + in your categories)
     const seenUser = new Set(followedUsers);
+    // Friends: real people who already follow you and you don't follow back
+    for (const u of await db.all(`SELECT u.id, u.username, u.display_name, u.account_type FROM follows f JOIN users u ON u.id = f.user_id
+        WHERE f.target_type='user' AND f.target_id = @me AND u.onboarded AND u.id NOT IN (${ids(followedUsers)}) ORDER BY f.created_at DESC LIMIT 10`, { me })) {
+      if (seenUser.has(u.id)) continue; seenUser.add(u.id);
+      add({ key: `user:${u.id}`, kind: 'friend', title: `Follow back ${u.display_name} (@${u.username})?`, reason: `Why: @${u.username} follows you. Follow back to see their posts in your feed.`, score: 11, accept: { label: 'Follow back', action: 'follow', type: 'user', id: u.id } });
+    }
+
     if (followedUsers.length) {
       const fof = signals.filter((s) => s.kind === 'network');
       for (const u of fof) {
@@ -182,7 +169,12 @@ module.exports = (app) => {
     out.sort((a, b) => (b.score || 0) - (a.score || 0));
     const suggestions = out.slice(0, 20).map(({ score, ...rest }) => rest);
     const profile = signals.slice(0, 60).map((s) => ({ key: s.key, kind: s.kind, label: s.label, source: s.source, reason: s.reason, count: s.count || null, removable: true }));
-    res.json({ profile, suggestions, total: suggestions.length, recordSearches: !!(await db.get('SELECT record_searches FROM feed_prefs WHERE user_id=?', [me]) || { record_searches: true }).record_searches });
+    // Teach from the knowledge base: which KINDS of people and accounts are worth finding in your interests.
+    // These are descriptions, never accounts — Becka does not invent people.
+    const teachCats = pickedCats.length ? (await db.all(`SELECT slug FROM interests WHERE id IN (${ids(pickedCats)}) ORDER BY id`)).map((r) => r.slug) : CATEGORIES.map((c) => c.slug);
+    const coldStart = teachCats.slice(0, pickedCats.length ? 10 : 4).map((slug) => { const c = kb.category(slug); return c && { category: slug, name: c.name, people: c.people, topics: kb.starters(slug, 3).map((t) => ({ key: t.key, name: t.name })) }; }).filter(Boolean);
+    for (const x of suggestions) x.role = roleOf(x);
+    res.json({ profile, suggestions, total: suggestions.length, coldStart, handoff: { to: 'beck', label: 'Ask Beck about topics and places', text: '' }, recordSearches: !!(await db.get('SELECT record_searches FROM feed_prefs WHERE user_id=?', [me]) || { record_searches: true }).record_searches });
   }));
 
   app.post('/api/becka/dismiss', auth, wrap(async (req, res) => {
@@ -216,6 +208,9 @@ module.exports = (app) => {
     const terms = [...userTerms];
     const seenT = new Set(userTerms.map((t) => t.toLowerCase()));
     for (const t of ai.terms) { if (!seenT.has(t.toLowerCase())) { seenT.add(t.toLowerCase()); terms.push(t); } }
+    // Knowledge base: "espresso" belongs to Coffee, so also look for real records about Coffee.
+    const kbHits = kb.match([text, ...ai.terms].join(' , '), { limit: 4 });
+    for (const m of kbHits) { const nm = m.topic.name.split(' and ')[0]; if (!seenT.has(nm.toLowerCase())) { seenT.add(nm.toLowerCase()); terms.push(nm); } }
 
     const { signals } = await buildProfile(me);
     const followedUsers = new Set(signals.filter((s) => s.key.startsWith('follow-user:')).map((s) => s.id));
@@ -275,8 +270,14 @@ module.exports = (app) => {
       }
     }
 
+    // What kinds of people to look for (from the knowledge base) when real matches are thin, plus a handoff.
+    const teach = kbHits.slice(0, 2).map((m) => ({ key: m.topic.key, topic: m.topic.name, category: m.topic.categoryName, lookFor: [...(m.topic.sources || []), ...(kb.category(m.topic.category).people || []).slice(0, 2)].slice(0, 5) }));
+    const pi = kb.placeIntent(text);
+    const handoff = pi.wants || kbHits.some((m) => m.topic.osm)
+      ? { to: 'beck', label: pi.wants ? 'Ask Beck about places for this' : 'Ask Beck about topics and places for this', text }
+      : { to: 'beck', label: 'Ask Beck to explain this topic', text };
     res.json({
-      text, terms: userTerms, expanded: ai.terms, aiUsed: ai.used,
+      text, terms: userTerms, expanded: ai.terms, aiUsed: ai.used, teach, handoff, placeQuestion: pi.wants,
       suggestions: suggestions.slice(0, 25),
       interests,
       note: 'These are only suggestions. Nothing enters your feed unless you tap Follow or Add interest.',

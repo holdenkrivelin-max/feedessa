@@ -12,6 +12,7 @@ async function discoverPage(params) {
     view.replaceChildren(
       h('h1', {}, 'Discover'),
       DISCOVER_NOTE('Explore freely. ', h('b', {}, 'Nothing here enters your home feed unless you tap Follow.')),
+      helperStrip(slug ? { context: 'category', category: slug, categoryName: d.category.name } : { context: 'discover' }),
       h('div', { class: 'row wrap', style: 'margin:.6rem 0' },
         h('a', { class: 'chip' + (!slug ? ' on' : ''), href: '#/discover' }, 'All interests'),
         categories.map((c) => h('a', { class: 'chip' + (slug === c.slug ? ' on' : ''), href: '#/discover?category=' + c.slug }, c.name))),
@@ -39,6 +40,8 @@ async function categoryPage(params) {
       h('p', { class: 'small' }, h('a', { href: '#/discover' }, '← Discover')),
       h('h1', {}, d.category.name),
       DISCOVER_NOTE('Browsing this page never changes your feed. Only a Follow tap does.'),
+      await beckCategoryBlock(params.slug, d.category.name),
+      helperStrip({ context: 'category', category: params.slug, categoryName: d.category.name }),
       blocks,
       sectionHead('Recent posts here', h('span', { class: 'small muted' }, 'newest first · not in your feed unless you follow')));
     const list = h('div'); view.append(list);

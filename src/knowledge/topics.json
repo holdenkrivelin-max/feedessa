@@ -1,0 +1,3289 @@
+{
+ "version": 1,
+ "note": "Beck's built-in topic knowledge. General knowledge only: no accounts, people or posts. Edited by hand.",
+ "categories": {
+  "technology": {
+   "intro": "Technology moves fast, so the best follows are people who build things and explain trade-offs, not just announce launches.",
+   "people": [
+    "Engineers who write up what they built and why",
+    "Researchers who explain their own papers in plain words",
+    "Open-source maintainers",
+    "Independent reviewers who buy their own gear",
+    "Tech companies' engineering blogs (not their marketing accounts)"
+   ],
+   "places": [
+    "leisure=hackerspace",
+    "shop~^(electronics|computer|mobile_phone)$",
+    "office=coworking",
+    "amenity=coworking_space",
+    "tourism=museum+subject~(science|technology|computing)"
+   ],
+   "topics": [
+    {
+     "slug": "artificial-intelligence",
+     "name": "Artificial intelligence",
+     "aka": [
+      "ai",
+      "machine learning",
+      "ml",
+      "llm",
+      "chatbot",
+      "neural network",
+      "generative ai"
+     ],
+     "about": "AI is software that learns patterns from data instead of following hand-written rules. Today's headline systems are large language models trained on huge text collections; the useful questions are what data they learned from, how they are evaluated, and where they fail.",
+     "related": [
+      "data-science",
+      "robotics",
+      "privacy-security",
+      "education/online-learning"
+     ],
+     "sources": [
+      "researchers who publish benchmarks and their limits",
+      "practitioners who share real deployments",
+      "AI-policy and ethics writers"
+     ]
+    },
+    {
+     "slug": "programming",
+     "name": "Programming",
+     "aka": [
+      "coding",
+      "code",
+      "software development",
+      "developer",
+      "javascript",
+      "python",
+      "web development"
+     ],
+     "about": "Programming is writing precise instructions a computer can run. Good programming content shows working code, explains why a design was chosen, and is honest about trade-offs like speed versus simplicity.",
+     "related": [
+      "open-source",
+      "web-design",
+      "artificial-intelligence",
+      "business/startups"
+     ],
+     "sources": [
+      "maintainers of tools you use",
+      "engineers who write post-mortems",
+      "teachers who build projects step by step"
+     ]
+    },
+    {
+     "slug": "open-source",
+     "name": "Open source",
+     "aka": [
+      "foss",
+      "linux",
+      "github",
+      "free software"
+     ],
+     "about": "Open-source software publishes its code so anyone can read, use and improve it under a licence. Much of the internet runs on volunteer-maintained projects, so funding and maintainer burnout are recurring themes.",
+     "related": [
+      "programming",
+      "privacy-security"
+     ],
+     "sources": [
+      "project maintainers",
+      "foundation newsletters",
+      "changelogs of projects you depend on"
+     ]
+    },
+    {
+     "slug": "gadgets",
+     "name": "Gadgets and reviews",
+     "aka": [
+      "gadget",
+      "phone",
+      "laptop",
+      "headphones",
+      "smartwatch",
+      "tablet",
+      "device",
+      "camera gear"
+     ],
+     "about": "Gadget coverage is most useful when reviewers test over weeks, disclose how they got the device, and compare against what you already own instead of the spec sheet.",
+     "related": [
+      "smart-home",
+      "photography-tech",
+      "business/product-design"
+     ],
+     "sources": [
+      "long-term reviewers",
+      "repairability and teardown specialists",
+      "independent testing labs"
+     ],
+     "osm": [
+      "shop~^(electronics|computer|mobile_phone|hifi)$"
+     ]
+    },
+    {
+     "slug": "robotics",
+     "name": "Robotics",
+     "aka": [
+      "robot",
+      "robots",
+      "drones",
+      "automation",
+      "drone"
+     ],
+     "about": "Robotics combines mechanics, electronics and software so machines can sense and act in the physical world. Real progress shows up in warehouses, farms and surgery long before humanoid demos ship.",
+     "related": [
+      "artificial-intelligence",
+      "maker-electronics",
+      "space"
+     ],
+     "sources": [
+      "university robotics labs",
+      "field engineers",
+      "competition teams"
+     ]
+    },
+    {
+     "slug": "privacy-security",
+     "name": "Privacy and security",
+     "aka": [
+      "cybersecurity",
+      "security",
+      "privacy",
+      "hacking",
+      "passwords",
+      "encryption"
+     ],
+     "about": "Security protects systems from attack; privacy protects people from unwanted collection of their data. Practical advice centres on password managers, updates, two-factor sign-in and understanding what apps collect.",
+     "related": [
+      "open-source",
+      "artificial-intelligence",
+      "news/policy"
+     ],
+     "sources": [
+      "security researchers who disclose responsibly",
+      "digital-rights organisations",
+      "incident write-ups"
+     ]
+    },
+    {
+     "slug": "space",
+     "name": "Space and astronomy tech",
+     "aka": [
+      "space",
+      "rocket",
+      "rockets",
+      "nasa",
+      "satellite",
+      "astronomy",
+      "telescope",
+      "mars"
+     ],
+     "about": "Space technology covers launch vehicles, satellites, probes and telescopes. Reusable rockets have cut launch costs sharply, which is why small satellites and private missions have multiplied.",
+     "related": [
+      "robotics",
+      "education/science-explainers"
+     ],
+     "sources": [
+      "mission teams' own channels",
+      "launch trackers",
+      "planetariums and observatories"
+     ],
+     "osm": [
+      "amenity=planetarium",
+      "man_made=observatory",
+      "tourism=museum+subject~(space|science)"
+     ]
+    },
+    {
+     "slug": "maker-electronics",
+     "name": "Maker and electronics",
+     "aka": [
+      "arduino",
+      "raspberry pi",
+      "3d printing",
+      "maker",
+      "electronics",
+      "soldering",
+      "diy electronics"
+     ],
+     "about": "The maker scene builds its own devices with cheap microcontrollers, 3D printers and open designs. Makerspaces share expensive tools so anyone can prototype.",
+     "related": [
+      "robotics",
+      "education/diy-crafts",
+      "programming"
+     ],
+     "sources": [
+      "makers who publish build logs",
+      "makerspaces",
+      "open-hardware projects"
+     ],
+     "osm": [
+      "leisure=hackerspace"
+     ]
+    },
+    {
+     "slug": "smart-home",
+     "name": "Smart home",
+     "aka": [
+      "smart home",
+      "home automation",
+      "iot",
+      "matter",
+      "smart speaker"
+     ],
+     "about": "Smart-home gear connects lights, locks and sensors so they can be automated. Open standards such as Matter aim to make devices from different brands work together and keep working if a company shuts down its cloud.",
+     "related": [
+      "gadgets",
+      "privacy-security",
+      "lifestyle/home-interiors"
+     ],
+     "sources": [
+      "home-automation hobbyists",
+      "standards bodies",
+      "privacy reviewers"
+     ]
+    },
+    {
+     "slug": "data-science",
+     "name": "Data and visualisation",
+     "aka": [
+      "data",
+      "data science",
+      "statistics",
+      "dataviz",
+      "charts",
+      "analytics"
+     ],
+     "about": "Data science turns raw numbers into answers with statistics and code, and data visualisation makes the answer readable. The craft is choosing honest scales, showing uncertainty and saying where the data came from.",
+     "related": [
+      "artificial-intelligence",
+      "news/data-journalism",
+      "business/investing"
+     ],
+     "sources": [
+      "data journalists",
+      "statisticians who explain methods",
+      "open-data portals"
+     ]
+    },
+    {
+     "slug": "web-design",
+     "name": "Web and app design",
+     "aka": [
+      "ux",
+      "ui",
+      "user experience",
+      "web design",
+      "app design",
+      "accessibility"
+     ],
+     "about": "Web and app design is making software clear and comfortable to use. Accessibility, so people using screen readers or large text can use it too, is part of good design rather than an add-on.",
+     "related": [
+      "programming",
+      "education/graphic-design",
+      "business/product-design"
+     ],
+     "sources": [
+      "designers who share case studies",
+      "accessibility advocates",
+      "design-system teams"
+     ]
+    },
+    {
+     "slug": "photography-tech",
+     "name": "Cameras and imaging",
+     "aka": [
+      "camera",
+      "cameras",
+      "lens",
+      "lenses",
+      "mirrorless",
+      "computational photography"
+     ],
+     "about": "Imaging tech spans dedicated cameras and phone sensors that combine many frames with software. Lens choice and light still matter more than megapixels.",
+     "related": [
+      "gadgets",
+      "entertainment/photography"
+     ],
+     "sources": [
+      "working photographers who review gear",
+      "lens and sensor testers"
+     ],
+     "osm": [
+      "shop=photo"
+     ]
+    },
+    {
+     "slug": "electric-vehicles",
+     "name": "Electric vehicles and energy tech",
+     "aka": [
+      "ev",
+      "electric car",
+      "evs",
+      "battery",
+      "solar",
+      "renewable energy",
+      "clean tech"
+     ],
+     "about": "Electric vehicles run on batteries charged from the grid, and their impact depends on how that electricity is made. Battery chemistry, charging networks and grid storage are the topics to watch.",
+     "related": [
+      "gadgets",
+      "news/climate"
+     ],
+     "sources": [
+      "energy analysts",
+      "long-term EV owners",
+      "grid and utility researchers"
+     ],
+     "osm": [
+      "amenity=charging_station"
+     ]
+    }
+   ]
+  },
+  "business": {
+   "intro": "Business is easiest to learn from people who show their numbers and their mistakes, not just their wins.",
+   "people": [
+    "Founders who share honest updates",
+    "Small-business owners near you",
+    "Analysts who show their reasoning",
+    "Companies you buy from (their own accounts)",
+    "Economists who explain without jargon"
+   ],
+   "places": [
+    "office=coworking",
+    "amenity=coworking_space",
+    "amenity=marketplace",
+    "office~^(company|association|foundation)$"
+   ],
+   "topics": [
+    {
+     "slug": "startups",
+     "name": "Startups",
+     "aka": [
+      "startup",
+      "founder",
+      "founders",
+      "venture capital",
+      "vc",
+      "fundraising",
+      "seed round"
+     ],
+     "about": "A startup is a young company searching for a repeatable way to grow. Most fail; the useful content explains how founders found customers, priced their product and decided whether to raise money.",
+     "related": [
+      "fundraising-investors",
+      "product-design",
+      "marketing",
+      "technology/programming"
+     ],
+     "sources": [
+      "founders writing open updates",
+      "investors who publish their thesis",
+      "accelerator demo days"
+     ],
+     "osm": [
+      "office=coworking",
+      "amenity=coworking_space"
+     ]
+    },
+    {
+     "slug": "small-business",
+     "name": "Small business",
+     "aka": [
+      "small business",
+      "local business",
+      "shop owner",
+      "side hustle",
+      "etsy shop",
+      "family business"
+     ],
+     "about": "Small businesses are the shops, studios and services in your own area. Their stories are about cash flow, hiring, rent and regulars more than growth charts, and following them directly is the best way to support them.",
+     "related": [
+      "marketing",
+      "ecommerce",
+      "lifestyle/local-community"
+     ],
+     "sources": [
+      "local owners' own accounts",
+      "chambers of commerce",
+      "trade associations"
+     ],
+     "osm": [
+      "amenity=marketplace",
+      "shop~^(gift|craft|books|deli)$"
+     ]
+    },
+    {
+     "slug": "investing",
+     "name": "Investing",
+     "aka": [
+      "investing",
+      "stocks",
+      "index funds",
+      "markets",
+      "etf",
+      "portfolio",
+      "dividends"
+     ],
+     "about": "Investing is putting money to work for future returns. Long-run evidence favours low-cost diversified funds; be wary of anyone promising guaranteed returns or selling a course.",
+     "related": [
+      "personal-finance",
+      "economics",
+      "technology/data-science"
+     ],
+     "sources": [
+      "fee-only advisers",
+      "economists",
+      "regulators' investor-education pages"
+     ]
+    },
+    {
+     "slug": "personal-finance",
+     "name": "Personal finance",
+     "aka": [
+      "budget",
+      "budgeting",
+      "saving",
+      "debt",
+      "money",
+      "credit score",
+      "retirement"
+     ],
+     "about": "Personal finance covers budgeting, saving, debt and planning for big goals. The fundamentals rarely change: spend less than you earn, keep an emergency fund, avoid high-interest debt.",
+     "related": [
+      "investing",
+      "lifestyle/minimalism"
+     ],
+     "sources": [
+      "educators without products to sell",
+      "consumer-protection agencies",
+      "public libraries' finance programs"
+     ],
+     "osm": [
+      "amenity=library"
+     ]
+    },
+    {
+     "slug": "marketing",
+     "name": "Marketing and brand",
+     "aka": [
+      "marketing",
+      "brand",
+      "branding",
+      "advertising",
+      "social media marketing",
+      "seo",
+      "copywriting"
+     ],
+     "about": "Marketing is how a product finds the people who need it. Good marketing content shares real campaigns with results, not vanity metrics.",
+     "related": [
+      "small-business",
+      "startups",
+      "education/graphic-design"
+     ],
+     "sources": [
+      "brand strategists with case studies",
+      "copywriters",
+      "companies' own behind-the-scenes posts"
+     ]
+    },
+    {
+     "slug": "ecommerce",
+     "name": "E-commerce",
+     "aka": [
+      "ecommerce",
+      "online store",
+      "shopify",
+      "dropshipping",
+      "online selling"
+     ],
+     "about": "E-commerce is selling online, from marketplaces to your own store. Margins, shipping, returns and customer service decide who survives.",
+     "related": [
+      "small-business",
+      "marketing",
+      "technology/web-design"
+     ],
+     "sources": [
+      "operators who share numbers",
+      "logistics specialists"
+     ]
+    },
+    {
+     "slug": "leadership",
+     "name": "Leadership and management",
+     "aka": [
+      "leadership",
+      "management",
+      "manager",
+      "team building",
+      "hiring",
+      "remote work"
+     ],
+     "about": "Leadership is helping a group do its best work: clear goals, honest feedback, fair hiring and protecting focus. Remote and hybrid work changed many habits.",
+     "related": [
+      "careers",
+      "startups"
+     ],
+     "sources": [
+      "experienced managers who write",
+      "organisational psychologists"
+     ]
+    },
+    {
+     "slug": "careers",
+     "name": "Careers and job hunting",
+     "aka": [
+      "career",
+      "careers",
+      "job",
+      "jobs",
+      "resume",
+      "interview",
+      "networking",
+      "linkedin"
+     ],
+     "about": "Career content covers finding work, interviewing, negotiating and changing fields. The best advice is specific to an industry and comes from people who hire.",
+     "related": [
+      "leadership",
+      "education/online-learning"
+     ],
+     "sources": [
+      "recruiters in your field",
+      "career coaches with transparent methods",
+      "professional associations"
+     ]
+    },
+    {
+     "slug": "economics",
+     "name": "Economics",
+     "aka": [
+      "economy",
+      "economics",
+      "inflation",
+      "interest rates",
+      "recession",
+      "jobs report"
+     ],
+     "about": "Economics studies how people, companies and governments use scarce resources. Inflation, interest rates and employment are the numbers most headlines track.",
+     "related": [
+      "investing",
+      "news/policy",
+      "news/data-journalism"
+     ],
+     "sources": [
+      "central-bank publications",
+      "academic economists who explain",
+      "statistics agencies"
+     ]
+    },
+    {
+     "slug": "product-design",
+     "name": "Product and innovation",
+     "aka": [
+      "product",
+      "product management",
+      "innovation",
+      "industrial design",
+      "prototype"
+     ],
+     "about": "Product work decides what to build and why, balancing what people need, what is feasible and what is viable as a business.",
+     "related": [
+      "startups",
+      "technology/web-design",
+      "technology/gadgets"
+     ],
+     "sources": [
+      "product managers who publish decisions",
+      "industrial designers",
+      "design museums"
+     ]
+    },
+    {
+     "slug": "fundraising-investors",
+     "name": "Funding and investors",
+     "aka": [
+      "angel investor",
+      "angel",
+      "pitch deck",
+      "pitch",
+      "crowdfunding",
+      "grants"
+     ],
+     "about": "Funding paths include bootstrapping, grants, crowdfunding, angels and venture capital, each with very different expectations. Investors look for a large market, early proof and a team that learns fast.",
+     "related": [
+      "startups",
+      "investing"
+     ],
+     "sources": [
+      "investors who publish what they fund and why",
+      "founders comparing term sheets",
+      "grant programmes"
+     ]
+    },
+    {
+     "slug": "real-estate",
+     "name": "Real estate",
+     "aka": [
+      "real estate",
+      "housing",
+      "property",
+      "mortgage",
+      "rent",
+      "home buying"
+     ],
+     "about": "Real estate covers buying, renting and building homes and commercial space. Local rules, interest rates and supply drive prices more than national headlines.",
+     "related": [
+      "personal-finance",
+      "lifestyle/home-interiors",
+      "economics"
+     ],
+     "sources": [
+      "local housing reporters",
+      "urban planners",
+      "tenant and buyer advocates"
+     ]
+    }
+   ]
+  },
+  "food": {
+   "intro": "Food is local and personal. Follow the people who cook it, the places that serve it, and the subjects you keep coming back to.",
+   "people": [
+    "Chefs who post from their own kitchens",
+    "Home cooks who test recipes honestly",
+    "Local restaurants, bakeries and cafés (their own accounts)",
+    "Food writers and critics",
+    "Farmers and growers at your market"
+   ],
+   "places": [
+    "amenity~^(restaurant|cafe|bar|pub|ice_cream|food_court)$",
+    "shop~^(bakery|deli|cheese|wine|coffee|butcher|greengrocer|pastry|chocolate)$",
+    "amenity=marketplace"
+   ],
+   "topics": [
+    {
+     "slug": "baking",
+     "name": "Baking and sourdough",
+     "aka": [
+      "baking",
+      "bread",
+      "sourdough",
+      "pastry",
+      "cake",
+      "croissant",
+      "bakery",
+      "levain"
+     ],
+     "about": "Baking is precise: flour, water, salt and time. Sourdough uses a wild-yeast starter instead of commercial yeast, which slows fermentation and builds flavour.",
+     "related": [
+      "coffee",
+      "desserts",
+      "home-cooking"
+     ],
+     "sources": [
+      "working bakers",
+      "bread scientists",
+      "local bakeries"
+     ],
+     "osm": [
+      "shop~^(bakery|pastry)$"
+     ]
+    },
+    {
+     "slug": "coffee",
+     "name": "Coffee",
+     "aka": [
+      "coffee",
+      "espresso",
+      "latte",
+      "cafe",
+      "café",
+      "roaster",
+      "pour over",
+      "barista"
+     ],
+     "about": "Coffee quality depends on the bean's origin, the roast and the brew. Specialty cafés often roast their own beans and name the farm they came from.",
+     "related": [
+      "baking",
+      "travel/city-guides",
+      "drinks-cocktails"
+     ],
+     "sources": [
+      "roasters",
+      "competition baristas",
+      "independent cafés near you"
+     ],
+     "osm": [
+      "amenity=cafe",
+      "shop=coffee"
+     ]
+    },
+    {
+     "slug": "ramen-noodles",
+     "name": "Ramen and noodles",
+     "aka": [
+      "ramen",
+      "noodles",
+      "noodle",
+      "pho",
+      "udon",
+      "soba",
+      "dumplings"
+     ],
+     "about": "Ramen is built from broth, tare (the seasoning base), noodles, aroma oil and toppings. Styles range from light shio to rich tonkotsu, and noodle cultures across Asia each have their own craft.",
+     "related": [
+      "world-cuisines",
+      "street-food",
+      "restaurants-dining"
+     ],
+     "sources": [
+      "noodle-shop chefs",
+      "food writers who travel",
+      "local ramen shops"
+     ],
+     "osm": [
+      "amenity=restaurant+cuisine~(ramen|noodle|japanese|vietnamese)"
+     ]
+    },
+    {
+     "slug": "pizza",
+     "name": "Pizza",
+     "aka": [
+      "pizza",
+      "neapolitan",
+      "pizzeria",
+      "dough"
+     ],
+     "about": "Neapolitan pizza bakes in about ninety seconds in a very hot wood oven; New York and Detroit styles use different doughs and pans. Dough hydration and fermentation time shape the crust.",
+     "related": [
+      "baking",
+      "restaurants-dining",
+      "home-cooking"
+     ],
+     "sources": [
+      "pizzaiolos",
+      "home-oven testers",
+      "neighbourhood pizzerias"
+     ],
+     "osm": [
+      "amenity=restaurant+cuisine~pizza"
+     ]
+    },
+    {
+     "slug": "restaurants-dining",
+     "name": "Restaurants and dining out",
+     "aka": [
+      "restaurant",
+      "restaurants",
+      "dinner",
+      "dining",
+      "fine dining",
+      "tasting menu",
+      "brunch",
+      "chef"
+     ],
+     "about": "Restaurant culture covers everything from counter service to tasting menus. Chefs' own accounts show the work behind a dish; critics compare across a whole city.",
+     "related": [
+      "world-cuisines",
+      "drinks-cocktails",
+      "travel/city-guides"
+     ],
+     "sources": [
+      "chefs' own accounts",
+      "local critics",
+      "restaurants near you"
+     ],
+     "osm": [
+      "amenity=restaurant"
+     ]
+    },
+    {
+     "slug": "street-food",
+     "name": "Street food and food trucks",
+     "aka": [
+      "street food",
+      "food truck",
+      "tacos",
+      "taco",
+      "hawker",
+      "market food"
+     ],
+     "about": "Street food is cooked fast, sold cheap and often the most direct expression of a cuisine. Food trucks and market stalls let cooks start small.",
+     "related": [
+      "world-cuisines",
+      "ramen-noodles",
+      "travel/city-guides"
+     ],
+     "sources": [
+      "vendors' own accounts",
+      "market organisers",
+      "food writers who map cities"
+     ],
+     "osm": [
+      "amenity~^(fast_food|food_court)$",
+      "amenity=marketplace"
+     ]
+    },
+    {
+     "slug": "home-cooking",
+     "name": "Home cooking and recipes",
+     "aka": [
+      "recipe",
+      "recipes",
+      "cooking",
+      "meal prep",
+      "home cook",
+      "weeknight dinner"
+     ],
+     "about": "Home cooking is about reliable techniques you can repeat: seasoning, heat control and a few dependable dishes. Recipe testers who explain why a step matters save the most dinners.",
+     "related": [
+      "baking",
+      "plant-based",
+      "lifestyle/wellness"
+     ],
+     "sources": [
+      "recipe developers who test",
+      "cookbook authors",
+      "cooking teachers"
+     ]
+    },
+    {
+     "slug": "plant-based",
+     "name": "Plant-based and vegan",
+     "aka": [
+      "vegan",
+      "vegetarian",
+      "plant based",
+      "plant-based",
+      "tofu"
+     ],
+     "about": "Plant-based cooking builds flavour from vegetables, legumes, grains, fermentation and umami-rich ingredients such as miso and mushrooms.",
+     "related": [
+      "home-cooking",
+      "lifestyle/wellness",
+      "farm-markets"
+     ],
+     "sources": [
+      "vegan chefs",
+      "dietitians",
+      "plant-based restaurants"
+     ],
+     "osm": [
+      "amenity~^(restaurant|cafe)$+diet:vegan~(yes|only)"
+     ]
+    },
+    {
+     "slug": "drinks-cocktails",
+     "name": "Cocktails, wine and beer",
+     "aka": [
+      "cocktail",
+      "cocktails",
+      "wine",
+      "beer",
+      "brewery",
+      "natural wine",
+      "bar",
+      "mixology"
+     ],
+     "about": "Drinks culture spans cocktail technique, wine regions and craft brewing. Bartenders and winemakers who explain balance and origin make the best follows.",
+     "related": [
+      "restaurants-dining",
+      "coffee"
+     ],
+     "sources": [
+      "bartenders",
+      "winemakers and brewers",
+      "local bars and breweries"
+     ],
+     "osm": [
+      "amenity~^(bar|pub|biergarten)$",
+      "craft=brewery",
+      "shop=wine"
+     ]
+    },
+    {
+     "slug": "world-cuisines",
+     "name": "World cuisines",
+     "aka": [
+      "cuisine",
+      "thai",
+      "mexican",
+      "italian",
+      "indian",
+      "korean",
+      "japanese",
+      "ethiopian",
+      "lebanese",
+      "sushi"
+     ],
+     "about": "Every cuisine has its own pantry, techniques and regional styles. The best guides are cooks from that tradition explaining what matters and what is often lost in translation.",
+     "related": [
+      "street-food",
+      "restaurants-dining",
+      "travel/cultural-travel"
+     ],
+     "sources": [
+      "cooks from that tradition",
+      "culinary historians",
+      "family-run restaurants"
+     ],
+     "osm": [
+      "amenity=restaurant+cuisine~."
+     ]
+    },
+    {
+     "slug": "desserts",
+     "name": "Desserts and sweets",
+     "aka": [
+      "dessert",
+      "desserts",
+      "ice cream",
+      "gelato",
+      "chocolate",
+      "patisserie",
+      "donut"
+     ],
+     "about": "Desserts reward precision: sugar stages, tempering chocolate and churning ice cream are all about temperature control.",
+     "related": [
+      "baking",
+      "coffee"
+     ],
+     "sources": [
+      "pastry chefs",
+      "chocolatiers",
+      "ice-cream makers"
+     ],
+     "osm": [
+      "amenity=ice_cream",
+      "shop~^(pastry|chocolate|confectionery)$"
+     ]
+    },
+    {
+     "slug": "farm-markets",
+     "name": "Farmers' markets and local produce",
+     "aka": [
+      "farmers market",
+      "farm",
+      "produce",
+      "seasonal",
+      "local food",
+      "farm to table"
+     ],
+     "about": "Farmers' markets connect growers directly with cooks. Following what is in season is the simplest way to cook better and support local farms.",
+     "related": [
+      "home-cooking",
+      "plant-based",
+      "lifestyle/gardening"
+     ],
+     "sources": [
+      "growers",
+      "market organisers",
+      "community-supported agriculture schemes"
+     ],
+     "osm": [
+      "amenity=marketplace",
+      "shop~^(greengrocer|farm)$"
+     ]
+    },
+    {
+     "slug": "hospitality",
+     "name": "Hospitality industry",
+     "aka": [
+      "hospitality",
+      "hotel industry",
+      "restaurant industry",
+      "front of house",
+      "sommelier",
+      "service"
+     ],
+     "about": "Hospitality is the business of looking after guests: service, staffing, margins and the culture of kitchens and hotels.",
+     "related": [
+      "restaurants-dining",
+      "business/small-business",
+      "travel/hotels-stays"
+     ],
+     "sources": [
+      "operators who share the business side",
+      "service professionals",
+      "industry trade press"
+     ]
+    }
+   ]
+  },
+  "entertainment": {
+   "intro": "Culture is best followed through the people who make it and the venues that host it.",
+   "people": [
+    "Artists and musicians posting their own work",
+    "Museums, galleries and venues near you",
+    "Critics who explain why something matters",
+    "Festival programmers",
+    "Independent cinemas and theatres"
+   ],
+   "places": [
+    "tourism~^(museum|gallery)$",
+    "amenity~^(theatre|cinema|arts_centre|music_venue|nightclub)$",
+    "tourism=artwork"
+   ],
+   "topics": [
+    {
+     "slug": "art-museums",
+     "name": "Art and museums",
+     "aka": [
+      "art",
+      "museum",
+      "museums",
+      "gallery",
+      "painting",
+      "exhibition",
+      "exhibit",
+      "sculpture",
+      "contemporary art"
+     ],
+     "about": "Museums collect and explain art and objects; galleries show and often sell living artists' work. Exhibitions rotate, so following a venue is how you hear about a show before it closes.",
+     "related": [
+      "photography",
+      "theatre",
+      "travel/cultural-travel"
+     ],
+     "sources": [
+      "curators",
+      "artists' own accounts",
+      "museums and galleries near you"
+     ],
+     "osm": [
+      "tourism~^(museum|gallery)$",
+      "amenity=arts_centre"
+     ]
+    },
+    {
+     "slug": "film",
+     "name": "Film and cinema",
+     "aka": [
+      "film",
+      "films",
+      "movie",
+      "movies",
+      "cinema",
+      "director",
+      "documentary",
+      "screening"
+     ],
+     "about": "Film covers everything from blockbusters to documentaries and repertory screenings. Independent cinemas and festivals are where new directors are first seen.",
+     "related": [
+      "tv-streaming",
+      "theatre",
+      "music"
+     ],
+     "sources": [
+      "critics with a consistent voice",
+      "filmmakers",
+      "independent cinemas"
+     ],
+     "osm": [
+      "amenity=cinema"
+     ]
+    },
+    {
+     "slug": "music",
+     "name": "Live music",
+     "aka": [
+      "music",
+      "concert",
+      "concerts",
+      "gig",
+      "band",
+      "jazz",
+      "rock",
+      "hip hop",
+      "hip-hop",
+      "classical",
+      "dj"
+     ],
+     "about": "Live music runs from stadium tours to small clubs. Venue calendars and artists' own announcements are the most reliable way to catch shows.",
+     "related": [
+      "festivals",
+      "nightlife",
+      "film"
+     ],
+     "sources": [
+      "artists' own accounts",
+      "music venues",
+      "independent music writers and radio"
+     ],
+     "osm": [
+      "amenity~^(music_venue|concert_hall|nightclub)$",
+      "amenity=theatre+theatre:genre~(music|concert)"
+     ]
+    },
+    {
+     "slug": "theatre",
+     "name": "Theatre and performance",
+     "aka": [
+      "theatre",
+      "theater",
+      "broadway",
+      "musical",
+      "play",
+      "ballet",
+      "opera",
+      "dance"
+     ],
+     "about": "Theatre, dance and opera are made live, so every run is different. Following companies and venues gets you announcements and cheaper early tickets.",
+     "related": [
+      "music",
+      "art-museums",
+      "comedy"
+     ],
+     "sources": [
+      "theatre companies",
+      "performers",
+      "venues"
+     ],
+     "osm": [
+      "amenity=theatre"
+     ]
+    },
+    {
+     "slug": "photography",
+     "name": "Photography",
+     "aka": [
+      "photography",
+      "photo",
+      "photos",
+      "street photography",
+      "photographer",
+      "portrait"
+     ],
+     "about": "Photography is seeing light and timing. Street photography captures everyday public life; documentary work tells a story over a series.",
+     "related": [
+      "art-museums",
+      "technology/photography-tech",
+      "travel/city-guides"
+     ],
+     "sources": [
+      "photographers' own portfolios",
+      "photo festivals",
+      "photography galleries"
+     ],
+     "osm": [
+      "tourism=gallery"
+     ]
+    },
+    {
+     "slug": "books-literature",
+     "name": "Books and literature",
+     "aka": [
+      "books",
+      "book",
+      "novel",
+      "novels",
+      "reading",
+      "poetry",
+      "literature",
+      "author",
+      "bookshop"
+     ],
+     "about": "Books cover fiction, poetry and non-fiction. Independent bookshops and libraries host readings and are the best guides to new writers.",
+     "related": [
+      "education/writing",
+      "news/longform"
+     ],
+     "sources": [
+      "authors",
+      "independent bookshops",
+      "literary magazines"
+     ],
+     "osm": [
+      "shop=books",
+      "amenity=library"
+     ]
+    },
+    {
+     "slug": "tv-streaming",
+     "name": "TV and streaming",
+     "aka": [
+      "tv",
+      "television",
+      "series",
+      "streaming",
+      "show",
+      "netflix"
+     ],
+     "about": "Television is now mostly streamed, with seasons dropped at once or weekly. Critics and creators who explain craft cut through the volume.",
+     "related": [
+      "film",
+      "comedy"
+     ],
+     "sources": [
+      "TV critics",
+      "showrunners",
+      "writers' rooms"
+     ]
+    },
+    {
+     "slug": "comedy",
+     "name": "Comedy",
+     "aka": [
+      "comedy",
+      "stand-up",
+      "standup",
+      "comedian",
+      "improv"
+     ],
+     "about": "Stand-up and improv are built in small rooms night after night. Following comedians and clubs is how you find shows before they get big.",
+     "related": [
+      "theatre",
+      "tv-streaming",
+      "nightlife"
+     ],
+     "sources": [
+      "comedians' own accounts",
+      "comedy clubs",
+      "open-mic organisers"
+     ],
+     "osm": [
+      "amenity~^(theatre|nightclub|pub)$+name~(comedy|improv)"
+     ]
+    },
+    {
+     "slug": "festivals",
+     "name": "Festivals and events",
+     "aka": [
+      "festival",
+      "festivals",
+      "event",
+      "events",
+      "fair",
+      "carnival"
+     ],
+     "about": "Festivals gather music, film, food or art in one place for a few days. Lineups are announced in waves, so following organisers matters.",
+     "related": [
+      "music",
+      "film",
+      "travel/cultural-travel"
+     ],
+     "sources": [
+      "festival organisers",
+      "city event calendars",
+      "local arts councils"
+     ]
+    },
+    {
+     "slug": "gaming",
+     "name": "Gaming",
+     "aka": [
+      "gaming",
+      "video games",
+      "games",
+      "esports",
+      "board games",
+      "indie games"
+     ],
+     "about": "Gaming spans video games, esports and tabletop. Indie studios and designers who share devlogs show how games are actually made.",
+     "related": [
+      "technology/programming",
+      "film",
+      "sports/esports"
+     ],
+     "sources": [
+      "game designers",
+      "indie studios",
+      "board-game cafés"
+     ],
+     "osm": [
+      "shop=games",
+      "leisure=amusement_arcade"
+     ]
+    },
+    {
+     "slug": "nightlife",
+     "name": "Nightlife",
+     "aka": [
+      "nightlife",
+      "club",
+      "clubbing",
+      "night out",
+      "dance music",
+      "techno",
+      "house music"
+     ],
+     "about": "Nightlife covers clubs, late bars and dance-music scenes. Promoters and DJs' own channels list nights that never make the mainstream listings.",
+     "related": [
+      "music",
+      "food/drinks-cocktails",
+      "comedy"
+     ],
+     "sources": [
+      "DJs and promoters",
+      "clubs' own accounts",
+      "local music writers"
+     ],
+     "osm": [
+      "amenity~^(nightclub|bar)$"
+     ]
+    },
+    {
+     "slug": "architecture",
+     "name": "Architecture",
+     "aka": [
+      "architecture",
+      "building",
+      "buildings",
+      "architect",
+      "urban design",
+      "brutalism"
+     ],
+     "about": "Architecture is the design of buildings and the spaces between them. Walking tours and architecture centres explain a city's history through its streets.",
+     "related": [
+      "art-museums",
+      "travel/landmarks",
+      "lifestyle/home-interiors"
+     ],
+     "sources": [
+      "architects",
+      "architecture critics",
+      "preservation societies"
+     ],
+     "osm": [
+      "historic~^(building|monument)$",
+      "building~^(cathedral|church)$+heritage~."
+     ]
+    },
+    {
+     "slug": "history-culture",
+     "name": "History and heritage",
+     "aka": [
+      "history",
+      "heritage",
+      "historic",
+      "historical",
+      "culture"
+     ],
+     "about": "History and heritage connect places with what happened there. Local historical societies and heritage sites know stories you won't find in a guidebook.",
+     "related": [
+      "art-museums",
+      "travel/landmarks",
+      "education/science-explainers"
+     ],
+     "sources": [
+      "historians",
+      "heritage sites",
+      "local history societies"
+     ],
+     "osm": [
+      "historic~^(monument|memorial|castle|archaeological_site|ruins)$",
+      "tourism=museum+museum~history"
+     ]
+    }
+   ]
+  },
+  "sports": {
+   "intro": "Sports and fitness are about teams you care about and habits you keep. Follow coaches, clubs and the places you train.",
+   "people": [
+    "Coaches who explain training",
+    "Athletes posting their own updates",
+    "Local clubs and leagues",
+    "Sports analysts and beat reporters",
+    "Gyms, studios and courts near you (their own accounts)"
+   ],
+   "places": [
+    "leisure~^(sports_centre|fitness_centre|stadium|pitch|swimming_pool|track|ice_rink)$",
+    "sport~^(climbing|tennis|soccer|basketball)$"
+   ],
+   "topics": [
+    {
+     "slug": "running",
+     "name": "Running",
+     "aka": [
+      "running",
+      "run",
+      "marathon",
+      "5k",
+      "10k",
+      "trail running",
+      "jogging"
+     ],
+     "about": "Running improves with consistent easy miles and gradual increases. Most plans build mileage by about ten percent a week and include rest to avoid injury.",
+     "related": [
+      "endurance",
+      "fitness-training",
+      "lifestyle/wellness"
+     ],
+     "sources": [
+      "running coaches",
+      "local running clubs",
+      "race organisers"
+     ],
+     "osm": [
+      "leisure=track",
+      "leisure=park"
+     ]
+    },
+    {
+     "slug": "soccer",
+     "name": "Football (soccer)",
+     "aka": [
+      "soccer",
+      "football",
+      "premier league",
+      "world cup",
+      "mls",
+      "la liga"
+     ],
+     "about": "Football is the world's most-watched sport. Tactics, transfers and youth development are the big themes; following clubs and beat reporters beats rumour accounts.",
+     "related": [
+      "sports-analytics",
+      "fandom"
+     ],
+     "sources": [
+      "club beat reporters",
+      "tactics analysts",
+      "local clubs"
+     ],
+     "osm": [
+      "leisure~^(pitch|stadium)$+sport~soccer"
+     ]
+    },
+    {
+     "slug": "basketball",
+     "name": "Basketball",
+     "aka": [
+      "basketball",
+      "nba",
+      "wnba",
+      "hoops"
+     ],
+     "about": "Basketball rewards spacing, shooting and pace. Analytics changed the game by valuing threes and shots at the rim over long twos.",
+     "related": [
+      "sports-analytics",
+      "fandom"
+     ],
+     "sources": [
+      "team beat reporters",
+      "skills coaches",
+      "local leagues"
+     ],
+     "osm": [
+      "leisure=pitch+sport~basketball"
+     ]
+    },
+    {
+     "slug": "fitness-training",
+     "name": "Strength and gym training",
+     "aka": [
+      "gym",
+      "workout",
+      "fitness",
+      "strength",
+      "lifting",
+      "weightlifting",
+      "crossfit",
+      "hiit"
+     ],
+     "about": "Strength training builds muscle and bone through progressive overload, adding weight or reps over time. Form, sleep and protein matter more than any single programme.",
+     "related": [
+      "running",
+      "yoga-mobility",
+      "nutrition-sport"
+     ],
+     "sources": [
+      "certified coaches who cite evidence",
+      "physiotherapists",
+      "gyms near you"
+     ],
+     "osm": [
+      "leisure=fitness_centre",
+      "leisure=sports_centre"
+     ]
+    },
+    {
+     "slug": "yoga-mobility",
+     "name": "Yoga and mobility",
+     "aka": [
+      "yoga",
+      "pilates",
+      "stretching",
+      "mobility",
+      "flexibility",
+      "meditation"
+     ],
+     "about": "Yoga and Pilates build flexibility, balance and core strength. Teachers who offer modifications make practice safe for every body.",
+     "related": [
+      "fitness-training",
+      "lifestyle/wellness"
+     ],
+     "sources": [
+      "qualified teachers",
+      "physiotherapists",
+      "local studios"
+     ],
+     "osm": [
+      "leisure=fitness_centre+sport~(yoga|pilates)",
+      "amenity=studio+name~yoga"
+     ]
+    },
+    {
+     "slug": "cycling",
+     "name": "Cycling",
+     "aka": [
+      "cycling",
+      "bike",
+      "bikes",
+      "bicycle",
+      "road cycling",
+      "mountain biking",
+      "tour de france"
+     ],
+     "about": "Cycling covers commuting, road racing, gravel and mountain biking. Bike shops and clubs know the safest local routes.",
+     "related": [
+      "endurance",
+      "travel/outdoors-hiking"
+     ],
+     "sources": [
+      "cycling clubs",
+      "bike mechanics",
+      "pro team channels"
+     ],
+     "osm": [
+      "shop=bicycle"
+     ]
+    },
+    {
+     "slug": "tennis-racket",
+     "name": "Tennis and racket sports",
+     "aka": [
+      "tennis",
+      "pickleball",
+      "padel",
+      "badminton",
+      "squash"
+     ],
+     "about": "Racket sports are booming, especially pickleball and padel, which are quick to learn. Public courts and clubs run beginner sessions.",
+     "related": [
+      "fitness-training",
+      "sports-analytics"
+     ],
+     "sources": [
+      "coaches",
+      "tour reporters",
+      "local clubs"
+     ],
+     "osm": [
+      "leisure=pitch+sport~(tennis|padel|pickleball|badminton)"
+     ]
+    },
+    {
+     "slug": "climbing",
+     "name": "Climbing and bouldering",
+     "aka": [
+      "climbing",
+      "bouldering",
+      "rock climbing"
+     ],
+     "about": "Climbing ranges from indoor bouldering on short walls to multi-day routes outdoors. Technique and footwork beat raw strength.",
+     "related": [
+      "travel/outdoors-hiking",
+      "fitness-training"
+     ],
+     "sources": [
+      "climbing coaches",
+      "route setters",
+      "local climbing gyms"
+     ],
+     "osm": [
+      "sport=climbing"
+     ]
+    },
+    {
+     "slug": "endurance",
+     "name": "Triathlon and endurance",
+     "aka": [
+      "triathlon",
+      "ironman",
+      "swimming",
+      "ultramarathon",
+      "endurance"
+     ],
+     "about": "Endurance sport balances volume, intensity and recovery across long events. Nutrition and pacing matter as much as fitness.",
+     "related": [
+      "running",
+      "cycling",
+      "nutrition-sport"
+     ],
+     "sources": [
+      "endurance coaches",
+      "sports scientists",
+      "race organisers"
+     ],
+     "osm": [
+      "leisure=swimming_pool"
+     ]
+    },
+    {
+     "slug": "sports-analytics",
+     "name": "Sports analytics",
+     "aka": [
+      "analytics",
+      "stats",
+      "sabermetrics",
+      "fantasy sports",
+      "fantasy football",
+      "xg"
+     ],
+     "about": "Sports analytics uses data to judge players and tactics, from baseball's sabermetrics to expected goals in football.",
+     "related": [
+      "soccer",
+      "basketball",
+      "technology/data-science"
+     ],
+     "sources": [
+      "analysts who publish methods",
+      "team data departments"
+     ]
+    },
+    {
+     "slug": "nutrition-sport",
+     "name": "Sports nutrition",
+     "aka": [
+      "nutrition",
+      "protein",
+      "diet",
+      "hydration",
+      "supplements"
+     ],
+     "about": "Sports nutrition is fuelling training and recovery. Evidence supports enough total protein, carbohydrates for hard sessions and sleep; most supplements are optional.",
+     "related": [
+      "fitness-training",
+      "food/home-cooking",
+      "lifestyle/wellness"
+     ],
+     "sources": [
+      "registered dietitians",
+      "sports scientists"
+     ]
+    },
+    {
+     "slug": "fandom",
+     "name": "Teams and fandom",
+     "aka": [
+      "team",
+      "fan",
+      "fans",
+      "match",
+      "game day",
+      "stadium",
+      "nfl",
+      "baseball",
+      "mlb",
+      "hockey",
+      "nhl"
+     ],
+     "about": "Fandom is following a team through its seasons. Club channels and beat reporters give real news; stadium tours show the history.",
+     "related": [
+      "soccer",
+      "basketball",
+      "sports-analytics"
+     ],
+     "sources": [
+      "club channels",
+      "beat reporters",
+      "supporters' groups"
+     ],
+     "osm": [
+      "leisure=stadium"
+     ]
+    },
+    {
+     "slug": "esports",
+     "name": "Esports",
+     "aka": [
+      "esports",
+      "e-sports",
+      "competitive gaming",
+      "league of legends",
+      "valorant"
+     ],
+     "about": "Esports are professional video-game competitions with leagues, teams and big live events.",
+     "related": [
+      "entertainment/gaming",
+      "sports-analytics"
+     ],
+     "sources": [
+      "teams and leagues",
+      "shoutcasters",
+      "esports journalists"
+     ]
+    }
+   ]
+  },
+  "travel": {
+   "intro": "Travel is about places. Follow the places themselves, the people who know them, and the kind of trip you like.",
+   "people": [
+    "Travel writers who say who paid for the trip",
+    "Locals who guide in their own city",
+    "Tourism boards and parks (their own accounts)",
+    "Hotels and guesthouses you've stayed at",
+    "Outdoor guides and rangers"
+   ],
+   "places": [
+    "tourism~^(attraction|viewpoint|museum|zoo|aquarium|theme_park)$",
+    "historic~^(monument|castle|memorial|ruins)$",
+    "leisure~^(park|nature_reserve|beach_resort)$",
+    "natural=beach"
+   ],
+   "topics": [
+    {
+     "slug": "city-guides",
+     "name": "City guides",
+     "aka": [
+      "city",
+      "city guide",
+      "city break",
+      "weekend trip",
+      "neighbourhood",
+      "neighborhood",
+      "things to do"
+     ],
+     "about": "A good city guide groups places by neighbourhood and time of day, and is written by someone who lives there or keeps going back.",
+     "related": [
+      "landmarks",
+      "food/restaurants-dining",
+      "entertainment/art-museums"
+     ],
+     "sources": [
+      "locals who guide",
+      "city tourism boards",
+      "neighbourhood newsletters"
+     ],
+     "osm": [
+      "tourism~^(attraction|museum|viewpoint)$"
+     ]
+    },
+    {
+     "slug": "landmarks",
+     "name": "Landmarks and sights",
+     "aka": [
+      "landmark",
+      "landmarks",
+      "monument",
+      "sightseeing",
+      "castle",
+      "cathedral",
+      "bridge",
+      "tower"
+     ],
+     "about": "Landmarks are the places a city is known for. Going early or late, and reading the history first, turns a photo stop into something memorable.",
+     "related": [
+      "city-guides",
+      "entertainment/architecture",
+      "entertainment/history-culture"
+     ],
+     "sources": [
+      "heritage organisations",
+      "official site accounts",
+      "historians"
+     ],
+     "osm": [
+      "tourism=attraction",
+      "historic~^(monument|castle|memorial)$"
+     ]
+    },
+    {
+     "slug": "outdoors-hiking",
+     "name": "Hiking and the outdoors",
+     "aka": [
+      "hike",
+      "hiking",
+      "trail",
+      "trails",
+      "camping",
+      "national park",
+      "mountains",
+      "backpacking",
+      "nature"
+     ],
+     "about": "Hiking ranges from city parks to multi-day treks. Leave No Trace principles, checking weather and telling someone your route are the basics.",
+     "related": [
+      "national-parks",
+      "sports/climbing",
+      "sports/cycling"
+     ],
+     "sources": [
+      "park services",
+      "trail organisations",
+      "outdoor guides"
+     ],
+     "osm": [
+      "leisure~^(park|nature_reserve)$",
+      "tourism=viewpoint",
+      "tourism~^(camp_site|alpine_hut)$"
+     ]
+    },
+    {
+     "slug": "national-parks",
+     "name": "Parks and nature reserves",
+     "aka": [
+      "park",
+      "parks",
+      "nature reserve",
+      "wildlife",
+      "national parks",
+      "botanical garden"
+     ],
+     "about": "Parks and reserves protect landscapes and wildlife. Rangers' channels post closures, permits and the best seasons to visit.",
+     "related": [
+      "outdoors-hiking",
+      "lifestyle/gardening"
+     ],
+     "sources": [
+      "park services",
+      "rangers",
+      "wildlife organisations"
+     ],
+     "osm": [
+      "leisure~^(park|nature_reserve|garden)$",
+      "boundary=national_park"
+     ]
+    },
+    {
+     "slug": "beaches-islands",
+     "name": "Beaches and islands",
+     "aka": [
+      "beach",
+      "beaches",
+      "island",
+      "islands",
+      "coast",
+      "snorkeling",
+      "surf",
+      "surfing"
+     ],
+     "about": "Coastal travel is shaped by seasons, tides and conservation rules. Reef-safe sunscreen and respecting closures protect fragile places.",
+     "related": [
+      "outdoors-hiking",
+      "hotels-stays"
+     ],
+     "sources": [
+      "marine conservation groups",
+      "local surf schools",
+      "coastal tourism boards"
+     ],
+     "osm": [
+      "natural=beach",
+      "leisure=beach_resort"
+     ]
+    },
+    {
+     "slug": "budget-travel",
+     "name": "Budget travel",
+     "aka": [
+      "budget travel",
+      "backpacker",
+      "hostel",
+      "cheap flights",
+      "travel hacking",
+      "points"
+     ],
+     "about": "Budget travel trades money for flexibility: off-season dates, hostels, public transport and cooking some meals. Points and miles can help if you avoid debt.",
+     "related": [
+      "city-guides",
+      "transport-trains"
+     ],
+     "sources": [
+      "travellers who share real costs",
+      "hostel networks"
+     ],
+     "osm": [
+      "tourism=hostel"
+     ]
+    },
+    {
+     "slug": "hotels-stays",
+     "name": "Hotels and stays",
+     "aka": [
+      "hotel",
+      "hotels",
+      "resort",
+      "bed and breakfast",
+      "guesthouse",
+      "boutique hotel",
+      "airbnb"
+     ],
+     "about": "Where you stay shapes a trip. Small hotels and guesthouses often give the best local tips; location usually matters more than amenities.",
+     "related": [
+      "food/hospitality",
+      "city-guides"
+     ],
+     "sources": [
+      "hotel critics who pay their own way",
+      "properties' own accounts"
+     ],
+     "osm": [
+      "tourism~^(hotel|guest_house)$"
+     ]
+    },
+    {
+     "slug": "transport-trains",
+     "name": "Trains and slow travel",
+     "aka": [
+      "train",
+      "trains",
+      "rail",
+      "slow travel",
+      "road trip",
+      "interrail",
+      "metro"
+     ],
+     "about": "Slow travel by train, bus or road makes the journey part of the trip and usually emits less than flying. Rail passes can make multi-city trips simple.",
+     "related": [
+      "budget-travel",
+      "outdoors-hiking"
+     ],
+     "sources": [
+      "rail enthusiasts",
+      "transport agencies",
+      "road-trip writers"
+     ],
+     "osm": [
+      "railway=station+tourism~."
+     ]
+    },
+    {
+     "slug": "cultural-travel",
+     "name": "Cultural travel",
+     "aka": [
+      "culture trip",
+      "local customs",
+      "language",
+      "heritage travel",
+      "pilgrimage"
+     ],
+     "about": "Cultural travel is learning a place through its food, festivals, language and history. A little of the local language and respecting customs goes a long way.",
+     "related": [
+      "entertainment/history-culture",
+      "food/world-cuisines",
+      "entertainment/festivals"
+     ],
+     "sources": [
+      "local guides",
+      "cultural institutes",
+      "language teachers"
+     ],
+     "osm": [
+      "tourism=museum",
+      "amenity=place_of_worship+tourism~."
+     ]
+    },
+    {
+     "slug": "family-travel",
+     "name": "Family travel",
+     "aka": [
+      "family travel",
+      "kids travel",
+      "travel with kids",
+      "theme park",
+      "zoo",
+      "aquarium"
+     ],
+     "about": "Family trips work best with slower days, kid-friendly food and a mix of active and quiet plans. Zoos, aquariums and science museums suit most ages.",
+     "related": [
+      "lifestyle/parenting",
+      "national-parks"
+     ],
+     "sources": [
+      "parents who travel",
+      "attractions' own accounts"
+     ],
+     "osm": [
+      "tourism~^(zoo|aquarium|theme_park)$"
+     ]
+    },
+    {
+     "slug": "travel-photography",
+     "name": "Travel photography",
+     "aka": [
+      "travel photography",
+      "sunset",
+      "views",
+      "viewpoint",
+      "golden hour"
+     ],
+     "about": "Travel photography is about light, timing and patience: golden hour, blue hour and returning to a spot in different weather.",
+     "related": [
+      "entertainment/photography",
+      "landmarks",
+      "outdoors-hiking"
+     ],
+     "sources": [
+      "travel photographers",
+      "photo-walk guides"
+     ],
+     "osm": [
+      "tourism=viewpoint"
+     ]
+    },
+    {
+     "slug": "sustainable-travel",
+     "name": "Sustainable travel",
+     "aka": [
+      "sustainable travel",
+      "eco travel",
+      "ecotourism",
+      "responsible travel",
+      "overtourism"
+     ],
+     "about": "Sustainable travel means lower-carbon transport, longer stays, spending locally and respecting places that are crowded or fragile.",
+     "related": [
+      "transport-trains",
+      "national-parks",
+      "news/climate"
+     ],
+     "sources": [
+      "conservation groups",
+      "community tourism projects"
+     ]
+    }
+   ]
+  },
+  "fashion": {
+   "intro": "Style is personal. Follow the makers, stylists and shops whose taste you trust, and the topics that match how you dress.",
+   "people": [
+    "Designers posting their own work",
+    "Stylists who explain fit and proportion",
+    "Independent boutiques near you (their own accounts)",
+    "Makeup artists and skin-care professionals",
+    "Tailors and repair specialists"
+   ],
+   "places": [
+    "shop~^(clothes|boutique|shoes|jewelry|bag|tailor|second_hand|vintage)$",
+    "shop~^(beauty|cosmetics|hairdresser|perfumery)$"
+   ],
+   "topics": [
+    {
+     "slug": "streetwear",
+     "name": "Streetwear and sneakers",
+     "aka": [
+      "streetwear",
+      "sneakers",
+      "sneaker",
+      "hype",
+      "drops",
+      "skate"
+     ],
+     "about": "Streetwear grew out of skate, surf and hip-hop culture. Limited drops and collaborations drive the scene; resale prices swing fast.",
+     "related": [
+      "sustainable-fashion",
+      "designers-runway"
+     ],
+     "sources": [
+      "designers and brands' own accounts",
+      "sneaker historians",
+      "local skate and sneaker shops"
+     ],
+     "osm": [
+      "shop~^(shoes|clothes)$"
+     ]
+    },
+    {
+     "slug": "sustainable-fashion",
+     "name": "Sustainable and vintage fashion",
+     "aka": [
+      "sustainable fashion",
+      "vintage",
+      "thrift",
+      "thrifting",
+      "second hand",
+      "secondhand",
+      "upcycling",
+      "slow fashion"
+     ],
+     "about": "Sustainable fashion favours fewer, better pieces, second-hand finds and repair. Wearing what you already own is the lowest-impact choice.",
+     "related": [
+      "tailoring-repair",
+      "lifestyle/minimalism"
+     ],
+     "sources": [
+      "vintage dealers",
+      "repair and textile experts",
+      "thrift shops near you"
+     ],
+     "osm": [
+      "shop~^(second_hand|charity|vintage)$"
+     ]
+    },
+    {
+     "slug": "skincare",
+     "name": "Skin care",
+     "aka": [
+      "skincare",
+      "skin care",
+      "sunscreen",
+      "spf",
+      "acne",
+      "moisturizer",
+      "retinol"
+     ],
+     "about": "Evidence-based skin care is simple: gentle cleansing, moisturiser and daily sunscreen. Dermatologists are the best guides for actives like retinoids.",
+     "related": [
+      "makeup",
+      "lifestyle/wellness"
+     ],
+     "sources": [
+      "board-certified dermatologists",
+      "cosmetic chemists"
+     ],
+     "osm": [
+      "shop~^(beauty|cosmetics|chemist)$"
+     ]
+    },
+    {
+     "slug": "makeup",
+     "name": "Makeup",
+     "aka": [
+      "makeup",
+      "make-up",
+      "cosmetics",
+      "beauty",
+      "lipstick",
+      "foundation"
+     ],
+     "about": "Makeup is technique and colour theory. Artists who show the same look on different skin tones are the most useful teachers.",
+     "related": [
+      "skincare",
+      "hair"
+     ],
+     "sources": [
+      "professional makeup artists",
+      "brands' own tutorials"
+     ],
+     "osm": [
+      "shop~^(cosmetics|beauty)$"
+     ]
+    },
+    {
+     "slug": "hair",
+     "name": "Hair and grooming",
+     "aka": [
+      "hair",
+      "haircut",
+      "barber",
+      "hairstyle",
+      "braids",
+      "curly hair",
+      "grooming"
+     ],
+     "about": "Hair care depends on hair type; curly and coily hair need different routines to straight hair. A stylist or barber who knows your texture is worth following.",
+     "related": [
+      "makeup",
+      "skincare"
+     ],
+     "sources": [
+      "stylists and barbers",
+      "trichologists",
+      "salons near you"
+     ],
+     "osm": [
+      "shop~^(hairdresser|barber)$"
+     ]
+    },
+    {
+     "slug": "designers-runway",
+     "name": "Designers and runway",
+     "aka": [
+      "designer",
+      "runway",
+      "fashion week",
+      "couture",
+      "luxury",
+      "collection"
+     ],
+     "about": "Runway collections set ideas that filter into everyday clothes over the following seasons. Fashion weeks in Paris, Milan, London and New York lead the calendar.",
+     "related": [
+      "streetwear",
+      "fashion-business"
+     ],
+     "sources": [
+      "designers' own accounts",
+      "fashion critics",
+      "fashion museums"
+     ],
+     "osm": [
+      "tourism=museum+subject~fashion"
+     ]
+    },
+    {
+     "slug": "menswear",
+     "name": "Menswear and tailoring",
+     "aka": [
+      "menswear",
+      "suit",
+      "suits",
+      "tailoring",
+      "tailored"
+     ],
+     "about": "Menswear is built on fit: shoulders, trouser break and sleeve length. Good tailoring makes inexpensive clothes look expensive.",
+     "related": [
+      "tailoring-repair",
+      "designers-runway"
+     ],
+     "sources": [
+      "tailors",
+      "menswear writers",
+      "local outfitters"
+     ],
+     "osm": [
+      "shop=tailor",
+      "shop=clothes+clothes~men"
+     ]
+    },
+    {
+     "slug": "tailoring-repair",
+     "name": "Tailoring, sewing and repair",
+     "aka": [
+      "sewing",
+      "alterations",
+      "repair",
+      "mending",
+      "knitting",
+      "dressmaking"
+     ],
+     "about": "Learning basic sewing and finding a good tailor extends the life of clothes and makes them fit properly.",
+     "related": [
+      "sustainable-fashion",
+      "education/diy-crafts"
+     ],
+     "sources": [
+      "tailors",
+      "sewing teachers",
+      "repair cafés"
+     ],
+     "osm": [
+      "shop=tailor",
+      "shop=fabric",
+      "craft=tailor"
+     ]
+    },
+    {
+     "slug": "jewelry-accessories",
+     "name": "Jewellery and accessories",
+     "aka": [
+      "jewelry",
+      "jewellery",
+      "watches",
+      "watch",
+      "bags",
+      "handbag",
+      "accessories"
+     ],
+     "about": "Jewellery and accessories range from fine metals and gems to everyday pieces. Makers who explain materials help you buy things that last.",
+     "related": [
+      "designers-runway",
+      "sustainable-fashion"
+     ],
+     "sources": [
+      "independent jewellers",
+      "watchmakers",
+      "gemmologists"
+     ],
+     "osm": [
+      "shop~^(jewelry|watches|bag)$"
+     ]
+    },
+    {
+     "slug": "fragrance",
+     "name": "Fragrance",
+     "aka": [
+      "perfume",
+      "fragrance",
+      "cologne",
+      "scent"
+     ],
+     "about": "Fragrances are built from top, heart and base notes that unfold over hours. Testing on skin, not paper, shows how a scent really wears.",
+     "related": [
+      "skincare",
+      "makeup"
+     ],
+     "sources": [
+      "perfumers",
+      "fragrance reviewers",
+      "perfumeries"
+     ],
+     "osm": [
+      "shop=perfumery"
+     ]
+    },
+    {
+     "slug": "fashion-business",
+     "name": "Fashion business",
+     "aka": [
+      "fashion industry",
+      "retail",
+      "fashion brand",
+      "fast fashion",
+      "supply chain"
+     ],
+     "about": "The fashion business covers design, sourcing, manufacturing and retail. Supply chains, labour practices and resale are the big current questions.",
+     "related": [
+      "business/ecommerce",
+      "sustainable-fashion"
+     ],
+     "sources": [
+      "industry analysts",
+      "labour-rights groups",
+      "brand founders"
+     ]
+    },
+    {
+     "slug": "personal-style",
+     "name": "Personal style",
+     "aka": [
+      "style",
+      "outfit",
+      "outfits",
+      "capsule wardrobe",
+      "wardrobe",
+      "ootd",
+      "what to wear"
+     ],
+     "about": "Personal style is knowing what you like and what works on you. A capsule wardrobe of pieces that mix together makes getting dressed easier.",
+     "related": [
+      "sustainable-fashion",
+      "menswear",
+      "lifestyle/minimalism"
+     ],
+     "sources": [
+      "stylists",
+      "people whose style you admire"
+     ]
+    }
+   ]
+  },
+  "news": {
+   "intro": "News is only as good as its sources. Follow reporters and outlets that show their evidence and correct their mistakes.",
+   "people": [
+    "Beat reporters who cover one subject deeply",
+    "Local newsrooms",
+    "Fact-checkers",
+    "Experts who explain the context",
+    "Public agencies' official accounts"
+   ],
+   "places": [
+    "office=newspaper",
+    "amenity~^(townhall|library|courthouse)$"
+   ],
+   "topics": [
+    {
+     "slug": "local-news",
+     "name": "Local news",
+     "aka": [
+      "local news",
+      "city council",
+      "my city",
+      "community news",
+      "local"
+     ],
+     "about": "Local news covers councils, schools, housing and safety where you live. It is often under-funded, so following and supporting local reporters matters.",
+     "related": [
+      "policy",
+      "lifestyle/local-community"
+     ],
+     "sources": [
+      "local newsrooms",
+      "city and county agencies",
+      "community reporters"
+     ],
+     "osm": [
+      "amenity=townhall",
+      "office=newspaper"
+     ]
+    },
+    {
+     "slug": "world-news",
+     "name": "World news",
+     "aka": [
+      "world news",
+      "international",
+      "global",
+      "foreign affairs",
+      "geopolitics",
+      "war",
+      "conflict"
+     ],
+     "about": "World news covers events across countries. Correspondents on the ground and outlets with local bureaus give context that wire summaries lack.",
+     "related": [
+      "policy",
+      "longform"
+     ],
+     "sources": [
+      "foreign correspondents",
+      "international wire services",
+      "regional outlets"
+     ]
+    },
+    {
+     "slug": "policy",
+     "name": "Politics and policy",
+     "aka": [
+      "politics",
+      "policy",
+      "election",
+      "elections",
+      "government",
+      "law",
+      "congress",
+      "parliament"
+     ],
+     "about": "Policy coverage explains what laws and decisions actually do. Non-partisan explainers and primary documents help separate facts from spin.",
+     "related": [
+      "local-news",
+      "fact-checking",
+      "business/economics"
+     ],
+     "sources": [
+      "policy reporters",
+      "non-partisan research groups",
+      "official records"
+     ],
+     "osm": [
+      "amenity~^(townhall|courthouse)$"
+     ]
+    },
+    {
+     "slug": "climate",
+     "name": "Climate and environment",
+     "aka": [
+      "climate",
+      "climate change",
+      "environment",
+      "weather",
+      "sustainability",
+      "wildfire",
+      "flood"
+     ],
+     "about": "Climate coverage explains how a warming planet changes weather, health and economies, and what solutions are working. Scientists and data desks keep it grounded.",
+     "related": [
+      "science-news",
+      "technology/electric-vehicles",
+      "travel/sustainable-travel"
+     ],
+     "sources": [
+      "climate scientists",
+      "environment reporters",
+      "weather services"
+     ]
+    },
+    {
+     "slug": "science-news",
+     "name": "Science and health news",
+     "aka": [
+      "science",
+      "health",
+      "medicine",
+      "research",
+      "study",
+      "public health",
+      "vaccine"
+     ],
+     "about": "Science news is best when it links the original study, says how big it was and whether it was peer-reviewed. Single studies rarely settle anything.",
+     "related": [
+      "climate",
+      "education/science-explainers",
+      "fact-checking"
+     ],
+     "sources": [
+      "science journalists",
+      "researchers explaining their own work",
+      "public-health agencies"
+     ]
+    },
+    {
+     "slug": "tech-news",
+     "name": "Tech news",
+     "aka": [
+      "tech news",
+      "big tech",
+      "silicon valley",
+      "antitrust",
+      "regulation"
+     ],
+     "about": "Tech news covers the companies and policies shaping the internet: competition, privacy, AI and labour.",
+     "related": [
+      "technology/artificial-intelligence",
+      "technology/privacy-security",
+      "policy"
+     ],
+     "sources": [
+      "tech reporters with sources",
+      "policy researchers"
+     ]
+    },
+    {
+     "slug": "business-news",
+     "name": "Business news",
+     "aka": [
+      "business news",
+      "markets news",
+      "earnings",
+      "stock market",
+      "companies"
+     ],
+     "about": "Business news follows companies, markets and the economy. Reading the actual earnings report beats reading the headline about it.",
+     "related": [
+      "business/investing",
+      "business/economics"
+     ],
+     "sources": [
+      "business reporters",
+      "company filings",
+      "economists"
+     ]
+    },
+    {
+     "slug": "fact-checking",
+     "name": "Fact-checking and media literacy",
+     "aka": [
+      "fact check",
+      "fact-check",
+      "misinformation",
+      "disinformation",
+      "media literacy",
+      "fake news"
+     ],
+     "about": "Fact-checkers trace claims to their source. Media literacy is asking who made something, what evidence it shows, and what is missing.",
+     "related": [
+      "policy",
+      "science-news",
+      "data-journalism"
+     ],
+     "sources": [
+      "independent fact-checkers",
+      "media-literacy educators",
+      "librarians"
+     ],
+     "osm": [
+      "amenity=library"
+     ]
+    },
+    {
+     "slug": "data-journalism",
+     "name": "Data journalism",
+     "aka": [
+      "data journalism",
+      "charts",
+      "investigation",
+      "investigative",
+      "open data"
+     ],
+     "about": "Data journalism uses datasets, maps and code to find and explain stories. The best teams publish their data and methods.",
+     "related": [
+      "fact-checking",
+      "technology/data-science"
+     ],
+     "sources": [
+      "data desks",
+      "investigative newsrooms",
+      "open-data portals"
+     ]
+    },
+    {
+     "slug": "longform",
+     "name": "Longform and analysis",
+     "aka": [
+      "longform",
+      "analysis",
+      "essay",
+      "essays",
+      "magazine",
+      "investigative reporting",
+      "podcast"
+     ],
+     "about": "Longform journalism takes weeks or months to report and explains not just what happened but why. Magazines, newsletters and narrative podcasts carry most of it.",
+     "related": [
+      "world-news",
+      "entertainment/books-literature"
+     ],
+     "sources": [
+      "magazines",
+      "independent newsletters",
+      "narrative podcasts"
+     ]
+    },
+    {
+     "slug": "sports-news",
+     "name": "Sports news",
+     "aka": [
+      "sports news",
+      "scores",
+      "transfers",
+      "trade rumors"
+     ],
+     "about": "Sports news moves fast and rumours spread faster. Beat reporters with named sources are more reliable than aggregator accounts.",
+     "related": [
+      "sports/fandom",
+      "sports/sports-analytics"
+     ],
+     "sources": [
+      "beat reporters",
+      "league and club channels"
+     ]
+    },
+    {
+     "slug": "culture-news",
+     "name": "Arts and culture news",
+     "aka": [
+      "culture news",
+      "arts news",
+      "reviews",
+      "celebrity",
+      "awards"
+     ],
+     "about": "Culture news covers releases, awards and the business of the arts. Critics add the context that announcements leave out.",
+     "related": [
+      "entertainment/film",
+      "entertainment/music",
+      "entertainment/books-literature"
+     ],
+     "sources": [
+      "critics",
+      "arts reporters",
+      "venues' own announcements"
+     ]
+    }
+   ]
+  },
+  "education": {
+   "intro": "Learning sticks when you make something. Follow teachers who explain clearly and makers who show their process.",
+   "people": [
+    "Teachers who explain one idea at a time",
+    "Makers and artists who share their process",
+    "Libraries, museums and schools near you",
+    "Researchers who write for the public",
+    "Workshop and class organisers"
+   ],
+   "places": [
+    "amenity~^(library|university|college|school|arts_centre)$",
+    "leisure=hackerspace",
+    "shop~^(craft|art|books|fabric)$",
+    "tourism=museum"
+   ],
+   "topics": [
+    {
+     "slug": "online-learning",
+     "name": "Online courses and self-study",
+     "aka": [
+      "online course",
+      "course",
+      "courses",
+      "mooc",
+      "self study",
+      "tutorial",
+      "learn"
+     ],
+     "about": "Free and low-cost courses cover almost any subject. Finishing is the hard part: small daily sessions and a project to apply what you learn help most.",
+     "related": [
+      "languages",
+      "technology/programming",
+      "business/careers"
+     ],
+     "sources": [
+      "university open courses",
+      "independent teachers",
+      "public libraries"
+     ],
+     "osm": [
+      "amenity=library"
+     ]
+    },
+    {
+     "slug": "languages",
+     "name": "Language learning",
+     "aka": [
+      "language",
+      "languages",
+      "spanish",
+      "french",
+      "japanese",
+      "learn a language",
+      "duolingo",
+      "esl"
+     ],
+     "about": "Languages are learned through lots of understandable input plus regular speaking practice. Short daily sessions beat occasional long ones.",
+     "related": [
+      "online-learning",
+      "travel/cultural-travel"
+     ],
+     "sources": [
+      "language teachers",
+      "native-speaker podcasts",
+      "conversation meetups"
+     ],
+     "osm": [
+      "amenity=language_school"
+     ]
+    },
+    {
+     "slug": "drawing-painting",
+     "name": "Drawing and painting",
+     "aka": [
+      "drawing",
+      "draw",
+      "sketch",
+      "sketching",
+      "painting",
+      "watercolor",
+      "watercolour",
+      "illustration"
+     ],
+     "about": "Drawing is a learnable skill built from observation: shapes, values and proportion. Daily sketching and studying artists you admire are how most improve.",
+     "related": [
+      "graphic-design",
+      "entertainment/art-museums",
+      "diy-crafts"
+     ],
+     "sources": [
+      "working illustrators",
+      "art teachers",
+      "art supply shops"
+     ],
+     "osm": [
+      "shop=art",
+      "amenity=arts_centre"
+     ]
+    },
+    {
+     "slug": "writing",
+     "name": "Writing",
+     "aka": [
+      "writing",
+      "writer",
+      "creative writing",
+      "journaling",
+      "blogging",
+      "newsletter"
+     ],
+     "about": "Writing improves by reading widely, writing often and revising hard. Workshops and editors give the feedback you can't give yourself.",
+     "related": [
+      "entertainment/books-literature",
+      "news/longform"
+     ],
+     "sources": [
+      "authors who teach",
+      "editors",
+      "writing groups"
+     ],
+     "osm": [
+      "amenity=library"
+     ]
+    },
+    {
+     "slug": "graphic-design",
+     "name": "Graphic design",
+     "aka": [
+      "design",
+      "graphic design",
+      "typography",
+      "logo",
+      "branding design",
+      "poster"
+     ],
+     "about": "Graphic design communicates with type, colour, layout and image. Hierarchy and contrast make a message readable at a glance.",
+     "related": [
+      "drawing-painting",
+      "technology/web-design",
+      "business/marketing"
+     ],
+     "sources": [
+      "designers who share process",
+      "type foundries",
+      "design museums"
+     ]
+    },
+    {
+     "slug": "diy-crafts",
+     "name": "DIY and crafts",
+     "aka": [
+      "diy",
+      "craft",
+      "crafts",
+      "crafting",
+      "woodworking",
+      "pottery",
+      "ceramics",
+      "knitting",
+      "crochet"
+     ],
+     "about": "Crafts such as woodworking, ceramics and knitting build skill through repetition. Community workshops share tools and teach safety.",
+     "related": [
+      "technology/maker-electronics",
+      "fashion/tailoring-repair",
+      "lifestyle/home-interiors"
+     ],
+     "sources": [
+      "makers who share build logs",
+      "craft guilds",
+      "community workshops"
+     ],
+     "osm": [
+      "shop~^(craft|fabric|hardware)$",
+      "leisure=hackerspace",
+      "craft~^(pottery|carpenter)$"
+     ]
+    },
+    {
+     "slug": "science-explainers",
+     "name": "Science explained",
+     "aka": [
+      "physics",
+      "biology",
+      "chemistry",
+      "math",
+      "maths",
+      "how things work",
+      "science explained"
+     ],
+     "about": "Science explainers turn research into intuition with experiments, diagrams and stories. Museums and science centres do this in person.",
+     "related": [
+      "news/science-news",
+      "technology/space",
+      "entertainment/history-culture"
+     ],
+     "sources": [
+      "scientists who explain",
+      "science museums",
+      "educational channels"
+     ],
+     "osm": [
+      "tourism=museum+subject~(science|natural)",
+      "amenity=planetarium"
+     ]
+    },
+    {
+     "slug": "music-lessons",
+     "name": "Learning music",
+     "aka": [
+      "guitar",
+      "piano",
+      "music lessons",
+      "music theory",
+      "singing",
+      "learn guitar"
+     ],
+     "about": "Learning an instrument rewards short daily practice and learning songs you love. A teacher spots habits that videos can't.",
+     "related": [
+      "entertainment/music",
+      "online-learning"
+     ],
+     "sources": [
+      "music teachers",
+      "community music schools"
+     ],
+     "osm": [
+      "amenity=music_school",
+      "shop=musical_instrument"
+     ]
+    },
+    {
+     "slug": "photography-course",
+     "name": "Learning photography",
+     "aka": [
+      "photography course",
+      "photography class",
+      "learn photography",
+      "exposure",
+      "composition"
+     ],
+     "about": "Photography basics are exposure (aperture, shutter, ISO), composition and light. Photo walks and critiques speed things up.",
+     "related": [
+      "entertainment/photography",
+      "technology/photography-tech"
+     ],
+     "sources": [
+      "photography teachers",
+      "camera clubs"
+     ]
+    },
+    {
+     "slug": "teaching-parenting-ed",
+     "name": "Teaching and kids' learning",
+     "aka": [
+      "teaching",
+      "teacher",
+      "homeschool",
+      "kids learning",
+      "stem",
+      "classroom"
+     ],
+     "about": "Good teaching makes thinking visible and gives practice with feedback. Curiosity-led projects help kids learn science and maths.",
+     "related": [
+      "lifestyle/parenting",
+      "science-explainers"
+     ],
+     "sources": [
+      "teachers who share lessons",
+      "education researchers",
+      "libraries and museums"
+     ],
+     "osm": [
+      "amenity=library",
+      "tourism=museum"
+     ]
+    },
+    {
+     "slug": "history-learning",
+     "name": "History and philosophy",
+     "aka": [
+      "philosophy",
+      "history lessons",
+      "ancient history",
+      "ethics",
+      "classics"
+     ],
+     "about": "History and philosophy teach how to weigh evidence and arguments. Primary sources and good lecturers bring them alive.",
+     "related": [
+      "entertainment/history-culture",
+      "entertainment/books-literature"
+     ],
+     "sources": [
+      "historians and philosophers who teach",
+      "museums",
+      "university lectures"
+     ]
+    },
+    {
+     "slug": "productivity-study",
+     "name": "Study skills and productivity",
+     "aka": [
+      "productivity",
+      "study tips",
+      "focus",
+      "note taking",
+      "habits",
+      "time management"
+     ],
+     "about": "Evidence-backed study habits include spaced repetition, testing yourself and focused sessions with breaks. Tools matter less than consistency.",
+     "related": [
+      "online-learning",
+      "lifestyle/wellness"
+     ],
+     "sources": [
+      "learning scientists",
+      "teachers"
+     ]
+    }
+   ]
+  },
+  "lifestyle": {
+   "intro": "Everyday life is local. Follow neighbours, makers and places that make your days better.",
+   "people": [
+    "Neighbours and local groups",
+    "Gardeners, decorators and home cooks who show real homes",
+    "Vets, trainers and pet rescues",
+    "Parents who share honestly",
+    "Local shops and studios (their own accounts)"
+   ],
+   "places": [
+    "leisure~^(park|garden|dog_park|playground)$",
+    "shop~^(florist|garden_centre|books|pet|furniture|interior_decoration)$",
+    "amenity~^(community_centre|library)$"
+   ],
+   "topics": [
+    {
+     "slug": "home-interiors",
+     "name": "Home and interiors",
+     "aka": [
+      "home",
+      "interior",
+      "interiors",
+      "interior design",
+      "decor",
+      "apartment",
+      "renovation"
+     ],
+     "about": "Interior design balances light, layout, storage and personality. Small changes, such as lighting and rugs, often matter more than big purchases.",
+     "related": [
+      "gardening",
+      "minimalism",
+      "entertainment/architecture"
+     ],
+     "sources": [
+      "interior designers",
+      "renovators who show budgets",
+      "furniture makers"
+     ],
+     "osm": [
+      "shop~^(furniture|interior_decoration|antiques)$"
+     ]
+    },
+    {
+     "slug": "gardening",
+     "name": "Gardening and plants",
+     "aka": [
+      "garden",
+      "gardening",
+      "plants",
+      "houseplants",
+      "plant",
+      "flowers",
+      "vegetable garden"
+     ],
+     "about": "Gardening starts with light, soil and water. Native plants support local wildlife and usually need less care.",
+     "related": [
+      "home-interiors",
+      "food/farm-markets",
+      "travel/national-parks"
+     ],
+     "sources": [
+      "horticulturists",
+      "botanical gardens",
+      "garden centres"
+     ],
+     "osm": [
+      "shop~^(garden_centre|florist)$",
+      "leisure=garden"
+     ]
+    },
+    {
+     "slug": "pets",
+     "name": "Pets",
+     "aka": [
+      "pet",
+      "pets",
+      "dog",
+      "dogs",
+      "cat",
+      "cats",
+      "puppy",
+      "kitten"
+     ],
+     "about": "Pet care is nutrition, exercise, training and vet check-ups. Reward-based training is the approach vets and behaviourists recommend.",
+     "related": [
+      "parenting",
+      "local-community"
+     ],
+     "sources": [
+      "vets",
+      "certified trainers",
+      "shelters and rescues"
+     ],
+     "osm": [
+      "leisure=dog_park",
+      "shop=pet",
+      "amenity=animal_shelter"
+     ]
+    },
+    {
+     "slug": "parenting",
+     "name": "Parenting and family",
+     "aka": [
+      "parenting",
+      "parent",
+      "family",
+      "kids",
+      "baby",
+      "toddler",
+      "mom",
+      "dad"
+     ],
+     "about": "Parenting advice is everywhere; paediatricians and child-development experts help separate evidence from trends.",
+     "related": [
+      "education/teaching-parenting-ed",
+      "travel/family-travel"
+     ],
+     "sources": [
+      "paediatricians",
+      "child-development researchers",
+      "parent groups"
+     ],
+     "osm": [
+      "leisure=playground",
+      "amenity=library"
+     ]
+    },
+    {
+     "slug": "wellness",
+     "name": "Wellness and mental health",
+     "aka": [
+      "wellness",
+      "mental health",
+      "sleep",
+      "self care",
+      "self-care",
+      "stress",
+      "mindfulness",
+      "therapy"
+     ],
+     "about": "Sleep, movement, food and connection are the foundations of wellbeing. Licensed professionals are the right source for mental-health advice.",
+     "related": [
+      "sports/yoga-mobility",
+      "food/home-cooking",
+      "minimalism"
+     ],
+     "sources": [
+      "licensed clinicians",
+      "public-health agencies",
+      "researchers"
+     ]
+    },
+    {
+     "slug": "minimalism",
+     "name": "Minimalism and organising",
+     "aka": [
+      "minimalism",
+      "decluttering",
+      "declutter",
+      "organizing",
+      "organising",
+      "tidy"
+     ],
+     "about": "Minimalism is keeping what you use and love and letting the rest go. Organising systems work when they match how you actually live.",
+     "related": [
+      "home-interiors",
+      "business/personal-finance",
+      "fashion/personal-style"
+     ],
+     "sources": [
+      "professional organisers",
+      "writers on simple living"
+     ]
+    },
+    {
+     "slug": "local-community",
+     "name": "Local community",
+     "aka": [
+      "community",
+      "neighbors",
+      "neighbours",
+      "volunteering",
+      "volunteer",
+      "events near me",
+      "meetup"
+     ],
+     "about": "Community life happens in libraries, community centres, parks and volunteer groups. Following local organisations keeps you in the loop.",
+     "related": [
+      "news/local-news",
+      "business/small-business"
+     ],
+     "sources": [
+      "community centres",
+      "libraries",
+      "volunteer groups"
+     ],
+     "osm": [
+      "amenity~^(community_centre|library)$"
+     ]
+    },
+    {
+     "slug": "routines",
+     "name": "Routines and habits",
+     "aka": [
+      "routine",
+      "morning routine",
+      "daily routine",
+      "habits",
+      "weekend"
+     ],
+     "about": "Good routines remove decisions so energy goes to what matters. Small, specific habits stick better than big resolutions.",
+     "related": [
+      "wellness",
+      "education/productivity-study"
+     ],
+     "sources": [
+      "habit researchers",
+      "people who share real routines"
+     ]
+    },
+    {
+     "slug": "cars-motoring",
+     "name": "Cars and motoring",
+     "aka": [
+      "car",
+      "cars",
+      "motorcycle",
+      "motorcycles",
+      "driving",
+      "classic cars"
+     ],
+     "about": "Car culture spans restoration, motorsport and everyday maintenance. Mechanics who explain upkeep save money.",
+     "related": [
+      "technology/electric-vehicles",
+      "travel/transport-trains"
+     ],
+     "sources": [
+      "mechanics",
+      "car clubs",
+      "motorsport channels"
+     ],
+     "osm": [
+      "shop~^(car_repair|motorcycle)$"
+     ]
+    },
+    {
+     "slug": "relationships",
+     "name": "Relationships and friendship",
+     "aka": [
+      "relationships",
+      "dating",
+      "friendship",
+      "friends",
+      "marriage",
+      "wedding"
+     ],
+     "about": "Strong relationships come from time, attention and honest conversation. Research on friendship shows regular small contact matters.",
+     "related": [
+      "wellness",
+      "local-community"
+     ],
+     "sources": [
+      "licensed therapists",
+      "relationship researchers"
+     ]
+    },
+    {
+     "slug": "shopping-deals",
+     "name": "Shopping and good buys",
+     "aka": [
+      "shopping",
+      "deals",
+      "buy it for life",
+      "reviews",
+      "gift",
+      "gifts"
+     ],
+     "about": "Smart shopping is buying less but better: checking reviews from independent testers, repairability and total cost over time.",
+     "related": [
+      "minimalism",
+      "technology/gadgets",
+      "business/personal-finance"
+     ],
+     "sources": [
+      "independent testers",
+      "consumer organisations",
+      "local shops"
+     ],
+     "osm": [
+      "shop~^(gift|books|department_store)$"
+     ]
+    },
+    {
+     "slug": "faith-spirituality",
+     "name": "Faith and spirituality",
+     "aka": [
+      "faith",
+      "spirituality",
+      "religion",
+      "church",
+      "meditation retreat"
+     ],
+     "about": "Faith and spiritual communities offer practice, reflection and belonging. Local congregations and centres post their gatherings and service work.",
+     "related": [
+      "local-community",
+      "wellness"
+     ],
+     "sources": [
+      "local congregations and centres",
+      "scholars of religion"
+     ],
+     "osm": [
+      "amenity=place_of_worship"
+     ]
+    }
+   ]
+  }
+ }
+}

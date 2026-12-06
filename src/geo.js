@@ -74,4 +74,4 @@ function categoryForPlace(place) {
   for (const [re, slug, why] of MAP) if (re.test(s)) return { slug, reason: why };
   return null;
 }
-module.exports = { reverse, categoryForPlace };
+module.exports = { reverse, categoryForPlace, serialized, UA, BASE, DISABLED };

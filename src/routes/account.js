@@ -156,7 +156,7 @@ module.exports = (app) => {
     const uid = req.user.id;
     if (!['controls', 'interests', 'all'].includes(scope)) return bad(res, 'Choose what to reset.');
     await db.tx(async (t) => {
-      if (scope === 'controls' || scope === 'all') for (const tb of ['hidden_topics', 'feed_prefs', 'notification_prefs', 'becka_dismissals', 'search_queries', 'becka_hidden_signals']) await t.run(`DELETE FROM ${tb} WHERE user_id = ?`, [uid]);
+      if (scope === 'controls' || scope === 'all') for (const tb of ['hidden_topics', 'feed_prefs', 'notification_prefs', 'becka_dismissals', 'search_queries', 'becka_hidden_signals', 'helper_prefs']) await t.run(`DELETE FROM ${tb} WHERE user_id = ?`, [uid]);
       if (scope === 'interests' || scope === 'all') await t.run('DELETE FROM user_interests WHERE user_id = ?', [uid]);
       if (scope === 'all') await t.run('DELETE FROM follows WHERE user_id = ?', [uid]);
     });

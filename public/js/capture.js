@@ -1,5 +1,5 @@
 'use strict';
-// ---- Capture (Stage 4) and Becka (Stage 3) sheets ----
+// ---- Capture (Stage 4) sheet ----
 
 function openCapture() {
   let draft = null; let working = false; let m;
@@ -102,7 +102,17 @@ function openCapture() {
           note: note.value, category: cat.value, subject: subSel.value || null, community: comSel.value || null,
           place: place.value.trim() ? { name: place.value, includeLocation: coords.checked } : null, center: center.value(),
         } });
-        draft = null; m.close(); toast('Captured — it’s in your feed and your gallery'); go('#/'); if (location.hash === '#/' || location.hash === '') render();
+        const at = draft.place && Number.isFinite(draft.place.lat) ? { lat: draft.place.lat, lng: draft.place.lng, label: place.value.trim() || draft.place.name || 'your capture' } : null;
+        const catSlug = cat.value; const catName = (cats.find((c) => c.slug === catSlug) || {}).name || '';
+        const subName = subSel.value ? subSel.options[subSel.selectedIndex].textContent : '';
+        draft = null; toast('Captured — it’s in your feed and your gallery');
+        if (location.hash === '#/' || location.hash === '') render(); else go('#/');
+        body.replaceChildren(h('div', { class: 'hx-result' }, art('camera', { compact: true }), h('h3', {}, 'Captured ✓'),
+          h('p', { class: 'muted' }, 'It’s in your feed and your gallery. Want to go further? Your helpers can suggest more — they only propose.'),
+          h('div', { class: 'hx-strip' },
+            h('button', { class: 'hx-strip-b', type: 'button', onclick: () => { m.close(); openHelper('beck', { ...(at || {}), category: catSlug, topicName: subName || catName, ask: at ? '' : (subName || place.value.trim() || catName) }); } }, helperAvatar('beck', 34), h('span', {}, h('b', {}, 'Beck'), h('small', {}, at ? 'Places like this nearby' : 'Explore this topic'))),
+            h('button', { class: 'hx-strip-b', type: 'button', onclick: () => { m.close(); openHelper('becka', { ask: subName || catName.split(' and ')[0] }); } }, helperAvatar('becka', 34), h('span', {}, h('b', {}, 'Becka'), h('small', {}, 'Who posts about this')))),
+          h('button', { class: 'btn ghost block', style: 'margin-top:.8rem', onclick: () => m.close() }, 'Done')));
       } catch (e) { err.replaceChildren(errBox(e)); post.disabled = false; post.textContent = 'Post'; }
     });
     body.replaceChildren(prev,
@@ -121,75 +131,4 @@ function openCapture() {
   m = modal('Capture', body, { onclose: () => { if (draft) api('/captures/' + draft.id, { method: 'DELETE' }).catch(() => {}); } });
   chooser();
 }
-
-// ---------- Becka ----------
-async function openBecka() {
-  const body = h('div', {}, loading());
-  const m = modal('Becka', body);
-  const kindLabel = { interest: 'Interest', subject: 'Subject', creator: 'Creator', publisher: 'Publisher', community: 'Community', center: 'Place', tidy: 'Tidy up', reminder: 'Reminder' };
-  const act = async (s, a, card, btn, after) => {
-    btn.disabled = true;
-    try {
-      if (a.action === 'follow') await api('/follows', { method: 'POST', body: { type: a.type, id: a.id } });
-      else if (a.action === 'unfollow') await api('/follows', { method: 'DELETE', body: { type: a.type, id: a.id } });
-      else if (a.action === 'unhide') await api('/control/hide', { method: 'DELETE', body: { type: a.type, id: a.id } });
-      else if (a.action === 'addInterest') { const me = await refreshMe(); await api('/me', { method: 'PUT', body: { interests: [...new Set([...me.interests.map((i) => i.id), a.id])] } }); }
-      else if (a.action === 'goto') { m.close(); return go(a.href); }
-      await refreshMe(); toast('Done — only because you tapped'); if (after) after(card); else card.remove();
-    } catch (e) { toast(e.message); btn.disabled = false; }
-  };
-  const suggCard = (s, onGone) => {
-    const card = h('div', { class: 'sugg' });
-    const accept = h('button', { class: 'btn small gold' }, s.accept.label);
-    accept.addEventListener('click', () => act(s, s.accept, card, accept, onGone));
-    const row = h('div', { class: 'row wrap' }, accept);
-    if (s.alt) { const alt = h('button', { class: 'btn small ghost' }, s.alt.label); alt.addEventListener('click', () => act(s, s.alt, card, alt, onGone)); row.append(alt); }
-    const dismissLabel = s.kind === 'reminder' ? 'Remind me later' : 'Dismiss';
-    if (s.kind !== 'reminder' || true) row.append(h('button', { class: 'btn small ghost', onclick: async () => { try { await api('/becka/dismiss', { method: 'POST', body: { key: s.key } }); (onGone ? onGone(card) : card.remove()); } catch (e) { toast(e.message); } } }, dismissLabel));
-    card.append(h('span', { class: 'chip', style: 'margin-bottom:.3rem' }, kindLabel[s.kind] || s.kind), h('div', {}, h('b', {}, s.title)), h('p', {}, s.reason), row);
-    return card;
-  };
-  const draw = async () => {
-    try {
-      const data = await api('/becka');
-      refreshBeckaBadge();
-      const askIn = h('input', { type: 'search', id: 'becka-ask', maxlength: '280', placeholder: 'e.g. street photography, ramen, jazz', 'aria-label': 'Ask Becka what you like' });
-      const askOut = h('div');
-      const askForm = h('form', { onsubmit: async (e) => {
-        e.preventDefault(); const q = askIn.value.trim(); if (q.length < 2) return;
-        askOut.replaceChildren(loading());
-        try {
-          const r = await api('/becka/ask', { method: 'POST', body: { text: q } });
-          const items = [...(r.interests || []), ...(r.suggestions || [])];
-          if (!items.length) askOut.replaceChildren(richEmpty({ compact: true, art: 'becka', title: 'Nothing real matches that yet', body: 'I couldn’t find a real creator, subject, community or place for that — and I never invent them. Try another phrase?' }));
-          else {
-            const head = h('div', {}, h('p', { class: 'small muted' }, r.note || 'Suggestions only — nothing enters your feed unless you tap.'), r.expanded && r.expanded.length ? h('p', { class: 'src' }, 'Also looked for: ' + r.expanded.join(', ')) : null);
-            askOut.replaceChildren(head, items.map((s) => suggCard(s, (c) => c.remove())));
-          }
-        } catch (er) { askOut.replaceChildren(errBox(er)); }
-      } }, h('label', { for: 'becka-ask' }, 'Ask Becka'), h('div', { class: 'row' }, askIn, h('button', { class: 'btn gold', type: 'submit' }, 'Ask')));
-
-      const profileBox = h('div');
-      if (data.profile && data.profile.length) {
-        const list = h('div', { class: 'list' });
-        data.profile.forEach((sig) => {
-          const el = h('div', { class: 'item' }, h('div', { class: 'grow' }, h('div', { class: 't' }, sig.label), h('div', { class: 's' }, sig.source + ' — ' + sig.reason)),
-            sig.removable && h('button', { class: 'btn small ghost', onclick: async (e) => { e.target.disabled = true; try { await api('/becka/forget', { method: 'POST', body: { key: sig.key } }); el.remove(); toast('Removed from what I know'); refreshBeckaBadge(); } catch (er) { toast(er.message); e.target.disabled = false; } } }, 'Remove'));
-          list.append(el);
-        });
-        profileBox.append(h('h3', { style: 'margin-top:1rem' }, 'What I know you like'), h('p', { class: 'small muted' }, 'Every item lists its source. Remove anything you don’t want me to use. This never changes your feed by itself.'), list);
-      } else profileBox.append(h('h3', { style: 'margin-top:1rem' }, 'What I know you like'), h('p', { class: 'small muted' }, 'I learn from your interests, searches, likes, saves, comments, captures and who you follow — and I always tell you why. Follow or search a few things and I’ll have a picture.'));
-
-      const sugBox = h('div');
-      const gone = (card) => { card.remove(); if (!sugBox.querySelector('.sugg')) sugBox.append(richEmpty({ compact: true, art: 'becka', title: 'All caught up', body: 'I’ll suggest more as you follow things, search, like and capture.' })); refreshBeckaBadge(); };
-      if (data.suggestions.length) data.suggestions.forEach((s) => sugBox.append(suggCard(s, gone)));
-      else sugBox.append(richEmpty({ compact: true, art: 'becka', title: 'Nothing to suggest right now', body: 'Tell me what you like in the box above, or follow a few things and I’ll have ideas. I only ever propose — you decide.', steps: ['Search or follow something', 'Like and save what you enjoy', 'I’ll propose — with the reason'] }));
-
-      body.replaceChildren(
-        h('div', { class: 'row', style: 'margin-bottom:.8rem' }, h('div', { class: 'becka-av' }, 'B'), h('div', {}, h('b', {}, 'Hi, I’m Becka.'), h('div', { class: 'small muted' }, 'I only suggest, from what I know you like. Nothing changes unless you tap.'))),
-        askForm, askOut, profileBox,
-        sectionHead('Suggestions for you'), sugBox);
-    } catch (e) { body.replaceChildren(errBox(e)); }
-  };
-  draw();
-}
+// Becka and Beck live in helpers.js.

@@ -261,6 +261,125 @@ async function signup(c, username) {
       assert.equal(emptyAsk.suggestions.length, 0, 'no invented creators or topics');
       assert.equal((await A.post('/api/becka/ask', { text: 'x' })).status, 400);
     });
+    console.log('Beck + Becka (two helpers, proposal-only)');
+    const kbm = require('../src/knowledge'); const placesMod = require('../src/places');
+    await t('helper endpoints require sign-in', async () => {
+      for (const u of ['/api/beck', '/api/beck/places', '/api/beck/topic/food/coffee', '/api/beck/topic-list/food']) assert.equal((await anon.get(u)).status, 401, u);
+      for (const u of ['/api/beck/ask', '/api/beck/follow-topic', '/api/beck/follow-place', '/api/beck/dismiss']) assert.equal((await anon.post(u, {})).status, 401, u);
+    });
+    await t('knowledge base covers all 10 categories with subtopics, related topics, explainers, sources and place types', async () => {
+      const CATS = require('../src/categories');
+      assert.equal(CATS.length, 10);
+      for (const c of CATS) {
+        const cat = kbm.category(c.slug); assert.ok(cat, c.slug);
+        assert.ok(cat.topics.length >= 10, `${c.slug} has ${cat.topics.length} topics`);
+        assert.ok(cat.intro && cat.intro.length > 30 && cat.people.length >= 3 && cat.places.length >= 1, c.slug + ' intro/people/places');
+        cat.places.forEach((f) => placesMod.filterQL(f));
+        for (const tp of cat.topics) {
+          assert.ok(tp.about && tp.about.length >= 60, tp.key + ' explainer');
+          assert.ok(tp.sources && tp.sources.length >= 1, tp.key + ' sources');
+          assert.ok((tp.aka || []).length >= 2, tp.key + ' aliases');
+          assert.ok(tp.related.length >= 1 && kbm.related(tp).length === tp.related.length, tp.key + ' related resolve');
+          (tp.osm || []).forEach((f) => placesMod.filterQL(f));
+        }
+        assert.ok(cat.topics.some((tp) => tp.osm && tp.osm.length), c.slug + ' has at least one place-type topic');
+      }
+      assert.ok(kbm.TOPICS.length >= 100, 'at least 100 topics, got ' + kbm.TOPICS.length);
+      const raw = JSON.stringify(kbm.KB); assert.ok(!/@\w{3,}/.test(raw), 'no @handles (no accounts) in the knowledge base');
+      assert.equal(kbm.match('best ramen in Lisbon')[0].topic.key, 'food/ramen-noodles');
+      assert.deepEqual(kbm.placeIntent('best ramen in Lisbon'), { wants: true, near: false, city: 'Lisbon' });
+      assert.ok(kbm.placeIntent('climbing near me').near);
+    });
+    let eve;
+    await t('Beck cold start: a brand-new user with nothing followed still gets topics from every interest, each with a Why; nothing is followed', async () => {
+      eve = new Client('eve'); await signup(eve, 'eve');
+      const r = (await eve.get('/api/beck')).body;
+      assert.equal(r.coldStart, true);
+      assert.ok(r.suggestions.length >= 10, 'got ' + r.suggestions.length);
+      assert.equal(new Set(r.suggestions.map((s) => s.topic.category)).size, 10, 'one from every interest');
+      assert.ok(r.suggestions.every((s) => /^Why: /.test(s.reason) && s.accept.action === 'followTopic' && s.topic.about));
+      assert.equal(r.explore.length, 10);
+      const f = (await eve.get('/api/following')).body;
+      assert.equal(f.subjects.length + f.creators.length + f.centers.length + f.categories.length, 0, 'GET never follows');
+      const bk = (await eve.get('/api/becka')).body;
+      assert.equal(bk.suggestions.length, 0, 'Becka invents no people');
+      assert.ok(bk.coldStart.length >= 1 && bk.coldStart.every((c) => c.people.length >= 3), 'Becka teaches which kinds of people to look for');
+    });
+    await t('Beck proposals use interests + searches with a Why; following happens only on the tap; followed and dismissed topics drop out', async () => {
+      const cats = (await eve.get('/api/categories')).body.categories;
+      await eve.put('/api/me', { interests: [cats.find((c) => c.slug === 'food').id] });
+      await eve.get('/api/search?q=espresso');
+      const before = (await eve.get('/api/following')).body;
+      const r = (await eve.get('/api/beck')).body;
+      assert.equal(r.coldStart, false);
+      const coffee = r.suggestions.find((s) => s.topic.key === 'food/coffee');
+      assert.ok(coffee, JSON.stringify(r.suggestions.map((s) => s.topic.key)));
+      assert.ok(/you searched “espresso”/.test(coffee.reason), coffee.reason);
+      assert.ok(r.suggestions.some((s) => /you chose Food and hospitality/.test(s.reason)));
+      assert.deepEqual((await eve.get('/api/following')).body, before, 'proposals never follow');
+      for (let i = 0; i < 2; i++) await eve.get('/api/beck');
+      assert.deepEqual((await eve.get('/api/following')).body, before);
+      // the tap
+      const fr = await eve.post('/api/beck/follow-topic', { topic: 'food/coffee' }); assert.equal(fr.status, 200, JSON.stringify(fr.body));
+      const after = (await eve.get('/api/following')).body;
+      assert.ok(after.subjects.some((s) => s.name === 'Coffee' && s.categorySlug === 'food'), 'Coffee subject followed');
+      assert.equal((await eve.post('/api/beck/follow-topic', { topic: 'food/coffee' })).status, 200, 'idempotent');
+      assert.equal((await eve.post('/api/beck/follow-topic', { topic: 'food/not-a-topic' })).status, 400);
+      const r2 = (await eve.get('/api/beck')).body;
+      assert.ok(!r2.suggestions.some((s) => s.topic.key === 'food/coffee'), 'followed topic not proposed again');
+      assert.ok(r2.suggestions.some((s) => /related to “Coffee”, which you follow/.test(s.reason)), JSON.stringify(r2.suggestions.map((s) => s.reason)));
+      const tp = (await eve.get('/api/beck/topic/food/coffee')).body;
+      assert.equal(tp.following, true); assert.ok(tp.subject.followers >= 1); assert.ok(tp.related.length >= 1); assert.equal(tp.handoff.to, 'becka');
+      assert.equal((await eve.get('/api/beck/topic/food/nope')).status, 404);
+      const tl = (await eve.get('/api/beck/topic-list/food')).body; assert.ok(tl.topics.find((x) => x.key === 'food/coffee').following);
+      // Following the topic is a real follow: a post on that subject reaches the feed
+      const sub = after.subjects.find((s) => s.name === 'Coffee');
+      await C.post('/api/posts', { body: 'Pulled a great shot today', category: 'food', subject: sub.id });
+      assert.ok((await eve.get('/api/feed')).body.posts.some((p) => p.body === 'Pulled a great shot today'), 'follow-only feed shows the followed subject');
+      // Not now
+      const target = r2.suggestions[0];
+      assert.equal((await eve.post('/api/beck/dismiss', { key: target.key })).status, 200);
+      assert.ok(!(await eve.get('/api/beck')).body.suggestions.some((s) => s.key === target.key), 'dismissed topic gone');
+      const askAfter = (await eve.post('/api/beck/ask', { text: target.topic.name })).body;
+      assert.ok(!askAfter.suggestions.some((s) => s.key === target.key), 'dismissed topic not offered by Ask either');
+      assert.equal((await eve.post('/api/beck/dismiss', { key: 'user:1' })).status, 400, 'Beck only dismisses his own keys');
+      // unfollow from the topic page
+      assert.equal((await eve.req('DELETE', '/api/beck/follow-topic', { topic: 'food/coffee' })).status, 200);
+      assert.ok(!(await eve.get('/api/following')).body.subjects.some((s) => s.name === 'Coffee'));
+    });
+    await t('Ask Beck works with no AI key: knowledge-base answers, Why on every card, honest misses, handoffs both ways', async () => {
+      const a = (await eve.post('/api/beck/ask', { text: 'I want to get into marathon training' })).body;
+      assert.equal(a.aiUsed, false);
+      assert.ok(a.suggestions.some((s) => s.topic.key === 'sports/running'), JSON.stringify(a.suggestions.map((s) => s.topic.key)));
+      assert.ok(/^Running and|^Running:/.test(a.reply) || /Running/.test(a.reply), a.reply);
+      assert.ok(a.suggestions.concat(a.deeper).every((s) => /^Why: /.test(s.reason) && s.accept));
+      assert.ok(a.deeper.length >= 1, 'offers related topics to go deeper');
+      assert.equal(a.handoff.to, 'becka');
+      const miss = (await eve.post('/api/beck/ask', { text: 'zzzxyq qwvvb' })).body;
+      assert.equal(miss.suggestions.length, 0); assert.ok(/don’t know/.test(miss.reply));
+      const cat = (await eve.post('/api/beck/ask', { text: 'sports' })).body; assert.ok(cat.suggestions.length >= 3, 'a bare interest word gives its starter topics');
+      const pl = (await eve.post('/api/beck/ask', { text: 'museums in Lisbon' })).body;
+      assert.equal(pl.placeQuestion, true); assert.ok(pl.places && (pl.places.unavailable || pl.places.needLocation), 'geocoder off → says so, invents nothing');
+      assert.equal((await eve.post('/api/beck/ask', { text: 'x' })).status, 400);
+      assert.equal((await eve.post('/api/beck/ask', { text: 'y'.repeat(281) })).status, 400);
+      const bk = (await eve.post('/api/becka/ask', { text: 'coffee places near me' })).body;
+      assert.equal(bk.handoff.to, 'beck'); assert.ok(/places/.test(bk.handoff.label)); assert.ok(bk.teach.some((x) => x.topic === 'Coffee' && x.lookFor.length >= 2));
+      const bk2 = (await eve.post('/api/beck/ask', { text: 'who should I follow for pizza' })).body; assert.equal(bk2.handoff.to, 'becka');
+      const nowhere = (await eve.get('/api/beck/places')).body; assert.ok(nowhere.needLocation || nowhere.unavailable, JSON.stringify(nowhere));
+      assert.deepEqual((await eve.get('/api/following')).body.centers, [], 'asking never follows a place');
+    });
+    await t('Becka: friends who follow you get a Follow back card with a Why; role labels; still proposal-only', async () => {
+      const fan = B; const ufan = (await B.get('/api/me')).body.user;
+      assert.equal((await fan.post('/api/follows', { type: 'user', id: (await eve.get('/api/me')).body.user.id })).status, 200);
+      const before = (await eve.get('/api/following')).body;
+      const s = (await eve.get('/api/becka')).body.suggestions;
+      const fb = s.find((x) => x.kind === 'friend' && x.accept.id === ufan.id);
+      assert.ok(fb, JSON.stringify(s.map((x) => x.title)));
+      assert.ok(/^Why: @bob follows you/.test(fb.reason), fb.reason); assert.equal(fb.role, 'Friend · follows you');
+      assert.deepEqual((await eve.get('/api/following')).body, before);
+      await eve.post('/api/becka/dismiss', { key: fb.key });
+      assert.ok(!(await eve.get('/api/becka')).body.suggestions.some((x) => x.key === fb.key), 'Not now respected');
+    });
     console.log('Capture + centers');
     let cap1;
     await t('capture: EXIF GPS read, then stripped from stored file; suggestions have sources', async () => {
@@ -418,6 +537,105 @@ async function signup(c, username) {
         assert.ok(ask.body.suggestions.some((s) => /sourdough/i.test(s.title)), JSON.stringify(ask.body.suggestions.map((s)=>s.title)));
         assert.ok(!ask.body.suggestions.some((s) => /invented|fake/i.test(s.title)));
       } finally { s3.kill(); mock.close(); }
+    });
+    await t('Beck places: OpenStreetMap lookups (mocked) with contact User-Agent, cached; Follow only on tap; Not now respected; Overpass outage falls back to Nominatim; full outage is honest', async () => {
+      const hits = { search: 0, near: 0, overpass: 0 }; let overpassDown = false; let nominatimDown = false; const uas = new Set();
+      const mock = http.createServer((req, res) => {
+        const chunks = []; req.on('data', (c) => chunks.push(c)); req.on('end', () => {
+          uas.add(req.headers['user-agent']);
+          const json = (code, j) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(j)); };
+          if (req.url.startsWith('/interpreter')) {
+            hits.overpass++; if (overpassDown) { res.writeHead(504); return res.end('busy'); }
+            const q = decodeURIComponent(Buffer.concat(chunks).toString().replace(/^data=/, ''));
+            assert.ok(/\[out:json\]/.test(q) && /around:\d+,/.test(q) && /\["name"\]/.test(q), q);
+            return json(200, { elements: [
+              { type: 'node', id: 101, lat: 40.0012, lon: -75.0011, tags: { name: 'Bean There Cafe', amenity: 'cafe', cuisine: 'coffee_shop', 'addr:street': 'Main St', 'addr:housenumber': '5' } },
+              { type: 'way', id: 202, center: { lat: 40.004, lon: -75.003 }, tags: { name: 'Grand Art Museum', tourism: 'museum', wikidata: 'Q1', website: 'https://museum.example' } },
+              { type: 'node', id: 303, lat: 40.002, lon: -75.002, tags: { amenity: 'cafe' } },
+            ] });
+          }
+          if (req.url.startsWith('/search')) {
+            if (nominatimDown) { res.writeHead(503); return res.end(); }
+            const u = new URL(req.url, 'http://x');
+            if (u.searchParams.get('bounded') === '1') { hits.near++; return json(200, [{ osm_type: 'node', osm_id: 909, lat: '41.0101', lon: '-76.0102', category: 'amenity', type: 'cafe', name: 'Fallback Roasters' }, { osm_type: 'way', osm_id: 1, lat: '40.01', lon: '-75.01', category: 'highway', type: 'residential', name: 'Some Road' }]); }
+            hits.search++;
+            const q = u.searchParams.get('q');
+            if (/nowhere/i.test(q)) return json(200, []);
+            return json(200, [{ lat: /other/i.test(q) ? '41.0' : '40.0', lon: /other/i.test(q) ? '-76.0' : '-75.0', name: q.split(',')[0], display_name: q + ', Testland' }]);
+          }
+          res.writeHead(404); res.end();
+        });
+      });
+      await new Promise((r) => mock.listen(0, '127.0.0.1', r)); const mp = mock.address().port; const P = PORT + 680;
+      const s4 = await spawnServer(P, { GEOCODER_DISABLED: '', NOMINATIM_URL: `http://127.0.0.1:${mp}`, OVERPASS_URL: `http://127.0.0.1:${mp}/interpreter`, GEOCODER_CONTACT: 'beck-test@example.test' });
+      try {
+        let cookie = '';
+        const call = async (m, u, b) => { const h = {}; if (cookie) h.cookie = cookie; if (b) h['content-type'] = 'application/json'; const r = await fetch(`http://127.0.0.1:${P}${u}`, { method: m, headers: h, body: b ? JSON.stringify(b) : undefined }); const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0]; return { status: r.status, body: await r.json() }; };
+        await call('POST', '/api/auth/signup', { username: 'placey', email: 'placey@example.test', password: 'password123' });
+        await call('PUT', '/api/me', { onboarded: true });
+        const r1 = await call('GET', '/api/beck/places?city=Springfield&save=1&topic=food/coffee');
+        assert.equal(r1.status, 200, JSON.stringify(r1.body));
+        assert.equal(r1.body.where.name, 'Springfield'); assert.ok(/OpenStreetMap/.test(r1.body.attribution));
+        const names = r1.body.places.map((p) => p.place.name);
+        assert.ok(names.includes('Bean There Cafe') && names.includes('Grand Art Museum'), JSON.stringify(names)); assert.equal(names.length, 2, 'unnamed elements skipped');
+        const cafe = r1.body.places.find((p) => p.place.name === 'Bean There Cafe');
+        assert.ok(/^Why: it fits “Coffee”, and it’s a cafe/.test(cafe.reason), cafe.reason); assert.equal(cafe.place.address, '5 Main St'); assert.ok(cafe.place.distance < 400);
+        assert.equal(cafe.accept.action, 'followPlace'); assert.equal(cafe.following, false);
+        assert.ok([...uas].every((u) => /^Feedessa\/1\.0 \(\+beck-test@example\.test\)$/.test(u)), [...uas].join(' | '));
+        assert.deepEqual([hits.search, hits.overpass], [1, 1]);
+        // cached: same question again → no network
+        await call('GET', '/api/beck/places?city=Springfield&topic=food/coffee');
+        assert.deepEqual([hits.search, hits.overpass], [1, 1], 'second identical lookup served from the geocache table');
+        // the saved city is used when no location is given
+        const r2 = await call('GET', '/api/beck/places?topic=food/coffee'); assert.equal(r2.body.where.source, 'saved city'); assert.equal(hits.overpass, 1);
+        // proposal-only: nothing followed yet
+        assert.equal((await call('GET', '/api/following')).body.centers.length, 0);
+        // follow on tap → a real center, idempotent, shows in Following, unknown ref refused
+        const f1 = await call('POST', '/api/beck/follow-place', { ref: cafe.place.ref }); assert.equal(f1.status, 200, JSON.stringify(f1.body));
+        const f2 = await call('POST', '/api/beck/follow-place', { ref: cafe.place.ref }); assert.equal(f2.body.center.id, f1.body.center.id);
+        const fol = (await call('GET', '/api/following')).body.centers; assert.equal(fol.length, 1); assert.equal(fol[0].name, 'Bean There Cafe');
+        assert.equal((await call('POST', '/api/beck/follow-place', { ref: 'osm:node/999999' })).status, 404, 'only places Beck really showed');
+        assert.equal((await call('POST', '/api/beck/follow-place', { ref: "osm:node/1'; DROP TABLE x" })).status, 404);
+        const r3 = (await call('GET', '/api/beck/places?topic=food/coffee')).body; assert.equal(r3.places.find((p) => p.place.ref === cafe.place.ref).following, true);
+        // Not now
+        const museum = r1.body.places.find((p) => p.place.name === 'Grand Art Museum');
+        assert.equal((await call('POST', '/api/beck/dismiss', { key: museum.key })).status, 200);
+        assert.ok(!(await call('GET', '/api/beck/places?topic=food/coffee')).body.places.some((p) => p.key === museum.key));
+        // Ask Beck with a city does the place lookup inline
+        const ask = (await call('POST', '/api/beck/ask', { text: 'coffee in Springfield' })).body;
+        assert.ok(ask.places && ask.places.places.length >= 1 && ask.suggestions.some((s) => s.topic.key === 'food/coffee'), JSON.stringify(ask.places));
+        // unknown city: honest
+        const nf = (await call('GET', '/api/beck/places?city=Nowhereville')).body; assert.ok(nf.needLocation && /couldn’t find/.test(nf.message));
+        // Overpass outage → Nominatim fallback (roads filtered out)
+        overpassDown = true;
+        const fb = (await call('GET', '/api/beck/places?city=Otherton&topic=food/coffee')).body;
+        assert.ok(fb.places.some((p) => p.place.name === 'Fallback Roasters'), JSON.stringify(fb)); assert.ok(!fb.places.some((p) => p.place.name === 'Some Road'));
+        assert.ok(hits.near >= 1);
+        // both down, new area → honest "unavailable", never invented
+        nominatimDown = true;
+        const down = (await call('GET', '/api/beck/places?lat=10.5&lng=10.5&topic=food/pizza')).body;
+        assert.equal(down.unavailable, true); assert.equal(down.places.length, 0);
+        assert.ok(!/Error|ECONN/.test(down.message || ''));
+        // forgetting the saved city
+        assert.equal((await call('DELETE', '/api/beck/city')).status, 200);
+      } finally { s4.kill(); mock.close(); }
+    });
+    await t('Ask Beck optional AI only expands words, then matches the knowledge base (never invents topics)', async () => {
+      const mock = http.createServer((req, res) => { req.resume(); req.on('end', () => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ choices: [{ message: { content: '["espresso","made-up-thing-xyz"]' } }] })); }); });
+      await new Promise((r) => mock.listen(0, '127.0.0.1', r)); const mp = mock.address().port; const P = PORT + 690;
+      const s5 = await spawnServer(P, { BECKA_AI_API_KEY: 'bk-test', BECKA_AI_API_URL: `http://127.0.0.1:${mp}/v1/chat/completions` });
+      try {
+        let cookie = '';
+        const call = async (m, u, b) => { const h = {}; if (cookie) h.cookie = cookie; if (b) h['content-type'] = 'application/json'; const r = await fetch(`http://127.0.0.1:${P}${u}`, { method: m, headers: h, body: b ? JSON.stringify(b) : undefined }); const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0]; return { status: r.status, body: await r.json() }; };
+        await call('POST', '/api/auth/signup', { username: 'aibeck', email: 'aibeck@example.test', password: 'password123' });
+        await call('PUT', '/api/me', { onboarded: true });
+        const a = (await call('POST', '/api/beck/ask', { text: 'my morning pick-me-up drink' })).body;
+        assert.equal(a.aiUsed, true);
+        const c = a.suggestions.find((s) => s.topic.key === 'food/coffee'); assert.ok(c, JSON.stringify(a.suggestions.map((s) => s.topic.key)));
+        assert.ok(/closely related/.test(c.reason));
+        assert.ok(a.suggestions.every((s) => kbm.topic(s.topic.key)), 'only knowledge-base topics');
+        assert.equal((await call('GET', '/api/beck')).body.aiAvailable, true);
+      } finally { s5.kill(); mock.close(); }
     });
     await t('production refuses to start without DATABASE_URL / SESSION_SECRET', async () => {
       for (const env of [{ NODE_ENV: 'production', DATABASE_URL: '' }, { NODE_ENV: 'production', SESSION_SECRET: '' }]) {
