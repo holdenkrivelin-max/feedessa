@@ -163,7 +163,7 @@ async function feedPage() {
       h('div', { class: 'spread' }, h('div', {}, h('b', {}, 'Your feed'), ' · newest first, only what you follow'),
         h('a', { href: '#/control', class: 'chip' }, 'Feed Control')),
       h('div', { class: 'muted', style: 'margin-top:.3rem' }, totalFollows
-        ? `Following ${plural(fc.user || 0, 'creator/publisher')}, ${plural(fc.subject || 0, 'subject')}, ${plural(fc.community || 0, 'community', 'communities')}, ${plural(fc.category || 0, 'whole category', 'whole categories')}. `
+        ? `Following ${plural(fc.user || 0, 'creator/publisher')}, ${plural(fc.subject || 0, 'subject')}, ${plural(fc.community || 0, 'community', 'communities')}, ${plural(fc.category || 0, 'whole category', 'whole categories')}, ${plural(fc.center || 0, 'place or attraction')}. `
         : 'You aren’t following anything yet. '),
       first.filteredOut > 0 && h('div', { style: 'margin-top:.3rem' }, `${plural(first.filteredOut, 'post')} from followed sources ${first.filteredOut === 1 ? 'is' : 'are'} hidden by your Feed Control. `, h('a', { href: '#/control' }, 'Review')));
     view.replaceChildren(summary);

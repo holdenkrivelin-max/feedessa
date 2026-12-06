@@ -78,6 +78,7 @@ async function searchPage(params) {
       r.communities.length > 0 && [sectionHead('Communities'), h('div', { class: 'list' }, r.communities.map((c) => communityItem(c, { showCat: true })))],
       r.creators.length > 0 && [sectionHead('Creators'), h('div', { class: 'list' }, r.creators.map(userItem))],
       r.publishers.length > 0 && [sectionHead('Publishers'), h('div', { class: 'list' }, r.publishers.map(userItem))],
+      (r.centers || []).length > 0 && [sectionHead('Places & attractions'), h('div', { class: 'list' }, r.centers.map((c) => h('div', { class: 'item' }, h('a', { class: 't grow', href: '#/center/' + c.id }, c.name), followBtn('center', c.id, c.following, { label: 'Follow' }))))],
       r.posts.length > 0 && [sectionHead('Content', h('span', { class: 'small muted' }, 'search results are not your feed')), r.posts.map((p) => postCard(p))]);
   } catch (e) { out.replaceChildren(errBox(e)); }
 }
@@ -94,7 +95,8 @@ async function followingPage() {
       return el;
     };
     const last = (x) => `${plural(x.posts, 'post')} · ${x.lastPostAt ? 'last ' + timeAgo(x.lastPostAt) + ' ago' : 'no posts yet'}`;
-    const total = d.creators.length + d.publishers.length + d.subjects.length + d.communities.length + d.categories.length;
+    d.centers = d.centers || [];
+    const total = d.creators.length + d.publishers.length + d.subjects.length + d.communities.length + d.categories.length + d.centers.length;
     view.replaceChildren(h('p', { class: 'small' }, h('a', { href: '#/profile' }, '← Profile')), h('h1', {}, 'Following'),
       h('p', { class: 'muted' }, 'Everything that can reach your feed, in one place. Unfollow anything with one tap.'),
       !total && h('div', { class: 'empty' }, h('h3', {}, 'You aren’t following anything'), h('p', {}, 'Your feed only shows what you follow.'), h('a', { class: 'btn gold', href: '#/discover' }, 'Discover')),
@@ -102,7 +104,8 @@ async function followingPage() {
       d.publishers.length > 0 && [sectionHead(`Publishers (${d.publishers.length})`), h('div', { class: 'list' }, d.publishers.map((u) => row('user', u.id, u.displayName, `@${u.username} · ${last(u)}`, '#/u/' + u.username)))],
       d.subjects.length > 0 && [sectionHead(`Subjects (${d.subjects.length})`), h('div', { class: 'list' }, d.subjects.map((s) => row('subject', s.id, s.name, `${s.categoryName} · ${last(s)}`)))],
       d.communities.length > 0 && [sectionHead(`Communities (${d.communities.length})`), h('div', { class: 'list' }, d.communities.map((c) => row('community', c.id, c.name, `${c.categoryName} · ${last(c)}`, '#/c/' + c.id)))],
-      d.categories.length > 0 && [sectionHead(`Whole categories (${d.categories.length})`), h('p', { class: 'small muted' }, 'These show every post tagged to the category, from anyone.'), h('div', { class: 'list' }, d.categories.map((c) => row('category', c.id, c.name, last(c), '#/cat/' + c.slug)))]);
+      d.categories.length > 0 && [sectionHead(`Whole categories (${d.categories.length})`), h('p', { class: 'small muted' }, 'These show every post tagged to the category, from anyone.'), h('div', { class: 'list' }, d.categories.map((c) => row('category', c.id, c.name, last(c), '#/cat/' + c.slug)))],
+      d.centers.length > 0 && [sectionHead(`Places & attractions (${d.centers.length})`), h('div', { class: 'list' }, d.centers.map((c) => row('center', c.id, c.name, last(c), '#/center/' + c.id)))]);
   } catch (e) { view.replaceChildren(errBox(e)); }
 }
 
@@ -220,6 +223,8 @@ async function centerPage(params) {
     view.replaceChildren(h('p', { class: 'small' }, h('a', { href: '#/' }, '← Home')),
       h('div', { class: 'small muted' }, 'Expanding thread'), h('h1', {}, d.center.chain[d.center.chain.length - 1].name),
       d.center.chain.length > 1 && h('p', { class: 'muted' }, 'Part of ', sep.slice(0, -2)),
+      h('div', { class: 'row', style: 'margin:.6rem 0' }, followBtn('center', d.center.id, !!d.center.following, { label: 'Follow this place' })),
+      h('p', { class: 'small muted' }, 'Following a place or attraction puts its posts in your feed — only after you tap Follow.'),
       h('div', { class: 'card small' }, h('b', {}, plural(d.total, 'capture/post')), ' around this center from you and the sources you follow. Every new capture of it widens this thread.',
         d.notFollowed > 0 && h('div', { class: 'muted', style: 'margin-top:.3rem' }, `${plural(d.notFollowed, 'more item')} here come from people, subjects or categories you don’t follow, so they stay out of your thread.`)),
       d.children.length > 0 && [sectionHead('Inside this center'), h('div', { class: 'row wrap' }, d.children.map((c) => h('a', { class: 'chip gold', href: '#/center/' + c.id }, `${c.name} (${c.n})`)))],
@@ -262,13 +267,20 @@ async function controlPage() {
           switchRow('Creators & publishers I follow', null, c.sources.users, (v) => upd({ sources: { users: v } })),
           switchRow('Subjects I follow', null, c.sources.subjects, (v) => upd({ sources: { subjects: v } })),
           switchRow('Communities I follow', null, c.sources.communities, (v) => upd({ sources: { communities: v } })),
-          switchRow('Whole categories I follow', 'Posts anyone tags to a category you follow', c.sources.categories, (v) => upd({ sources: { categories: v } }))),
+          switchRow('Whole categories I follow', 'Posts anyone tags to a category you follow', c.sources.categories, (v) => upd({ sources: { categories: v } })),
+          switchRow('Places & attractions I follow', 'Posts at a place or exhibit you follow (and those inside it)', c.sources.centers !== false, (v) => upd({ sources: { centers: v } }))),
         h('div', { class: 'card', style: 'margin-top:.6rem' }, h('b', {}, 'Post types'),
           switchRow('Text', null, c.types.text, (v) => upd({ types: { text: v } })), switchRow('Photos', null, c.types.image, (v) => upd({ types: { image: v } })),
           switchRow('Videos', null, c.types.video, (v) => upd({ types: { video: v } })), switchRow('Links', null, c.types.link, (v) => upd({ types: { link: v } }))),
         sectionHead('Hidden topics'), h('p', { class: 'small muted' }, 'Posts tagged with a hidden subject or category stay out of your feed, even from people you follow. (Your own posts always show.)'),
         h('div', { class: 'row' }, hideType, h('button', { class: 'btn small', onclick: async () => { if (!hideType.value) return; const [type, id] = hideType.value.split(':'); try { c = await api('/control/hide', { method: 'POST', body: { type, id: Number(id) } }); toast('Topic hidden'); paint(); } catch (e) { toast(e.message); } } }, 'Hide')),
         h('div', { style: 'margin-top:.6rem' }, hiddenList),
+        sectionHead('Your searches (private)'), h('p', { class: 'small muted' }, 'Becka uses your searches to suggest things to follow. They are only visible to you, and you can turn this off or clear them at any time.'),
+        h('div', { class: 'card' }, switchRow('Save my searches for Becka', 'Off: new searches are not recorded. Existing ones stay until you clear them.', c.recordSearches !== false, (v) => upd({ recordSearches: v }))),
+        (c.searches && c.searches.length) ? h('div', { class: 'list', style: 'margin-top:.6rem' }, c.searches.map((q) => h('div', { class: 'item' }, h('div', { class: 'grow' }, h('div', { class: 't' }, '“' + q.query + '”'), h('div', { class: 's' }, (q.count > 1 ? q.count + ' times · ' : '') + 'last ' + timeAgo(q.lastAt))),
+          h('button', { class: 'btn small ghost', onclick: async () => { try { await api('/searches/' + q.id, { method: 'DELETE' }); c = await api('/control'); toast('Search removed'); paint(); } catch (e) { toast(e.message); } } }, 'Remove'))),
+          h('button', { class: 'btn danger block', style: 'margin-top:.6rem', onclick: async () => { if (!confirm('Clear all of your saved searches? Becka will no longer use them.')) return; try { await api('/searches', { method: 'DELETE' }); c = await api('/control'); toast('Search history cleared'); paint(); } catch (e) { toast(e.message); } } }, 'Clear all searches'))
+        : h('p', { class: 'small muted' }, 'No searches saved yet.'),
         sectionHead('Notifications'), h('div', { class: 'card' },
           switchRow('Likes on my posts', 'In-app notification', c.notifications.like, (v) => upd({ notifications: { like: v } })),
           switchRow('Comments on my posts', 'In-app notification', c.notifications.comment, (v) => upd({ notifications: { comment: v } })),

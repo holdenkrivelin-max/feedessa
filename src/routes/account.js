@@ -118,7 +118,9 @@ module.exports = (app) => {
       categories: await catRows(),
       hidden,
       types: { text: p.show_text, image: p.show_image, video: p.show_video, link: p.show_link },
-      sources: { own: p.src_own, users: p.src_users, subjects: p.src_subjects, communities: p.src_communities, categories: p.src_categories },
+      sources: { own: p.src_own, users: p.src_users, subjects: p.src_subjects, communities: p.src_communities, categories: p.src_categories, centers: p.src_centers },
+      recordSearches: !!p.record_searches,
+      searches: await db.all('SELECT id, query, count, last_at AS "lastAt" FROM search_queries WHERE user_id = ? ORDER BY last_at DESC LIMIT 50', [uid]),
       notifications: { like: n.on_like, comment: n.on_comment, follow: n.on_follow },
     };
   }
@@ -130,7 +132,8 @@ module.exports = (app) => {
     const sets = [];
     const add = (table, obj, allowed) => { if (obj && typeof obj === 'object') for (const [k, col] of Object.entries(allowed)) if (k in obj) sets.push([table, col, !!obj[k]]); };
     add('feed_prefs', types, { text: 'show_text', image: 'show_image', video: 'show_video', link: 'show_link' });
-    add('feed_prefs', sources, { own: 'src_own', users: 'src_users', subjects: 'src_subjects', communities: 'src_communities', categories: 'src_categories' });
+    add('feed_prefs', sources, { own: 'src_own', users: 'src_users', subjects: 'src_subjects', communities: 'src_communities', categories: 'src_categories', centers: 'src_centers' });
+    if (req.body && 'recordSearches' in req.body) await db.run('UPDATE feed_prefs SET record_searches = ? WHERE user_id = ?', [!!req.body.recordSearches, uid]);
     add('notification_prefs', notifications, { like: 'on_like', comment: 'on_comment', follow: 'on_follow' });
     await db.tx(async (t) => { for (const [table, col, v] of sets) await t.run(`UPDATE ${table} SET ${col} = ? WHERE user_id = ?`, [v, uid]); }); // table/col come from the fixed allow-lists above
     res.json(await controlPayload(uid));
@@ -153,7 +156,7 @@ module.exports = (app) => {
     const uid = req.user.id;
     if (!['controls', 'interests', 'all'].includes(scope)) return bad(res, 'Choose what to reset.');
     await db.tx(async (t) => {
-      if (scope === 'controls' || scope === 'all') for (const tb of ['hidden_topics', 'feed_prefs', 'notification_prefs', 'becka_dismissals']) await t.run(`DELETE FROM ${tb} WHERE user_id = ?`, [uid]);
+      if (scope === 'controls' || scope === 'all') for (const tb of ['hidden_topics', 'feed_prefs', 'notification_prefs', 'becka_dismissals', 'search_queries', 'becka_hidden_signals']) await t.run(`DELETE FROM ${tb} WHERE user_id = ?`, [uid]);
       if (scope === 'interests' || scope === 'all') await t.run('DELETE FROM user_interests WHERE user_id = ?', [uid]);
       if (scope === 'all') await t.run('DELETE FROM follows WHERE user_id = ?', [uid]);
     });
@@ -171,4 +174,21 @@ module.exports = (app) => {
     await db.run('UPDATE notifications SET read_at = ? WHERE user_id = ? AND read_at IS NULL', [nowIso(), req.user.id]);
     res.json({ ok: true });
   }));
+
+  // Private search history (only ever returned to the signed-in owner)
+  app.get('/api/searches', auth, wrap(async (req, res) => {
+    const rows = await db.all('SELECT id, query, count, last_at AS "lastAt" FROM search_queries WHERE user_id = ? ORDER BY last_at DESC LIMIT 50', [req.user.id]);
+    const p = await feedPrefs(req.user.id);
+    res.json({ searches: rows, recordSearches: !!p.record_searches });
+  }));
+  app.delete('/api/searches/:id', auth, wrap(async (req, res) => {
+    const r = await db.run('DELETE FROM search_queries WHERE id = ? AND user_id = ?', [intParam(req.params.id), req.user.id]);
+    if (!r.changes) return bad(res, 'Search not found.', 404);
+    res.json({ ok: true });
+  }));
+  app.delete('/api/searches', auth, wrap(async (req, res) => {
+    await db.run('DELETE FROM search_queries WHERE user_id = ?', [req.user.id]);
+    res.json({ ok: true });
+  }));
 };
+

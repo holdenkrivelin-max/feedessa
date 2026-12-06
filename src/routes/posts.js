@@ -169,7 +169,8 @@ module.exports = (app) => {
     }
     const total = (await db.get(`${SUBTREE} SELECT COUNT(*) AS n FROM posts p WHERE p.center_id IN (SELECT id FROM sub) AND ${VISIBLE_SQL}`, { root: c.id, me })).n;
     const all = (await db.get(`${SUBTREE} SELECT COUNT(*) AS n FROM posts p WHERE p.center_id IN (SELECT id FROM sub)`, { root: c.id })).n;
-    res.json({ center: { id: c.id, name: c.name, chain: await centerChain(c.id) }, total, notFollowed: all - total, children, posts, next: rows.length > 20 ? posts[posts.length - 1].id : null });
+    const following = !!(await db.get("SELECT 1 AS x FROM follows WHERE user_id=? AND target_type='center' AND target_id=?", [me, c.id]));
+    res.json({ center: { id: c.id, name: c.name, chain: await centerChain(c.id), following }, total, notFollowed: all - total, children, posts, next: rows.length > 20 ? posts[posts.length - 1].id : null });
   }));
 
   // Related items for one post (shown expandable in the feed).

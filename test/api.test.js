@@ -53,6 +53,7 @@ async function signup(c, username) {
   const log = () => srv.log;
   try {
     const A = new Client('a'), B = new Client('b'), C = new Client('c'), anon = new Client('anon');
+    let dave;
     console.log('Auth & validation');
     await t('unauthenticated API calls are rejected', async () => {
       for (const u of ['/api/me', '/api/feed', '/api/discover', '/api/search?q=ab', '/api/following', '/api/saved', '/api/control', '/api/becka', '/api/notifications', '/api/centers/1', '/api/categories']) assert.equal((await anon.get(u)).status, 401, u);
@@ -206,9 +207,60 @@ async function signup(c, username) {
       assert.ok(s.every((x) => x.reason && x.accept)); assert.deepEqual((await A.get('/api/following')).body, before);
       assert.ok(s.some((x) => x.kind === 'subject' || x.kind === 'interest'), JSON.stringify(s.map((x) => x.title)));
       const key = s[0].key; await A.post('/api/becka/dismiss', { key }); assert.ok(!(await A.get('/api/becka')).body.suggestions.some((x) => x.key === key));
-      const fresh = new Client('fresh'); await signup(fresh, 'dave'); assert.equal((await fresh.get('/api/becka')).body.suggestions.length, 0, 'no follows → no suggestions');
+      dave = new Client('dave'); await signup(dave, 'dave'); assert.equal((await dave.get('/api/becka')).body.suggestions.length, 0, 'no follows → no suggestions');
     });
-
+    await t('search history is private, toggleable, clearable; off switch stops recording', async () => {
+      assert.equal((await anon.get('/api/searches')).status, 401);
+      await A.get('/api/search?q=sourdough'); await A.get('/api/search?q=sourdough'); await A.get('/api/search?q=jazz nights');
+      let hist = (await A.get('/api/searches')).body;
+      assert.equal(hist.recordSearches, true);
+      const sd = hist.searches.find((q) => q.query.toLowerCase() === 'sourdough'); assert.ok(sd && sd.count >= 2, JSON.stringify(hist.searches));
+      assert.ok(hist.searches.some((q) => /jazz/i.test(q.query)));
+      const bHist = (await B.get('/api/searches')).body.searches;
+      assert.ok(!bHist.some((q) => /sourdough|jazz/i.test(q.query)), 'another user does not see Alice\'s searches');
+      const ctrl = (await A.get('/api/control')).body;
+      assert.ok(ctrl.searches.some((q) => /sourdough/i.test(q.query)));
+      await A.put('/api/control', { recordSearches: false });
+      await A.get('/api/search?q=secrettermxyz');
+      hist = (await A.get('/api/searches')).body;
+      assert.equal(hist.recordSearches, false);
+      assert.ok(!hist.searches.some((q) => /secrettermxyz/i.test(q.query)));
+      const id = hist.searches[0].id; assert.equal((await B.del('/api/searches/' + id)).status, 404);
+      assert.equal((await A.del('/api/searches/' + id)).status, 200);
+      await A.del('/api/searches'); assert.equal((await A.get('/api/searches')).body.searches.length, 0);
+      await A.put('/api/control', { recordSearches: true });
+      await A.get('/api/search?q=sourdough');
+    });
+    await t('Becka profile lists sources; forget removes a signal; suggestions ranked with Why; Ask Becka matches real records only', async () => {
+      const prof = (await A.get('/api/becka')).body.profile;
+      assert.ok(Array.isArray(prof));
+      assert.ok(prof.some((s) => s.kind === 'search' && /sourdough/i.test(s.label)), JSON.stringify(prof.map((s) => s.kind+':'+s.label)));
+      assert.ok(prof.some((s) => s.kind === 'like-cat' || s.kind === 'like-user' || s.source === 'Likes'), 'likes appear in the profile');
+      assert.ok(prof.every((s) => s.source && s.reason && s.key));
+      const searchSig = prof.find((s) => s.kind === 'search');
+      const beforeSug = (await A.get('/api/becka')).body.suggestions;
+      await A.post('/api/becka/forget', { key: searchSig.key });
+      const after = (await A.get('/api/becka')).body;
+      assert.ok(!after.profile.some((s) => s.key === searchSig.key));
+      assert.ok(! (await A.get('/api/searches')).body.searches.some((q) => q.query === searchSig.label) || searchSig.kind !== 'search');
+      // suggestions still proposals only
+      const fol = (await A.get('/api/following')).body;
+      await A.get('/api/becka');
+      assert.deepEqual((await A.get('/api/following')).body, fol);
+      const sug = (await A.get('/api/becka')).body.suggestions;
+      assert.ok(sug.every((x) => /^Why:/i.test(x.reason) || /No posts|never posted|follow it but also hide|saved/.test(x.reason)), JSON.stringify(sug.map((x) => x.reason)));
+      const ask = await A.post('/api/becka/ask', { text: 'sourdough baking' });
+      assert.equal(ask.status, 200, JSON.stringify(ask.body));
+      assert.equal(ask.body.aiUsed, false);
+      assert.ok(ask.body.suggestions.some((s) => s.kind === 'subject' && /sourdough/i.test(s.title)), JSON.stringify(ask.body.suggestions.map((s) => s.title)));
+      assert.ok(ask.body.interests.some((s) => /Food/i.test(s.title)), 'offers to add Food interest');
+      assert.ok(ask.body.suggestions.every((s) => s.accept && s.reason));
+      const fol2 = (await A.get('/api/following')).body;
+      assert.deepEqual(fol2, fol, 'Ask Becka never follows on its own');
+      const emptyAsk = (await A.post('/api/becka/ask', { text: 'zzzxyqnotarealtopic999' })).body;
+      assert.equal(emptyAsk.suggestions.length, 0, 'no invented creators or topics');
+      assert.equal((await A.post('/api/becka/ask', { text: 'x' })).status, 400);
+    });
     console.log('Capture + centers');
     let cap1;
     await t('capture: EXIF GPS read, then stripped from stored file; suggestions have sources', async () => {
@@ -249,7 +301,31 @@ async function signup(c, username) {
       // carol (follows bob + alice? only bob via earlier like test) sees only followed
       const cr = (await C.get(`/api/posts/${c1.id}/related`)).body; assert.equal(cr.count, 0, 'carol has no followed related items at Modern Hall');
     });
+    await t('following a center puts those posts in the follower\'s feed only', async () => {
+      const center = (await A.get('/api/centers/search?q=Van+Gogh')).body.centers[0] || (await A.get('/api/centers/search?q=City+Museum')).body.centers[0];
+      assert.ok(center, 'expected a center from earlier posts');
+      assert.equal(typeof (await A.get('/api/centers/' + center.id)).body.center.following, 'boolean');
+      // Reuse dave (empty follows, already signed up — a new signup would trip the rate limit)
+      assert.ok(dave, 'dave client from earlier test');
+      assert.equal((await dave.get('/api/feed')).body.posts.length, 0);
+      assert.equal((await dave.post('/api/follows', { type: 'center', id: center.id })).status, 200);
+      const feed = (await dave.get('/api/feed')).body.posts;
+      assert.ok(feed.length >= 1, 'following the center fills the feed, got ' + feed.length);
+      assert.ok(feed.every((p) => p.center), JSON.stringify(feed.map((p) => p.why)));
+      assert.ok(feed.some((p) => (p.why || []).some((w) => /place or attraction|You follow/i.test(w))));
+    });
+
     await t('vision hook: off without key (never fakes tags)', async () => { const r = await A.req('POST', '/api/captures', undefined, { form: postForm({}, png) }); assert.equal(r.body.draft.visionEnabled, false); assert.equal(r.body.draft.visionUsed, false); await A.del('/api/captures/' + r.body.draft.id); });
+    await t('official logo and icons are served as static files (not swallowed by the SPA)', async () => {
+      for (const u of ['/brand/logo-full.png','/brand/logo-full.webp','/brand/logo-mark.png','/brand/icon-192.png','/brand/favicon-32.png','/brand/favicon-180.png','/brand/icon-512.png','/manifest.webmanifest']) {
+        const r = await fetch(BASE + u); assert.equal(r.status, 200, u + ' ' + r.status);
+        if (u.endsWith('.png')) assert.ok(r.headers.get('content-type').includes('image/png'), u);
+        if (u.endsWith('.webp')) assert.ok(r.headers.get('content-type').includes('image/webp'), u);
+      }
+      const miss = await fetch(BASE + '/brand/does-not-exist.png'); assert.equal(miss.status, 404);
+      const html = await (await fetch(BASE + '/')).text();
+      assert.ok(html.includes('/brand/favicon-32.png') && html.includes('/brand/favicon-180.png') && html.includes('/brand/icon-192.png'));
+    });
     await t('headers: security headers + uploads need auth + SPA fallback', async () => {
       const r = await fetch(BASE + '/'); assert.ok(r.headers.get('content-security-policy').includes("script-src 'self'")); assert.equal(r.headers.get('x-content-type-options'), 'nosniff');
       const stored = fs.readdirSync(TMP + '/uploads')[0]; assert.equal((await fetch(BASE + '/uploads/' + stored)).status, 401);
@@ -311,6 +387,36 @@ async function signup(c, username) {
         assert.equal(d1.place.name, 'City Art Museum'); assert.equal(d1.place.resolved, true); assert.equal(d1.suggestions.category.slug, 'entertainment'); assert.equal(d1.suggestions.category.source, 'place');
         assert.equal(d1.visionUsed, true); assert.equal(d1.suggestions.center.attraction, 'Starry Night'); assert.equal(d1.suggestions.center.whole, 'Van Gogh Exhibit'); assert.equal(d1.suggestions.center.source, 'vision');
         await call('POST', '/api/captures', null, postForm({}, jpgGps, 'c.jpg', 'image/jpeg')); assert.equal(nominatimHits, 1, 'second lookup of same spot served from cache table'); assert.equal(visionHits, 2);
+      } finally { s3.kill(); mock.close(); }
+    });
+    await t('Ask Becka optional AI expands terms, then matches only real records', async () => {
+      let hits = 0;
+      const mock = http.createServer((req, res) => {
+        const chunks = []; req.on('data', (c) => chunks.push(c)); req.on('end', () => {
+          if (req.url.includes('/v1/chat')) { hits++; assert.equal(req.headers.authorization, 'Bearer bk-test'); res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ choices: [{ message: { content: '["sourdough","artisan bread"]' } }] })); }
+          res.writeHead(404); res.end();
+        });
+      });
+      await new Promise((r) => mock.listen(0, '127.0.0.1', r));
+      const mp = mock.address().port; const P = PORT + 670;
+      const s3 = await spawnServer(P, { BECKA_AI_API_KEY: 'bk-test', BECKA_AI_API_URL: `http://127.0.0.1:${mp}/v1/chat/completions` });
+      try {
+        const X = new Client('ai');
+        // swap this client's base by wrapping
+        const origReq = X.req.bind(X);
+        X.req = (m, u, b, o) => origReq(m, u.replace('http://127.0.0.1:'+PORT, 'http://127.0.0.1:'+P).startsWith('/api') ? u : u, b, o);
+        // simpler: raw fetch
+        let cookie = '';
+        const call = async (m, u, b) => { const h = {}; if (cookie) h.cookie = cookie; if (b) h['content-type'] = 'application/json'; const r = await fetch('http://127.0.0.1:'+P+u, { method: m, headers: h, body: b ? JSON.stringify(b) : undefined }); const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0]; return { status: r.status, body: await r.json() }; };
+        await call('POST', '/api/auth/signup', { username: 'aibecka', email: 'aibecka@example.test', password: 'password123' });
+        await call('PUT', '/api/me', { onboarded: true });
+        // seed a subject on the shared DB? This server uses the SAME DATABASE_URL, so Sourdough Baking already exists
+        const ask = await call('POST', '/api/becka/ask', { text: 'bread' });
+        assert.equal(ask.status, 200, JSON.stringify(ask.body));
+        assert.equal(ask.body.aiUsed, true); assert.ok(ask.body.expanded.includes('sourdough') || ask.body.expanded.includes('artisan bread'));
+        assert.ok(hits >= 1);
+        assert.ok(ask.body.suggestions.some((s) => /sourdough/i.test(s.title)), JSON.stringify(ask.body.suggestions.map((s)=>s.title)));
+        assert.ok(!ask.body.suggestions.some((s) => /invented|fake/i.test(s.title)));
       } finally { s3.kill(); mock.close(); }
     });
     await t('production refuses to start without DATABASE_URL / SESSION_SECRET', async () => {

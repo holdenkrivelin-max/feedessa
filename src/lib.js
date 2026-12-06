@@ -42,6 +42,13 @@ const VISIBLE_SQL = `(
   OR (p.subject_id IS NOT NULL AND EXISTS (SELECT 1 FROM follows f WHERE f.user_id=@me AND f.target_type='subject' AND f.target_id = p.subject_id))
   OR (p.community_id IS NOT NULL AND EXISTS (SELECT 1 FROM follows f WHERE f.user_id=@me AND f.target_type='community' AND f.target_id = p.community_id))
   OR EXISTS (SELECT 1 FROM follows f WHERE f.user_id=@me AND f.target_type='category' AND f.target_id = p.category_id)
+  OR (p.center_id IS NOT NULL AND EXISTS (
+    SELECT 1 FROM follows f WHERE f.user_id=@me AND f.target_type='center' AND f.target_id IN (
+      SELECT p.center_id
+      UNION SELECT parent_id FROM centers WHERE id = p.center_id AND parent_id IS NOT NULL
+      UNION SELECT c2.parent_id FROM centers c1 JOIN centers c2 ON c2.id = c1.parent_id WHERE c1.id = p.center_id AND c2.parent_id IS NOT NULL
+    )
+  ))
 )`;
 // Same, honoring the viewer's Feed Control (source toggles, post types, hidden topics). Home feed only.
 const PREFS_SQL = `(
@@ -51,6 +58,13 @@ const PREFS_SQL = `(
     OR (@src_subjects AND p.subject_id IS NOT NULL AND EXISTS (SELECT 1 FROM follows f WHERE f.user_id=@me AND f.target_type='subject' AND f.target_id = p.subject_id))
     OR (@src_communities AND p.community_id IS NOT NULL AND EXISTS (SELECT 1 FROM follows f WHERE f.user_id=@me AND f.target_type='community' AND f.target_id = p.community_id))
     OR (@src_categories AND EXISTS (SELECT 1 FROM follows f WHERE f.user_id=@me AND f.target_type='category' AND f.target_id = p.category_id))
+    OR (@src_centers AND (p.center_id IS NOT NULL AND EXISTS (
+    SELECT 1 FROM follows f WHERE f.user_id=@me AND f.target_type='center' AND f.target_id IN (
+      SELECT p.center_id
+      UNION SELECT parent_id FROM centers WHERE id = p.center_id AND parent_id IS NOT NULL
+      UNION SELECT c2.parent_id FROM centers c1 JOIN centers c2 ON c2.id = c1.parent_id WHERE c1.id = p.center_id AND c2.parent_id IS NOT NULL
+    )
+  )))
   )
   AND ((p.kind='text' AND @show_text) OR (p.kind='image' AND @show_image) OR (p.kind='video' AND @show_video) OR (p.kind='link' AND @show_link))
   AND (p.user_id = @me OR NOT EXISTS (SELECT 1 FROM hidden_topics h WHERE h.user_id=@me AND (
@@ -58,7 +72,7 @@ const PREFS_SQL = `(
 )`;
 async function prefParams(uid) {
   const p = await feedPrefs(uid);
-  return { me: uid, src_own: p.src_own, src_users: p.src_users, src_subjects: p.src_subjects, src_communities: p.src_communities, src_categories: p.src_categories, show_text: p.show_text, show_image: p.show_image, show_video: p.show_video, show_link: p.show_link };
+  return { me: uid, src_own: p.src_own, src_users: p.src_users, src_subjects: p.src_subjects, src_communities: p.src_communities, src_categories: p.src_categories, src_centers: p.src_centers, show_text: p.show_text, show_image: p.show_image, show_video: p.show_video, show_link: p.show_link };
 }
 
 const POST_SELECT = `
@@ -73,7 +87,11 @@ const POST_SELECT = `
     EXISTS(SELECT 1 FROM follows f WHERE f.user_id=@me AND f.target_type='user' AND f.target_id = p.user_id) AS via_user,
     (p.subject_id IS NOT NULL AND EXISTS(SELECT 1 FROM follows f WHERE f.user_id=@me AND f.target_type='subject' AND f.target_id = p.subject_id)) AS via_subject,
     (p.community_id IS NOT NULL AND EXISTS(SELECT 1 FROM follows f WHERE f.user_id=@me AND f.target_type='community' AND f.target_id = p.community_id)) AS via_community,
-    EXISTS(SELECT 1 FROM follows f WHERE f.user_id=@me AND f.target_type='category' AND f.target_id = p.category_id) AS via_category
+    EXISTS(SELECT 1 FROM follows f WHERE f.user_id=@me AND f.target_type='category' AND f.target_id = p.category_id) AS via_category,
+    (p.center_id IS NOT NULL AND EXISTS (SELECT 1 FROM follows f WHERE f.user_id=@me AND f.target_type='center' AND f.target_id IN (
+      SELECT p.center_id UNION SELECT parent_id FROM centers WHERE id = p.center_id AND parent_id IS NOT NULL
+      UNION SELECT c2.parent_id FROM centers c1 JOIN centers c2 ON c2.id = c1.parent_id WHERE c1.id = p.center_id AND c2.parent_id IS NOT NULL
+    ))) AS via_center
   FROM posts p JOIN users u ON u.id = p.user_id
   JOIN interests c ON c.id = p.category_id
   LEFT JOIN interests s ON s.id = p.subject_id
@@ -130,6 +148,7 @@ async function shapePost(r, me, { withRelated = true } = {}) {
   if (r.via_subject) why.push(`You follow the subject “${r.subject_name}”`);
   if (r.via_community) why.push(`You follow the community “${r.community_name}”`);
   if (r.via_category) why.push(`You follow the whole category “${r.category_name}”`);
+  if (r.via_center && !r.via_user && !r.own) why.push(`You follow the place or attraction “${r.center_name}”`);
   const post = {
     id: r.id, kind: r.kind, body: r.body, link: r.link_url, isCapture: !!r.is_capture,
     media: r.media_path ? { url: '/uploads/' + r.media_path, type: r.media_type } : null,

@@ -14,7 +14,7 @@ Brand: deep family green `#0b2e1f`, gold `#c9a227`, cream `#f5efe0`, Georgia ser
 |---|---|
 | 1 Core | Real accounts (bcrypt, signed HttpOnly session cookie stored in Postgres), onboarding with the 10 fixed interest categories, follow creators/subjects, home feed (text / image / video / link), like, comment, honest empty states |
 | 2 Discover | Discover (interests, creators, publishers, subjects, communities — nothing enters the feed unless followed), Search (interests, topics, creators, content), Following manager, Profile (interests, followed creators, saved posts, gallery), save/bookmark on every post |
-| 3 Control | Feed Control (add/remove interests, hide topics, choose sources & post types, reset personalization, in-app notification prefs), **Becka** (rule-based helper that only *proposes*; every change needs your tap), "Powered by Eona OS" footer |
+| 3 Control | Feed Control (add/remove interests, hide topics, choose sources & post types, reset personalization, in-app notification prefs, private search history with an off switch), **Becka** (builds a transparent “What I know you like” profile from your interests, searches, likes, saves, comments, captures, follows and who those follows follow; ranked suggestions with a plain Why; Ask Becka searches real records only; she only *proposes*), "Powered by Eona OS" footer |
 | 4 Capture | Capture button on every screen (camera or upload), auto-tags (place from photo GPS / device location + OpenStreetMap Nominatim, category/subject from place type, your note and your history; optional vision API), edit before posting, posts in one tap, lands in your profile gallery |
 | 5 Expansion | Each post/capture has a **center** (main attraction + the whole it belongs to, up to 3 levels). Posts sharing a center/whole join an expanding thread (“N related captures at …”). Related items are shown only from you + sources you follow |
 
@@ -50,6 +50,8 @@ npm run reset-db     # delete every user/post (schema + the 10 categories stay)
 | `NOMINATIM_URL` / `GEOCODER_DISABLED` | no | Alternate geocoder / `1` to turn reverse geocoding off |
 | `VISION_API_KEY` | no | Turns on photo-recognition tags. Without it, tags come only from place, note and history — never invented |
 | `VISION_API_URL` / `VISION_MODEL` | no | OpenAI-compatible chat-completions endpoint and model (default OpenAI / `gpt-4o-mini`) |
+| `BECKA_AI_API_KEY` | no | Optional. Lets Ask Becka expand your words into related topics (it still only matches real creators, subjects and places). Leave empty for keyword-only matching |
+| `BECKA_AI_API_URL` / `BECKA_AI_MODEL` | no | OpenAI-compatible endpoint and model for Ask Becka (default OpenAI / `gpt-4o-mini`) |
 | `MAX_IMAGE_MB` / `MAX_VIDEO_MB` | no | Upload limits, default `10` / `50` |
 | `TRUST_PROXY` | no | Default `1` in production (one proxy hop, as on Render) |
 | `COOKIE_SECURE` | no | Default on in production; `0` only for plain-http testing |
@@ -96,8 +98,8 @@ migrations/*.sql       Append-only schema (users, interests[categories+subjects]
 src/categories.js      The 10 fixed categories (config, not demo data)
 src/storage.js         Supabase Storage / local disk, signed-URL redirects
 src/media.js           Image verification, EXIF GPS read, metadata strip + auto-rotate (sharp), video strip (ffmpeg if present)
-src/geo.js suggest.js vision.js   Reverse geocoding (cached), tag suggestions with sources, pluggable vision hook
-src/routes/*           account (auth/me/feed control/notifications), discover, posts (feed/centers), captures, becka
+src/geo.js suggest.js vision.js keywords.js profile.js   Reverse geocoding, tag suggestions, vision hook, keyword→category map, Becka's interest profile
+src/routes/*           account (auth/me/feed control/notifications/search history), discover, posts (feed/centers), captures, becka
 public/                Vanilla-JS SPA (no build step, no inline scripts: strict CSP)
 tools/                 dev-postgres.js, reset-db.js, make-brand-assets.py
 test/                  api.test.js, e2e.js

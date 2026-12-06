@@ -142,14 +142,18 @@ async function photo(name, c1, c2, label, withGps = false) {
     await pA.goto('/#/search?q=sourdough'); await pA.waitForSelector('text=Content'); await shot(pA, 'search');
     await pA.goto('/#/following'); await pA.waitForSelector('text=Creators ('); await shot(pA, 'following-manager');
     await pA.goto('/#/profile/saved'); await pA.waitForSelector('.post'); await shot(pA, 'profile-saved');
-    await pA.goto('/#/control'); await pA.waitForSelector('text=Feed Control'); await pA.waitForSelector('text=Hidden topics'); await shot(pA, 'feed-control');
+    await pA.goto('/#/control'); await pA.waitForSelector('text=Feed Control'); await pA.waitForSelector('text=Your searches (private)'); await pA.locator('.item', { hasText: 'sourdough' }).waitFor(); await shot(pA, 'feed-control');
     // feed control really filters: turn photos off -> photo posts vanish from the feed, with transparency note
     await pA.locator('.switch', { hasText: 'Photos' }).locator('.tg').click(); await pA.waitForSelector('text=Saved'); await pA.goto('/#/'); await pA.waitForSelector('text=hidden by your Feed Control');
     assert.equal(await pA.locator('.post img.media').count(), 0); await shot(pA, 'feed-filtered-by-control'); log('feed control hides photos and says how many are hidden');
     await pA.goto('/#/control'); await pA.locator('.switch', { hasText: 'Photos' }).locator('.tg').click(); await pA.waitForSelector('text=Saved');
     // Becka
     await pA.goto('/#/'); await pA.waitForSelector('.post'); await pA.locator('button[aria-label="Becka, your helper"]').click(); await pA.waitForSelector('text=Hi, I’m Becka.'); await pA.waitForTimeout(500); await shot(pA, 'becka');
-    const beckaCards = await pA.locator('.sugg').count(); log('becka shows ' + beckaCards + ' proposals; nothing applied until tapped');
+    await pA.waitForSelector('text=What I know you like');
+    const beckaCards = await pA.locator('.sugg').count(); log('becka shows ' + beckaCards + ' proposals + a transparent profile; nothing applied until tapped');
+    await pA.fill('#becka-ask', 'sourdough'); await pA.locator('form', { has: pA.locator('#becka-ask') }).getByRole('button', { name: 'Ask' }).click();
+    await pA.waitForSelector('text=Sourdough Baking', { timeout: 8000 }); await shot(pA, 'becka-ask');
+    log('Ask Becka returned real subject matches for sourdough');
     if (beckaCards) { const before = await pA.evaluate(() => fetch('/api/following').then((r) => r.json())); await pA.locator('.sugg .btn.ghost', { hasText: 'Dismiss' }).first().click().catch(() => {}); const after = await pA.evaluate(() => fetch('/api/following').then((r) => r.json())); assert.deepEqual(before, after, 'dismiss changes no follows'); }
     await pA.locator('.sheet .x').click();
     // Bob: notifications, gallery, profile, about
