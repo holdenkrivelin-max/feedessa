@@ -57,7 +57,7 @@ function sourceTile(s, { compact = false } = {}) {
   return h('div', { class: 'src-tile' + (compact ? ' compact' : '') },
     h('div', { class: 'src-tile-h' }, srcAvatar(s), h('div', { class: 'grow' }, h('a', { class: 't', href: '#/source/' + s.id }, s.name), h('div', { class: 's' }, s.kindLabel))),
     h('p', { class: 'src-why' }, s.why),
-    s.latest ? h('p', { class: 'src-latest' }, h('span', {}, 'Latest: '), h('i', {}, s.latest.title), ' · ' + timeAgo(s.latest.at)) : h('p', { class: 'src-latest' }, 'New posts load when you open it.'),
+    s.latest ? h('p', { class: 'src-latest' }, h('span', {}, 'Latest: '), h('i', {}, s.latest.title), ' · ' + timeAgo(s.latest.publishedAt || s.latest.at)) : h('p', { class: 'src-latest' }, 'New posts load when you open it.'),
     h('div', { class: 'row' }, followBtn('source', s.id, s.following, { onchange: (on) => toast(on ? `Following ${s.name} — its new posts will appear in your feed` : `Unfollowed ${s.name}`) }),
       h('a', { class: 'btn small ghost', href: '#/source/' + s.id }, 'Preview')));
 }

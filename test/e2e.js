@@ -253,7 +253,7 @@ async function photo(name, c1, c2, label, withGps = false) {
     // ---------- showcase: a brand-new user sees rich, honest empty states everywhere ----------
     const pD = await newPage(); await signUp(pD, 'dave'); await onboard(pD, ['Travel and experiences']); await pD.getByRole('button', { name: 'Go to my feed' }).click(); await pD.waitForSelector('.ob-done'); await pD.waitForSelector('.ob-done', { state: 'detached' }); await pD.waitForSelector('.rempty'); await pD.waitForTimeout(600);
     await shot(pD, 'showcase-empty-feed');
-    const emptyAt = async (hash, text, name) => { await pD.goto('/#' + hash); await pD.waitForSelector('.rempty >> text=' + text); await noOverflow(pD, 'empty ' + hash); assert.equal(await pD.locator('.mpost.filler, .post').count(), 0); if (name) await shot(pD, name); };
+    const emptyAt = async (hash, text, name) => { await pD.goto('/#' + hash); await pD.waitForSelector('.rempty >> text=' + text); await noOverflow(pD, 'empty ' + hash); assert.equal(await pD.locator('.mpost.filler, .post:not(.skel)').count(), 0); if (name) await shot(pD, name); };
     await emptyAt('/following', 'You aren’t following anything', 'showcase-empty-following');
     await emptyAt('/profile/saved', 'Nothing saved yet', 'showcase-empty-saved');
     await emptyAt('/profile/gallery', 'No captures yet', 'showcase-empty-gallery');
@@ -262,7 +262,7 @@ async function photo(name, c1, c2, label, withGps = false) {
     await emptyAt('/search', 'Search for anything you care about', 'showcase-empty-search');
     await emptyAt('/search?q=zzzqqq', 'No results');
     await emptyAt('/cat/travel', 'No posts here yet');
-    await pD.locator('button[aria-label="Becka, people to follow"]').click(); await pD.waitForSelector('.sheet .hx-empty'); await pD.waitForSelector('.hx-kb >> text=Travel and experiences'); await shot(pD, 'showcase-empty-becka');
+    await pD.locator('button[aria-label="Becka, people to follow"]').click(); await pD.waitForSelector('.sheet .hx-empty, .sheet .hx-card .src-latest'); await pD.waitForSelector('.hx-kb >> text=Travel and experiences'); assert.equal(await pD.locator('.sheet .hx-pane > div > .hx-card').filter({ hasNot: pD.locator('.src-latest') }).count(), 0, 'cold start: no invented people — only real public sources'); await shot(pD, 'showcase-empty-becka');
     await pD.getByRole('tab', { name: /^Beck topics/ }).click(); await pD.waitForSelector('text=I’m Beck.'); await pD.waitForSelector('.hx-pane > div > .hx-card'); assert.ok(await pD.locator('.hx-pane > div > .hx-card').count() >= 3, 'cold start: Beck teaches topics with zero other users'); await pD.waitForTimeout(300); await shot(pD, 'beck-cold-start');
     await pD.locator('.sheet .x').click();
     await pD.locator('.capture-btn').click(); await pD.waitForSelector('text=Take a photo or video'); assert.ok(await pD.locator('.sheet .art').count() === 1); await shot(pD, 'showcase-capture-sheet'); await pD.locator('.sheet .x').click();

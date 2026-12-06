@@ -26,6 +26,9 @@ async function sourceCards(text, me, { limit = 8, topicKeys = null, skipFollowed
     });
     if (cards.length >= limit) break;
   }
+  // Warm the suggested sources in the background so "Preview" has posts (never blocks the answer).
+  const cold = cards.filter((c) => !c.source.latest).map((c) => c.source.id);
+  if (cold.length) require('./index').ensureFresh(cold, { inline: 0 }).catch(() => {});
   return { cards, topics: m.topics };
 }
 

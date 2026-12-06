@@ -18,7 +18,7 @@
 .src-av{background:var(--raised);color:var(--text);border:1px solid var(--line-strong);font-weight:800}
 .src-av[data-kind="video"],.src-av[data-kind="podcast"]{border-style:dashed}
 .src-item .src-link{display:flex;gap:.75rem;padding:.45rem .8rem .7rem;color:var(--text);text-decoration:none;align-items:flex-start}
-.src-item .src-link:hover .src-title{text-decoration:underline}
+@media (hover:hover){.src-item .src-link:hover .src-title{text-decoration:underline}}
 .src-thumb{flex:0 0 auto;width:96px;height:96px;object-fit:cover;border-radius:10px;background:var(--bg-deep);border:1px solid var(--line)}
 @media (min-width:700px){.src-thumb{width:132px;height:100px}}
 .src-text{min-width:0;flex:1}

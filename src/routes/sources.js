@@ -73,11 +73,20 @@ module.exports = (app) => {
     const out = [];
     for (const slug of slugs) {
       const all = await S.sourcesFor({ category: slug, me, limit: 200 });
-      // one of each kind first (outlet, video, podcast, writer...), then fill; deterministic, not ranked
+      // one of each kind first (outlet, video, podcast, writer...), then fill; prefers sources with posts cached.
+      // Deterministic, not ranked by popularity.
+      const ordered = [...all.filter((x) => x.latest), ...all.filter((x) => !x.latest)];
       const seen = new Set(); const pick = [];
-      for (const s of all) if (s.latest && !seen.has(s.kind)) { seen.add(s.kind); pick.push(s); }
-      for (const s of all) if (pick.length < 6 && !pick.includes(s) && s.latest) pick.push(s);
-      out.push({ category: slug, name: CATEGORIES.find((c) => c.slug === slug).name, sources: pick.slice(0, 6) });
+      for (const x of ordered) if (!seen.has(x.kind) && pick.length < 6) { seen.add(x.kind); pick.push(x); }
+      for (const x of ordered) if (pick.length < 6 && !pick.includes(x)) pick.push(x);
+      out.push({ category: slug, name: CATEGORIES.find((c) => c.slug === slug).name, sources: pick });
+    }
+    // Make sure what we suggest has something to preview (bounded wait), then refresh the "latest" lines.
+    const ids = out.flatMap((g) => g.sources.map((x) => x.id));
+    const fresh = await S.ensureFresh(ids, { inline: 8, waitMs: 6000 });
+    if (fresh.inlined) {
+      const again = new Map((await S.sourcesFor({ ids, me, limit: ids.length || 1 })).map((x) => [x.id, x]));
+      for (const g of out) g.sources = g.sources.map((x) => again.get(x.id) || x);
     }
     res.json({ groups: out, note: 'Real public sources. Nothing is followed unless you tap Follow.' });
   }));
