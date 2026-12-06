@@ -40,7 +40,7 @@ async function user(name) {
 (async () => {
   const pg = devpg.start(TMP + '/pg', await devpg.freePort(54500, 55900)); await pg.ensureDb();
   const env = { ...process.env, PORT: String(PORT), DATABASE_URL: pg.url, DATA_DIR: TMP + '/data', UPLOAD_DIR: TMP + '/uploads', UPLOAD_TMP_DIR: TMP + '/tmpup',
-    GEOCODER_DISABLED: '1', VISION_API_KEY: '', BECKA_AI_API_KEY: '', SESSION_SECRET: 'sweep-secret-sweep-secret', SUPABASE_URL: '', SUPABASE_SERVICE_ROLE_KEY: '', SUPABASE_KEY: '', SUPABASE_BUCKET: '',
+    GEOCODER_DISABLED: '1', VISION_API_KEY: '', BECKA_AI_API_KEY: '', SOURCES_FETCH_DISABLED: '1', SESSION_SECRET: 'sweep-secret-sweep-secret', SUPABASE_URL: '', SUPABASE_SERVICE_ROLE_KEY: '', SUPABASE_KEY: '', SUPABASE_BUCKET: '',
     TRUST_PROXY: '1', LOG_LEVEL: 'error', RATE_LIMIT_DISABLED: '1' };
   fs.mkdirSync(TMP + '/tmpup', { recursive: true });
   const srv = spawn('node', ['src/server.js'], { cwd: path.join(__dirname, '..'), env, stdio: ['ignore', 'pipe', 'pipe'] });

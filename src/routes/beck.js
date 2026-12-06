@@ -7,6 +7,7 @@ const { db, bad, wrap, slugify, findOrCreateCenter } = require('../lib');
 const { buildProfile } = require('../profile');
 const { expandTerms } = require('../helperai');
 const kb = require('../knowledge');
+const { sourceCards, answerLine } = require('../sources/suggest');
 const places = require('../places');
 const CATEGORIES = require('../categories');
 
@@ -89,6 +90,7 @@ module.exports = (app) => {
       topic: kb.card(t), category: { slug: t.category, name: t.categoryName, intro: cat.intro },
       following: isFollowedTopic(ctx, t), subject: sub ? { id: sub.id, followers: Number(stat.n), posts: Number(posts.n) } : null,
       lookFor: { sources: t.sources || [], people: cat.people },
+      sources: (await sourceCards(t.name, req.user.id, { limit: 8, topicKeys: [t.key] })).cards,
       related: kb.related(t).map((r) => ({ ...kb.card(r), following: isFollowedTopic(ctx, r), dismissed: ctx.dismissed.has(`beck:topic:${r.key}`) })),
       handoff: { to: 'becka', label: `Ask Becka who to follow for ${t.name}`, text: t.name },
       note: NOTE,
@@ -221,8 +223,12 @@ module.exports = (app) => {
       ? `${top.name}: ${top.about}${top.sources && top.sources.length ? ` Look for ${top.sources.slice(0, 2).join(' and ')}.` : ''}`
       : pi.wants ? 'Let me look at the map for you.'
         : 'I don’t know that one yet. Try a broader word — like “coffee”, “museums”, “running” or “startups” — or pick an interest below.';
+    // Best sources: the real public feeds for the matched topics (or the asked words), each with a reason.
+    const src = await sourceCards(text, me, { limit: 6, topicKeys: hits.some((h) => h.viaAi || h.cat) ? hits.slice(0, 3).map((h) => h.topic.key) : null });
+    const sourcesLine = src.cards.length ? ` Best sources to follow: ${src.cards.slice(0, 3).map((c) => c.source.name).join(', ')}.` : '';
     res.json({
-      text, reply, aiUsed: ai.used, expanded: ai.terms,
+      text, reply: top ? reply + sourcesLine : src.cards.length ? answerLine(text, src.cards, 'beck') : pi.wants ? reply : `${reply} I don’t have a public source for it either — paste a site’s address under “Add a source by link” and I’ll look for its feed.`, aiUsed: ai.used, expanded: ai.terms,
+      sources: src.cards,
       suggestions, deeper, places: placeAnswer, placeQuestion: pi.wants,
       handoff: top || kb.peopleIntent(text)
         ? { to: 'becka', label: top ? `Ask Becka who posts about ${top.name}` : 'Ask Becka who to follow', text: top ? top.name.split(' and ')[0] : text }

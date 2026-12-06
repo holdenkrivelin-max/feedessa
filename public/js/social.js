@@ -134,7 +134,7 @@ function convRow(c) {
     convAvatar(c),
     h('div', { class: 'grow' },
       h('div', { class: 'spread' }, h('b', { class: 'ct' }, c.title, c.muted ? h('span', { class: 'mutedicon', title: 'Muted', 'aria-label': 'Muted' }, ' 🔕') : null),
-        h('span', { class: 'cw' }, last ? listTime(last.at) : '')),
+        h('span', { class: 'cw' }, c.streak && typeof streakChip === 'function' ? streakChip(c.streak, { label: 'day chat streak' }) : null, last ? listTime(last.at) : '')),
       h('div', { class: 'spread' }, h('span', { class: 'cs' }, c.other && c.other.blocked ? 'Blocked' : snippet),
         c.unread ? h('span', { class: 'ucount', 'aria-label': `${c.unread} unread` }, c.unread > 99 ? '99+' : String(c.unread)) : null)));
 }
@@ -290,6 +290,7 @@ async function threadPage(params) {
       h('button', { class: 'who', onclick: () => openDetails(), 'aria-label': 'Conversation details' }, convAvatar({ ...c, title: c.title }, 38), h('span', { class: 'wt' }, h('b', {}, c.title), h('small', {}, sub))),
       h('button', { class: 'hbtn', 'aria-label': 'Capture', title: 'Capture', onclick: () => openCapture() }, svgIcon('camera')),
       h('button', { class: 'hbtn', 'aria-label': 'Details', onclick: () => openDetails() }, svgIcon('info')));
+    if (typeof topicPromptStrip === 'function') topicPromptStrip(header, c);
   }
   function paintBanner() {
     const c = S.conv;

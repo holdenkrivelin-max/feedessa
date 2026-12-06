@@ -97,7 +97,10 @@ async function feedPage() {
   const view = h('div', {}, skeletonPosts(3));
   shell(view, 'home');
   try {
+    // The daily brief loads alongside the first page; the feed never waits on it or fails because of it.
+    const briefP = typeof fetchBrief === 'function' ? fetchBrief().catch(() => null) : Promise.resolve(null);
     const first = await api('/feed');
+    const brief = await briefP;
     if (!view.isConnected) return;
     const fc = first.followCounts || {};
     const totalFollows = Object.values(fc).reduce((a, b) => a + b, 0);
@@ -105,7 +108,7 @@ async function feedPage() {
       h('div', { class: 'spread' }, h('div', {}, h('b', {}, 'Your feed'), ' · newest first, only what you follow'),
         h('a', { href: '#/control', class: 'chip' }, 'Feed Control')),
       h('div', { class: 'muted', style: 'margin-top:.3rem' }, totalFollows
-        ? `Following ${plural(fc.user || 0, 'creator/publisher', 'creators/publishers')}, ${plural(fc.subject || 0, 'subject')}, ${plural(fc.community || 0, 'community', 'communities')}, ${plural(fc.category || 0, 'whole category', 'whole categories')}, ${plural(fc.center || 0, 'place or attraction', 'places or attractions')}. `
+        ? `Following ${plural(fc.user || 0, 'creator/publisher', 'creators/publishers')}, ${plural(fc.subject || 0, 'subject')}, ${plural(fc.community || 0, 'community', 'communities')}, ${plural(fc.category || 0, 'whole category', 'whole categories')}, ${plural(fc.center || 0, 'place or attraction', 'places or attractions')}${fc.source ? `, ${plural(fc.source, 'public source')}${first.sourcesInFeed === false ? ' (turned off in Feed Control)' : ''}` : ''}. `
         : 'You aren’t following anything yet. '),
       first.filteredOut > 0 && h('div', { style: 'margin-top:.3rem' }, `${plural(first.filteredOut, 'post')} from followed sources ${first.filteredOut === 1 ? 'is' : 'are'} hidden by your Feed Control. `, h('a', { href: '#/control' }, 'Review')));
     // "New posts" pill: live (SSE) or polled. Never auto-inserts; you choose when to look.
@@ -124,11 +127,14 @@ async function feedPage() {
     const offs = [onLive('post', check), onLive('tick', check)];
     const gone = new MutationObserver(() => { if (!pill.isConnected) { offs.forEach((f) => f()); gone.disconnect(); } });
     gone.observe(document.getElementById('app'), { childList: true });
-    view.replaceChildren(pill, installCard(), summary, helperStrip({ context: 'feed' }));
+    view.replaceChildren(pill, installCard(), brief ? briefCard(brief) : null, summary, helperStrip({ context: 'feed' }));
     const empty = await emptyFeed(totalFollows, first.filteredOut);
     // reuse the first page, then page onward
     let firstUsed = false;
-    await pagedList(view, async (before) => { if (!firstUsed) { firstUsed = true; return first; } return api('/feed?before=' + before); }, (p) => postCard(p), empty);
+    // Posts and items from followed public sources, merged newest first by the server (keyset cursor).
+    const page = (r) => ({ posts: r.entries || r.posts, next: r.entries ? r.cursor : r.next });
+    await pagedList(view, async (cursor) => { if (!firstUsed) { firstUsed = true; return page(first); } return page(await api('/feed?cursor=' + encodeURIComponent(cursor))); },
+      withCaughtUp((e) => (e.type === 'item' ? itemCard(e) : postCard(e)), brief), empty);
   } catch (e) { view.replaceChildren(errBox(e)); }
 }
 async function emptyFeed(totalFollows, filtered) {

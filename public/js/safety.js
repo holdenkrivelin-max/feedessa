@@ -158,7 +158,7 @@ function confirmBlock(user, done) {
     h('div', { class: 'row wrap' }, h('button', { class: 'btn danger', onclick: async () => { m.close(); await toggleBlock(user, true, done); } }, 'Block'), h('button', { class: 'btn ghost', onclick: () => m.close() }, 'Cancel'))));
 }
 const TYPE_WORD = { post: 'post', comment: 'comment', user: 'account', message: 'message', group: 'group', answer: 'answer', source_item: 'item' };
-async function openReport({ type, id, user, name }) {
+async function openReport({ type, id, user, name, onDone }) {
   const s = await safetyReasons().catch(() => null);
   if (!s) return toast('Couldn’t open the report form. Try again.');
   let category = null;
@@ -174,7 +174,7 @@ async function openReport({ type, id, user, name }) {
     try {
       const r = await api('/reports', { method: 'POST', body: { targetType: type, targetId: id, category, details: details.value, block: blk.checked, mute: mute.checked } });
       m.close(); toast(r.message || 'Thanks — a person will review this.');
-      if (r.blocked || r.muted) render();
+      if (onDone) onDone(r); else if (r.blocked || r.muted) render();
     } catch (er) { err.replaceChildren(errBox(er)); send.disabled = false; }
   } },
     h('p', { class: 'small muted' }, `What’s wrong with this ${TYPE_WORD[type] || 'item'}${name ? ' from ' + name : ''}? Reports are private; the person is never told who reported them.`),

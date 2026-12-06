@@ -40,6 +40,7 @@ route('/profile/security', needAuth(() => securityPage()));
 route('/moderation', needAuth(() => moderationPage()));
 route('/conduct', () => { location.href = '/conduct'; });
 route('/safety', () => { location.href = '/safety'; });
+route('/week', needAuth(weekReviewPage));
 route('/about', async () => { if (!F.me) await peekMe(); aboutPage(); });
 
 (async function boot() {

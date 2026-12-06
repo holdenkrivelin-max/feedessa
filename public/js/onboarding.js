@@ -114,13 +114,24 @@ async function onboardingPage(params) {
       const body = h('div');
       const tabs = h('div', { class: 'tabs ob-tabs', role: 'tablist' });
       const drawTabs = () => tabs.replaceChildren(...(mine.length ? mine : cats).map((c) => h('button', { class: c.id === cur.id ? 'active' : '', role: 'tab', 'aria-selected': String(c.id === cur.id), onclick: () => { cur = c; drawTabs(); drawBody(); } }, catIcon(c.slug), c.name.split(' and ')[0])));
-      async function drawBody() { body.replaceChildren(loading()); try { body.replaceChildren(await categoryBlocks(cur.slug, { onboarding: true })); } catch (e) { body.replaceChildren(errBox(e)); } }
+      let suggest = null; // real public sources per picked interest (suggestions only; nothing auto-follows)
+      async function drawBody() {
+        body.replaceChildren(loading());
+        try {
+          if (!suggest) suggest = await api('/sources/suggest').catch(() => ({ groups: [] }));
+          const g = suggest.groups.find((x) => x.category === cur.slug);
+          const srcBlock = g && g.sources.length ? h('section', { class: 'src-section' }, h('div', { class: 'src-h' }, h('h2', {}, `Real sources for ${g.name.split(' and ')[0]}`), h('span', { class: 'small muted' }, 'public feeds')),
+            h('div', { class: 'src-row', role: 'list' }, g.sources.map((x) => h('div', { role: 'listitem' }, sourceTile(x)))),
+            h('p', { class: 'small' }, h('a', { href: '#/cat/' + cur.slug }, `More ${g.name.split(' and ')[0]} sources →`))) : null;
+          body.replaceChildren(srcBlock, await categoryBlocks(cur.slug, { onboarding: true }));
+        } catch (e) { body.replaceChildren(errBox(e)); }
+      }
       drawTabs(); drawBody();
       const fin = h('button', { class: 'btn accent grow lg', type: 'button', onclick: async (e) => { e.target.disabled = true; try { await api('/me', { method: 'PUT', body: { onboarded: true } }); await refreshMe(); await celebrate(); go('#/'); } catch (er) { toast(er.message); e.target.disabled = false; } } }, 'Go to my feed');
       main.replaceChildren(obProgress(3),
         h('section', { class: 'ob-hero ob-hero-sm' }, h('h1', {}, 'Follow what you want to see'),
           h('p', { class: 'ob-lead' }, 'Find creators, publishers, subjects and communities inside your interests. ', h('b', {}, 'Only what you tap Follow on will appear in your feed.'), ' Nothing is followed for you.')),
-        h('div', { class: 'ob-promise soft' }, h('i', { 'aria-hidden': 'true' }, '★'), h('span', {}, 'Fresh app, fresh start: Feedessa has no pre-made accounts or posts. If a list is empty, you can be the first — create a subject or community, or invite friends to join and post.')),
+        h('div', { class: 'ob-promise soft' }, h('i', { 'aria-hidden': 'true' }, '★'), h('span', {}, 'No pre-made accounts or posts. The sources listed are real outlets, writers, channels and podcasts with public feeds — follow one and its new posts reach your feed. If a people list is empty, you can be the first.')),
         tabs, body,
         obBar(h('button', { class: 'btn ghost lg', type: 'button', onclick: () => go('#/onboarding?step=2') }, 'Back'), fin));
     }
