@@ -152,9 +152,11 @@ module.exports = (app) => {
     const followedRefs = new Map(ctx.followedCenters.filter((c) => c.osm_ref).map((c) => [c.osm_ref, c.id]));
     const out = []; const seen = new Set();
     try {
-      for (const g of groups) {
-        const found = await places.nearby({ lat: where.lat, lng: where.lng, filters: g.filters, radius: Math.min(5000, Math.max(800, Number(q.radius) || 2500)) });
-        for (const p of found) {
+      // The (up to 3) topic groups are looked up in parallel; results keep the group order.
+      const radius = Math.min(5000, Math.max(800, Number(q.radius) || 2500));
+      const lists = await Promise.all(groups.map((g) => places.nearby({ lat: where.lat, lng: where.lng, filters: g.filters, radius })));
+      for (const [gi, g] of groups.entries()) {
+        for (const p of lists[gi]) {
           if (seen.has(p.ref)) continue; seen.add(p.ref);
           const key = `beck:place:${p.ref}`;
           if (ctx.dismissed.has(key)) continue;

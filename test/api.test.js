@@ -460,7 +460,11 @@ async function signup(c, username) {
           if (req.headers.authorization !== 'Bearer srk-test') { res.writeHead(401); return res.end(); }
           const m = req.url.match(/^\/storage\/v1\/object\/(sign\/)?([^/]+)\/([^?]+)/);
           if (m && m[1] && req.method === 'POST') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ signedURL: `/object/sign/${m[2]}/${m[3]}?token=abc` })); }
+          // Like the real bucket: allowed_mime_types without image/avif → 400 for that format only.
+          if (m && req.method === 'POST' && req.headers['content-type'] === 'image/avif') { res.writeHead(400, { 'content-type': 'application/json' }); return res.end('{"statusCode":"415","error":"invalid_mime_type"}'); }
           if (m && req.method === 'POST') { objects.set(m[3], { body, type: req.headers['content-type'] }); res.writeHead(200, { 'content-type': 'application/json' }); return res.end('{"Key":"ok"}'); }
+          const rd = req.url.match(/^\/storage\/v1\/object\/authenticated\/[^/]+\/([^?]+)/);
+          if (rd && req.method === 'GET') { const o = objects.get(rd[1]); if (!o) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'content-type': o.type }); return res.end(o.body); }
           if (m && req.method === 'DELETE') { objects.delete(m[3]); res.writeHead(200); return res.end('{}'); }
           if (req.url.startsWith('/storage/v1/object/sign/') && req.method === 'GET') { res.writeHead(200); return res.end(); }
           res.writeHead(404); res.end();
@@ -477,13 +481,18 @@ async function signup(c, username) {
         const fd = postForm({ body: 'cloud', category: 'food' }, png);
         const pr = await rq('POST', '/api/posts', null, fd); assert.equal(pr.status, 200, await pr.clone().text()); const post = (await pr.json()).post;
         const name = post.media.url.split('/').pop();
+        // Background variants: a format the bucket refuses (AVIF) is skipped; the WebP variants still land.
+        let pv = null; for (let i = 0; i < 60; i++) { pv = await (await rq('GET', '/api/posts/' + post.id)).json(); if (pv.post.media.variants) break; await new Promise((r) => setTimeout(r, 150)); }
+        assert.ok(pv.post.media.variants && pv.post.media.variants.thumb && pv.post.media.variants.display, 'webp variants stored despite AVIF refusal: ' + JSON.stringify(pv.post.media));
+        assert.ok(!pv.post.media.variants.avif, 'refused AVIF is not advertised');
+        assert.ok(objects.has(name.replace(/\.png$/, '_t.webp')));
         assert.ok(objects.has(name), 'object stored in mock bucket'); assert.equal(objects.get(name).type, 'image/png');
         assert.ok(!fs.existsSync(TMP + '/uploads-supabase') || fs.readdirSync(TMP + '/uploads-supabase').length === 0, 'nothing persisted on local disk');
         assert.deepEqual(fs.readdirSync(TMP + '/tmpup'), [], 'temp file removed');
         const un = await fetch(S + post.media.url, { redirect: 'manual' }); assert.equal(un.status, 401, 'media requires sign-in');
         const red = await rq('GET', post.media.url); assert.equal(red.status, 302); assert.ok(red.headers.get('location').startsWith(`http://127.0.0.1:${mport}/storage/v1/object/sign/media/${name}?token=`), red.headers.get('location'));
         const home = await fetch(S + '/'); assert.ok(home.headers.get('content-security-policy').includes(`img-src 'self' data: blob: http://127.0.0.1:${mport}`));
-        assert.equal((await rq('DELETE', '/api/posts/' + post.id)).status, 200); await new Promise((r) => setTimeout(r, 300)); assert.ok(!objects.has(name), 'object deleted from bucket with the post');
+        assert.equal((await rq('DELETE', '/api/posts/' + post.id)).status, 200); await new Promise((r) => setTimeout(r, 300)); assert.ok(!objects.has(name), 'object deleted from bucket with the post'); assert.ok(![...objects.keys()].some((k) => k.startsWith(name.replace(/\.png$/, ''))), 'variants deleted too');
       } finally { s2.kill(); mock.close(); }
     });
     await t('geocoder (Nominatim) + vision hooks: place type -> category, cache, vision tags only when key set', async () => {
@@ -506,6 +515,30 @@ async function signup(c, username) {
         assert.equal(d1.visionUsed, true); assert.equal(d1.suggestions.center.attraction, 'Starry Night'); assert.equal(d1.suggestions.center.whole, 'Van Gogh Exhibit'); assert.equal(d1.suggestions.center.source, 'vision');
         await call('POST', '/api/captures', null, postForm({}, jpgGps, 'c.jpg', 'image/jpeg')); assert.equal(nominatimHits, 1, 'second lookup of same spot served from cache table'); assert.equal(visionHits, 2);
       } finally { s3.kill(); mock.close(); }
+    });
+    await t('capture location: Nominatim refusal (HTTP 629) falls back to Photon reverse geocoding', async () => {
+      const hits = { nom: 0, photon: 0 };
+      const mock = http.createServer((req, res) => {
+        req.resume(); req.on('end', () => {
+          if (req.url.startsWith('/reverse')) { hits.nom++; res.writeHead(629); return res.end('Bandwidth limit exceeded'); }
+          if (req.url.startsWith('/photon/reverse')) { hits.photon++; const u = new URL(req.url, 'http://x'); assert.equal(u.searchParams.get('lat'), '48.8606'); res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ features: [{ type: 'Feature', geometry: { type: 'Point', coordinates: [2.3376, 48.8606] }, properties: { osm_key: 'tourism', osm_value: 'museum', name: 'Louvre Museum', city: 'Paris', country: 'France' } }] })); }
+          res.writeHead(404); res.end();
+        });
+      });
+      await new Promise((r) => mock.listen(0, '127.0.0.1', r)); const mp = mock.address().port; const P = await devpg.freePort(45001, 46000);
+      const s6 = await spawnServer(P, { GEOCODER_DISABLED: '', NOMINATIM_URL: `http://127.0.0.1:${mp}`, PHOTON_URL: `http://127.0.0.1:${mp}/photon`, GEOCODER_CONTACT: 'test@example.test' });
+      try {
+        let cookie = '';
+        const call = async (m, u, b, form) => { const h = {}; if (cookie) h.cookie = cookie; if (b) h['content-type'] = 'application/json'; const r = await fetch(`http://127.0.0.1:${P}${u}`, { method: m, headers: h, body: form || (b ? JSON.stringify(b) : undefined) }); const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0]; return { status: r.status, body: await r.json() }; };
+        await call('POST', '/api/auth/signup', { username: 'geofb', email: 'geofb@example.test', password: 'password123' });
+        const d = (await call('POST', '/api/captures', null, postForm({ lat: '48.8606', lng: '2.3376' }, png))).body.draft;
+        assert.equal(d.place.name, 'Louvre Museum', JSON.stringify(d.place)); assert.equal(d.place.locality, 'Paris'); assert.equal(d.place.resolved, true);
+        assert.equal(d.suggestions.category.slug, 'entertainment', 'museum -> entertainment from the Photon place type');
+        assert.deepEqual(hits, { nom: 1, photon: 1 });
+        // a refusal pauses Nominatim: the next new spot goes straight to Photon
+        const d2 = (await call('POST', '/api/captures/' + d.id + '/locate', { lat: 48.8606, lng: 2.3377 })).body;
+        assert.equal(d2.place.resolved, true); assert.deepEqual(hits, { nom: 1, photon: 2 });
+      } finally { s6.kill(); mock.close(); }
     });
     await t('Ask Becka optional AI expands terms, then matches only real records', async () => {
       let hits = 0;
@@ -611,12 +644,17 @@ async function signup(c, username) {
         assert.ok(ask.places && ask.places.places.length >= 1 && ask.suggestions.some((s) => s.topic.key === 'food/coffee'), JSON.stringify(ask.places));
         // unknown city: honest
         const nf = (await call('GET', '/api/beck/places?city=Nowhereville')).body; assert.ok(nf.needLocation && /couldn’t find/.test(nf.message));
-        // Overpass outage → Nominatim fallback (roads filtered out)
-        overpassDown = true;
+        // Overpass AND Photon down → Nominatim bounded search is the last fallback (roads filtered out)
+        overpassDown = true; photonDown = true;
         const fb = (await call('GET', '/api/beck/places?city=Otherton&topic=food/coffee')).body;
         assert.ok(fb.places.some((p) => p.place.name === 'Fallback Roasters'), JSON.stringify(fb)); assert.ok(!fb.places.some((p) => p.place.name === 'Some Road'));
         assert.ok(hits.near >= 1);
-        assert.equal(hits.photon, 0, 'Photon only used when Nominatim fails');
+        photonDown = false;
+        // Overpass down, Photon up → Photon answers the nearby search first; Nominatim is not asked
+        const nearBefore = hits.near; const photonBefore = hits.photon;
+        const pf = (await call('GET', '/api/beck/places?lat=12.0&lng=12.0&topic=food/pizza')).body;
+        assert.ok(pf.places.some((p) => p.place.name === 'Photon Pizzeria'), JSON.stringify(pf));
+        assert.equal(hits.near, nearBefore, 'Nominatim not used when Photon answers'); assert.ok(hits.photon > photonBefore);
         // Nominatim refuses (some cloud IPs get blocked) → Photon geocodes the city and finds places (roads filtered out)
         nominatimDown = true;
         const ph = (await call('GET', '/api/beck/places?city=Photonville&topic=food/pizza')).body;

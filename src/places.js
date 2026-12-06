@@ -34,8 +34,10 @@ async function cached(key, ttl) {
 }
 const store = (key, value) => db.run('INSERT INTO geocache (key, response, created_at) VALUES (?,?,?) ON CONFLICT (key) DO UPDATE SET response = EXCLUDED.response, created_at = EXCLUDED.created_at', [key, JSON.stringify(value), Date.now()]);
 
+// Only Nominatim has the 1-request-per-second policy, so only Nominatim calls wait in the shared queue.
+// Overpass and Photon go out directly (and in parallel), which keeps a cold place search to a few seconds.
 async function fetchJson(url, opts, ms) {
-  return serialized(async () => {
+  const run = async () => {
     const ctl = new AbortController();
     const t = setTimeout(() => ctl.abort(), ms);
     try {
@@ -43,8 +45,10 @@ async function fetchJson(url, opts, ms) {
       if (!r.ok) throw new Error('osm ' + r.status);
       return await r.json();
     } finally { clearTimeout(t); }
-  });
+  };
+  return url.startsWith(BASE) ? serialized(run) : run();
 }
+const OVERPASS_MS = Number(process.env.OVERPASS_TIMEOUT_MS) || 7000;
 
 // City / place name -> { name, display, lat, lng } or null
 async function geocode(q) {
@@ -124,16 +128,20 @@ async function nearby({ lat, lng, filters, radius = 2500, limit = 12 }) {
   if (els === undefined) {
     if ((negative.get(key) || 0) > Date.now()) els = null;
     else {
-      const body = `[out:json][timeout:20];(${filters.map((f) => `nwr${filterQL(f)}["name"](around:${radius},${clat},${clng});`).join('')});out center tags 80;`;
-      for (const url of OVERPASS) {
-        if ((down.get(url) || 0) > Date.now()) continue; // recently failing: skip straight to the next / fallback
+      const body = `[out:json][timeout:${Math.ceil(OVERPASS_MS / 1000)}];(${filters.map((f) => `nwr${filterQL(f)}["name"](around:${radius},${clat},${clng});`).join('')});out center tags 80;`;
+      // All healthy endpoints at once; the first good answer wins (they used to be tried one after another, 12 s each).
+      const live = OVERPASS.filter((url) => (down.get(url) || 0) <= Date.now());
+      if (live.length) {
         try {
-          const j = await fetchJson(url, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'data=' + encodeURIComponent(body) }, 12000);
-          if (!Array.isArray(j.elements)) throw new Error('overpass: no elements');
-          els = j.elements.map((e) => ({ type: e.type, id: e.id, lat: e.lat, lon: e.lon, center: e.center, tags: pick(e.tags || {}) }));
+          els = await Promise.any(live.map(async (url) => {
+            try {
+              const j = await fetchJson(url, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'data=' + encodeURIComponent(body) }, OVERPASS_MS);
+              if (!Array.isArray(j.elements)) throw new Error('overpass: no elements');
+              return j.elements.map((e) => ({ type: e.type, id: e.id, lat: e.lat, lon: e.lon, center: e.center, tags: pick(e.tags || {}) }));
+            } catch (e) { down.set(url, Date.now() + 5 * 60e3); log.warn('places.overpass_failed', { host: url.replace(/^https?:\/\//, '').split('/')[0], err: e.message }); throw e; }
+          }));
           await store(key, els);
-          break;
-        } catch (e) { down.set(url, Date.now() + 5 * 60e3); log.warn('places.overpass_failed', { host: url.replace(/^https?:\/\//, '').split('/')[0], err: e.message }); }
+        } catch { /* every endpoint failed: fall back below */ }
       }
       if (els === undefined) { negative.set(key, Date.now() + 2 * 60e3); els = null; }
     }
@@ -150,7 +158,7 @@ async function nearby({ lat, lng, filters, radius = 2500, limit = 12 }) {
   for (const p of top) await store('osmplace:' + p.ref, p); // so a Follow tap can be checked against what Beck really showed
   return top;
 }
-// Fallback: Nominatim (then Photon) free-text search bounded to a box around the point ("ramen", "museum", "climbing").
+// Fallback: Photon (then Nominatim) free-text search bounded to a box around the point ("ramen", "museum", "climbing").
 // Words come from the knowledge base's own filters (the most specific part first), at most 3 requests, cached.
 function searchWords(filters) {
   const words = [];
@@ -170,30 +178,37 @@ async function viaNominatim({ lat, lng, filters, radius }) {
   const dLat = radius / 111000; const dLng = radius / (111000 * Math.max(0.2, Math.cos(lat * Math.PI / 180)));
   const box = [lng - dLng, lat + dLat, lng + dLng, lat - dLat].map((x) => x.toFixed(4)).join(',');
   const els = []; let ok = 0;
-  for (const w of words) {
+  // The words are looked up in parallel (Photon first; Nominatim calls, if needed, still queue at 1/s).
+  const found = await Promise.all(words.map(async (w) => {
     const key = `nomnear:${w}:${lat},${lng}:${radius}`;
     let rows = await cached(key, NEARBY_TTL);
     if (rows === undefined) {
-      if ((negative.get(key) || 0) > Date.now()) continue;
+      if ((negative.get(key) || 0) > Date.now()) return null;
+      // Photon first (no rate queue, fast); Nominatim only if Photon fails.
+      const [minLng, maxLat, maxLng, minLat] = box.split(',');
       try {
-        if (nomDownUntil > Date.now()) throw new Error('nominatim paused');
-        const j = await fetchJson(`${BASE}/search?format=jsonv2&limit=10&bounded=1&viewbox=${box}&q=${encodeURIComponent(w)}`, {}, 8000);
-        rows = (Array.isArray(j) ? j : []).filter((r) => r.name && NOM_KEEP.test(r.category || r.class || '')).map((r) => ({ type: r.osm_type, id: r.osm_id, lat: +r.lat, lon: +r.lon, tags: { name: r.name, [r.category || r.class]: r.type } }));
+        rows = (await photon({ q: w, lat: String(lat), lon: String(lng), bbox: [minLng, minLat, maxLng, maxLat].join(','), limit: '10' }, 6000))
+          .map((f) => ({ p: f.properties || {}, c: (f.geometry && f.geometry.coordinates) || [] }))
+          .filter(({ p, c }) => p.name && OSM_TYPE[p.osm_type] && Number.isFinite(+p.osm_id) && NOM_KEEP.test(p.osm_key || '') && Number.isFinite(+c[0]))
+          .map(({ p, c }) => ({ type: OSM_TYPE[p.osm_type], id: +p.osm_id, lat: +c[1], lon: +c[0], tags: { name: p.name, [p.osm_key]: p.osm_value } }));
       } catch (e) {
-        nomRefused(e);
-        if (e.message !== 'nominatim paused') log.warn('places.nominatim_near_failed', { err: e.message });
+        log.warn('places.photon_near_failed', { err: e.message });
         try {
-          const [minLng, maxLat, maxLng, minLat] = box.split(',');
-          rows = (await photon({ q: w, lat: String(lat), lon: String(lng), bbox: [minLng, minLat, maxLng, maxLat].join(','), limit: '10' }))
-            .map((f) => ({ p: f.properties || {}, c: (f.geometry && f.geometry.coordinates) || [] }))
-            .filter(({ p, c }) => p.name && OSM_TYPE[p.osm_type] && Number.isFinite(+p.osm_id) && NOM_KEEP.test(p.osm_key || '') && Number.isFinite(+c[0]))
-            .map(({ p, c }) => ({ type: OSM_TYPE[p.osm_type], id: +p.osm_id, lat: +c[1], lon: +c[0], tags: { name: p.name, [p.osm_key]: p.osm_value } }));
-        } catch (e2) { negative.set(key, Date.now() + 2 * 60e3); log.warn('places.photon_near_failed', { err: e2.message }); continue; }
+          if (nomDownUntil > Date.now()) throw new Error('nominatim paused');
+          const j = await fetchJson(`${BASE}/search?format=jsonv2&limit=10&bounded=1&viewbox=${box}&q=${encodeURIComponent(w)}`, {}, 8000);
+          rows = (Array.isArray(j) ? j : []).filter((r) => r.name && NOM_KEEP.test(r.category || r.class || '')).map((r) => ({ type: r.osm_type, id: r.osm_id, lat: +r.lat, lon: +r.lon, tags: { name: r.name, [r.category || r.class]: r.type } }));
+        } catch (e2) {
+          nomRefused(e2);
+          negative.set(key, Date.now() + 2 * 60e3);
+          if (e2.message !== 'nominatim paused') log.warn('places.nominatim_near_failed', { err: e2.message });
+          return null;
+        }
       }
       await store(key, rows);
     }
-    ok++; els.push(...rows);
-  }
+    return rows;
+  }));
+  for (const rows of found) if (rows) { ok++; els.push(...rows); }
   if (!ok) throw Object.assign(new Error('Place search is unavailable right now.'), { unavailable: true });
   return els;
 }
