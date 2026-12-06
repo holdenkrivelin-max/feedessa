@@ -210,7 +210,7 @@ async function photo(name, c1, c2, label, withGps = false) {
     await pB.goto('/#/profile'); await pB.waitForSelector('text=Edit profile'); await shot(pB, 'profile');
     await pB.goto('/#/about'); await pB.waitForSelector('text=Our promises'); await shot(pB, 'about-eona-footer');
     // ---------- showcase: a brand-new user sees rich, honest empty states everywhere ----------
-    const pD = await newPage(); await signUp(pD, 'dave'); await onboard(pD, ['Travel and experiences']); await pD.getByRole('button', { name: 'Go to my feed' }).click(); await pD.waitForSelector('.rempty');
+    const pD = await newPage(); await signUp(pD, 'dave'); await onboard(pD, ['Travel and experiences']); await pD.getByRole('button', { name: 'Go to my feed' }).click(); await pD.waitForSelector('.ob-done'); await pD.waitForSelector('.ob-done', { state: 'detached' }); await pD.waitForSelector('.rempty'); await pD.waitForTimeout(600);
     await shot(pD, 'showcase-empty-feed');
     const emptyAt = async (hash, text, name) => { await pD.goto('/#' + hash); await pD.waitForSelector('.rempty >> text=' + text); await noOverflow(pD, 'empty ' + hash); assert.equal(await pD.locator('.mpost.filler, .post').count(), 0); if (name) await shot(pD, name); };
     await emptyAt('/following', 'You aren’t following anything', 'showcase-empty-following');
