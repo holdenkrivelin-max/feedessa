@@ -342,6 +342,19 @@ function softAuthenticator(rpID) {
       const rr = await alice.post('/api/reports', { targetType: 'post', targetId: mp.id, category: 'spam' });
       code(await mod.post(`/api/admin/reports/${rr.body.reportId}/action`, { action: 'remove', rule: 'spam', reason: 'self removal' }), 403);
     });
+    await t('daily prompt answers: scams refused; reports reach the queue; removal hides the answer', async () => {
+      const erin = await signup('erin'); const finn = await signup('finn');
+      const scam = await erin.post('/api/prompts/food/answers', { body: 'Send 0.5 BTC and I will send back double, guaranteed' }); code(scam, 422); assert.equal(scam.body.safety.code, 'scam');
+      code(await erin.post('/api/prompts/food/answers', { body: 'Slow-fermented focaccia, every Sunday.' }), 200);
+      const ans = (await finn.get('/api/prompts/food')).body.everyone.find((a) => a.user.username === 'erin'); assert.ok(ans, 'answer visible');
+      code(await finn.post(`/api/prompts/answers/${ans.id}/report`, { reason: 'Posted the same thing in every topic', category: 'spam' }), 200);
+      assert.ok(!(await finn.get('/api/prompts/food')).body.everyone.some((a) => a.id === ans.id), 'hidden for the reporter');
+      const it = (await mod.get('/api/admin/queue')).body.items.find((i) => i.targetType === 'answer' && i.targetId === ans.id); assert.ok(it, 'answer in the queue');
+      assert.equal(it.reports[0].category, 'spam');
+      code(await mod.post(`/api/admin/reports/${it.reports[0].id}/action`, { action: 'remove', rule: 'spam', reason: 'Copy-pasted promo in many topics.' }), 200);
+      assert.ok(!(await alice.get('/api/prompts/food')).body.everyone.some((a) => a.id === ans.id), 'removed for everyone');
+      assert.ok((await erin.get('/api/safety/me')).body.notices.some((n) => /prompt answer/.test(n.title + n.body)));
+    });
     await t('false-positive disputes of automatic blocks land in the queue', async () => {
       const r = await alice.post('/api/safety/false-positive', { code: 'scam', text: 'my bakery link was blocked' }); code(r, 200);
       assert.ok((await mod.get('/api/admin/queue')).body.items.some((i) => i.targetType === 'false_positive'));
