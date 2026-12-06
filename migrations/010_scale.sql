@@ -162,6 +162,12 @@ BEGIN
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN EXECUTE format('REVOKE ALL ON TABLE public.%I FROM anon', t); END IF;
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN EXECUTE format('REVOKE ALL ON TABLE public.%I FROM authenticated', t); END IF;
   END LOOP;
+  -- Keep the helper functions out of the Data API's /rpc surface too.
+  FOREACH t IN ARRAY ARRAY['feedessa_count_likes()', 'feedessa_count_comments()', 'feedessa_post_route(posts)', 'feedessa_notify_post()', 'feedessa_notify_user()'] LOOP
+    EXECUTE 'REVOKE ALL ON FUNCTION public.' || t || ' FROM PUBLIC';
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN EXECUTE 'REVOKE ALL ON FUNCTION public.' || t || ' FROM anon'; END IF;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN EXECUTE 'REVOKE ALL ON FUNCTION public.' || t || ' FROM authenticated'; END IF;
+  END LOOP;
 END $$;
 
 -- media lookups (draft sweep safety check, variant jobs)

@@ -10,7 +10,7 @@
 //   counts {id, likes, comments}     live like/comment counters for posts they can see
 //   notif  {}                        a new notification for them (bell badge)
 const { Client } = require('pg');
-const { db, getUrl, sslForUrl } = require('./db');
+const { db, getUrl, sslForUrl, stripSslParams } = require('./db');
 const log = require('./log');
 
 const CHANNEL = 'feedessa_events';
@@ -66,7 +66,7 @@ async function connect() {
     log.warn('realtime.transaction_pooler', { hint: 'LISTEN needs a session connection; set REALTIME_DATABASE_URL to the Session pooler (:5432) URL. Clients will poll.' });
     return;
   }
-  const c = new Client({ connectionString: url, ssl: sslForUrl(url), keepAlive: true });
+  const c = new Client({ connectionString: stripSslParams(url), ssl: sslForUrl(url), keepAlive: true });
   c.on('notification', (m) => { if (m.channel !== CHANNEL) return; let ev; try { ev = JSON.parse(m.payload); } catch { return; } if (ev.t === 'probe') { if (probes.has(ev.k)) probes.get(ev.k)(); return; } dispatch(ev).catch((e) => log.warn('realtime.dispatch_failed', { err: e.message })); });
   const onDown = (e) => {
     if (client !== c) return;
