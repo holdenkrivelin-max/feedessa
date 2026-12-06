@@ -42,6 +42,7 @@ async function categoryPage(params) {
       DISCOVER_NOTE('Browsing this page never changes your feed. Only a Follow tap does.'),
       await beckCategoryBlock(params.slug, d.category.name),
       helperStrip({ context: 'category', category: params.slug, categoryName: d.category.name }),
+      typeof topicSocialBar === 'function' ? topicSocialBar(d.category) : null,
       blocks,
       sectionHead('Recent posts here', h('span', { class: 'small muted' }, 'newest first · not in your feed unless you follow')));
     const list = h('div'); view.append(list);
@@ -72,7 +73,7 @@ async function searchPage(params) {
   const q = params.query.q || '';
   const input = h('input', { type: 'search', value: q, placeholder: 'Search interests, topics, creators, content', 'aria-label': 'Search', maxlength: '80', autofocus: !q });
   const out = h('div');
-  view.append(h('h1', {}, 'Search'), h('form', { class: 'row', onsubmit: (e) => { e.preventDefault(); go('#/search?q=' + encodeURIComponent(input.value.trim())); } }, input, h('button', { class: 'btn gold', type: 'submit' }, 'Go')), out);
+  view.append(h('h1', {}, 'Search'), h('form', { class: 'row', onsubmit: (e) => { e.preventDefault(); go('#/search?q=' + encodeURIComponent(input.value.trim())); } }, input, h('button', { class: 'btn accent', type: 'submit' }, 'Go')), out);
   if (!q) return out.append(richEmpty({ art: 'search', title: 'Search for anything you care about', body: 'Search finds interests, topics, creators, communities, places and posts. It never adds anything to your feed — only a Follow tap does. Becka can use your searches to suggest things (you control that in Feed Control).',
     peek: h('div', { class: 'row wrap', style: 'justify-content:center' }, ['street photography', 'ramen', 'jazz', 'sourdough'].map((t) => h('a', { class: 'chip', href: '#/search?q=' + encodeURIComponent(t) }, t))),
     actions: [{ label: 'Browse by interest', href: '#/discover', kind: 'ghost' }] }));
@@ -141,24 +142,23 @@ async function profilePage(params) {
       me.user.bio && h('p', {}, me.user.bio),
       h('div', { class: 'row card', style: 'margin:.8rem 0' }, h('div', { class: 'stat' }, h('b', {}, String(d.stats.posts)), h('span', {}, 'posts')), h('div', { class: 'stat' }, h('b', {}, String(d.stats.captures)), h('span', {}, 'captures')), h('div', { class: 'stat' }, h('b', {}, String(me.followers)), h('span', {}, 'followers')), h('div', { class: 'stat' }, h('b', {}, String(Object.values(me.followCounts.reduce((a, c) => ({ ...a, [c.type]: c.n }), {})).reduce((a, b) => a + b, 0))), h('span', {}, 'following'))),
       h('div', { class: 'row wrap' }, h('button', { class: 'btn small', onclick: () => editProfile() }, 'Edit profile'), h('a', { class: 'btn small ghost', href: '#/control' }, 'Feed Control'), h('a', { class: 'btn small ghost', href: '#/following' }, 'Manage following'), h('a', { class: 'btn small ghost', href: '#/tour' }, 'Take the tour'),
-        h('button', { class: 'btn small danger', onclick: async () => { await api('/auth/signout', { method: 'POST' }); F.me = null; go('#/auth'); } }, 'Sign out')),
+        h('button', { class: 'btn small danger', onclick: async () => { try { await api('/auth/signout', { method: 'POST' }); } catch { /* signed out anyway */ } F.me = null; clearPrivateCaches(); go('#/auth'); } }, 'Sign out')),
       tabs, content);
     content.style.marginTop = '.8rem';
     if (tab === 'interests') {
-      content.append(h('div', { class: 'row wrap' }, me.interests.length ? me.interests.map((c) => h('a', { class: 'chip gold', href: '#/cat/' + c.slug }, c.name)) : h('span', { class: 'muted' }, 'No interests picked yet — add them in Feed Control.')),
+      content.append(h('div', { class: 'row wrap' }, me.interests.length ? me.interests.map((c) => h('a', { class: 'chip accent', href: '#/cat/' + c.slug }, c.name)) : h('span', { class: 'muted' }, 'No interests picked yet — add them in Feed Control.')),
         h('p', { class: 'small' }, h('a', { href: '#/control' }, 'Add or remove interests in Feed Control →')),
         sectionHead('I post in'), h('div', { class: 'row wrap' }, me.postsIn.length ? me.postsIn.map((c) => h('span', { class: 'chip' }, c.name)) : h('span', { class: 'muted small' }, 'Nothing yet — posting in a category adds it.')));
     } else if (tab === 'following') {
       const f = await api('/following');
       content.append(sectionHead('Followed creators & publishers'), ([...f.creators, ...f.publishers].length ? listOrEmpty([...f.creators, ...f.publishers].map(userItem), '') : richEmpty({ compact: true, art: 'people', title: 'No creators followed yet', body: 'Creators and publishers you follow appear here. Their posts — and only theirs — join your feed.', actions: [{ label: 'Discover', href: '#/discover' }] })), h('a', { class: 'btn ghost block', style: 'margin-top:.8rem', href: '#/following' }, 'Manage everything I follow'));
     } else if (tab === 'saved') {
-      const r = await api('/saved');
-      if (!r.posts.length) content.append(richEmpty({ art: 'bookmark', title: 'Nothing saved yet', body: 'Tap Save on any post to keep it here — your private shelf of things worth coming back to. Saving never changes your feed.', actions: [{ label: 'Go to my feed', href: '#/' }, { label: 'Discover', href: '#/discover', kind: 'ghost' }] }));
-      r.posts.forEach((p) => content.append(postCard(p, { onRemove: () => {} })));
+      await pagedList(content, (c) => api('/saved' + (c ? '?cursor=' + encodeURIComponent(c) : '')), (p) => postCard(p, { onRemove: () => {} }),
+        richEmpty({ art: 'bookmark', title: 'Nothing saved yet', body: 'Tap Save on any post to keep it here — your private shelf of things worth coming back to. Saving never changes your feed.', actions: [{ label: 'Go to my feed', href: '#/' }, { label: 'Discover', href: '#/discover', kind: 'ghost' }] }));
     } else if (tab === 'gallery') {
       const g = await api(`/users/${me.user.username}?captures=1`);
       content.append(h('p', { class: 'small muted' }, 'Everything you capture lands here — your living gallery.'));
-      content.append(g.posts.length ? galleryGrid(g.posts) : richEmpty({ art: 'gallery', title: 'No captures yet', body: 'Tap the gold Capture button on any screen to take or upload a photo or video. Subject, place and category are suggested for you — and you can change them.', peek: peekGallery(), actions: [{ label: 'Capture something', onclick: () => openCapture() }] }));
+      content.append(g.posts.length ? galleryGrid(g.posts) : richEmpty({ art: 'gallery', title: 'No captures yet', body: 'Tap the glowing Capture button on any screen to take or upload a photo or video. Subject, place and category are suggested for you — and you can change them.', peek: peekGallery(), actions: [{ label: 'Capture something', onclick: () => openCapture() }] }));
     } else {
       d.posts.forEach((p) => content.append(postCard(p)));
       if (!d.posts.length) content.append(richEmpty({ art: 'profile', title: 'You haven’t posted yet', body: 'Your posts and captures live here, and reach people who follow you, the subject or the category you tag.', actions: [{ label: 'Write a post', href: '#/compose' }, { label: 'Capture', onclick: () => openCapture(), kind: 'ghost' }] }));
@@ -176,7 +176,7 @@ function editProfile() {
     h('label', { class: 'row', style: 'font-weight:400' }, h('input', { type: 'radio', name: 'et', checked: type === 'person', onchange: () => (type = 'person') }), ' Person / creator'),
     h('label', { class: 'row', style: 'font-weight:400' }, h('input', { type: 'radio', name: 'et', checked: type === 'publisher', onchange: () => (type = 'publisher') }), ' Publisher'),
     err,
-    h('button', { class: 'btn gold block', style: 'margin-top:1rem', onclick: async (e) => { e.target.disabled = true; try { await api('/me', { method: 'PUT', body: { displayName: dn.value, bio: bio.value, accountType: type } }); m.close(); toast('Profile saved'); render(); } catch (er) { err.replaceChildren(errBox(er)); e.target.disabled = false; } } }, 'Save')));
+    h('button', { class: 'btn accent block', style: 'margin-top:1rem', onclick: async (e) => { e.target.disabled = true; try { await api('/me', { method: 'PUT', body: { displayName: dn.value, bio: bio.value, accountType: type } }); m.close(); toast('Profile saved'); render(); } catch (er) { err.replaceChildren(errBox(er)); e.target.disabled = false; } } }, 'Save')));
 }
 async function userPage(params) {
   const view = h('div', {}, loading());
@@ -206,7 +206,7 @@ async function userPage(params) {
       u.bio && h('p', {}, u.bio),
       h('div', { class: 'row wrap' }, d.postsIn.map((c) => h('a', { class: 'chip', href: '#/cat/' + c.slug }, c.name))),
       h('div', { class: 'row card', style: 'margin:.8rem 0' }, h('div', { class: 'stat' }, h('b', {}, String(d.stats.posts)), h('span', {}, 'posts')), h('div', { class: 'stat' }, h('b', {}, String(d.stats.captures)), h('span', {}, 'captures')), h('div', { class: 'stat' }, h('b', {}, String(d.stats.followers)), h('span', {}, 'followers'))),
-      followBtn('user', u.id, u.following, { onchange: () => toast('Updated your feed sources') }),
+      h('div', { class: 'row wrap' }, followBtn('user', u.id, u.following, { onchange: (on) => { u.following = on; toast('Updated your feed sources'); } }), typeof messageBtn === 'function' ? messageBtn(u) : null),
       tabs, content);
     content.style.marginTop = '.8rem';
     draw();
@@ -236,7 +236,7 @@ async function centerPage(params) {
       h('p', { class: 'small muted' }, 'Following a place or attraction puts its posts in your feed — only after you tap Follow.'),
       h('div', { class: 'card small' }, h('b', {}, plural(d.total, 'capture/post')), ' around this center from you and the sources you follow. Every new capture of it widens this thread.',
         d.notFollowed > 0 && h('div', { class: 'muted', style: 'margin-top:.3rem' }, `${plural(d.notFollowed, 'more item')} here come from people, subjects or categories you don’t follow, so they stay out of your thread.`)),
-      d.children.length > 0 && [sectionHead('Inside this center'), h('div', { class: 'row wrap' }, d.children.map((c) => h('a', { class: 'chip gold', href: '#/center/' + c.id }, `${c.name} (${c.n})`)))],
+      d.children.length > 0 && [sectionHead('Inside this center'), h('div', { class: 'row wrap' }, d.children.map((c) => h('a', { class: 'chip accent', href: '#/center/' + c.id }, `${c.name} (${c.n})`)))],
       h('h3', { style: 'margin-top:1rem' }, 'Thread'));
     let firstUsed = false;
     await pagedList(view, async (b) => { if (!b && !firstUsed) { firstUsed = true; return d; } return api(`/centers/${params.id}?before=${b}`); }, (p) => postCard(p, { nested: true }), richEmpty({ art: 'center', title: 'Nothing from your followed sources here yet', body: 'A center is a main attraction plus the whole it belongs to. Every capture of it joins one growing thread — but only captures from you and the sources you follow show up here.', peek: peekCenter(), actions: [{ label: 'Capture this place', onclick: () => openCapture() }, { label: 'Find who to follow', href: '#/discover', kind: 'ghost' }] }));
@@ -312,7 +312,7 @@ async function notificationsPage() {
     const { notifications } = await api('/notifications');
     const text = (n) => ({ like: 'liked your post', comment: 'commented on your post', follow: 'started following you' }[n.type]);
     view.replaceChildren(h('h1', {}, 'Notifications'), h('p', { class: 'small' }, h('a', { href: '#/control' }, 'Choose which notifications you get →')),
-      notifications.length ? h('div', { class: 'list' }, notifications.map((n) => h('div', { class: 'item', style: n.read ? '' : 'border-color:var(--gold);background:#f7edc4' },
+      notifications.length ? h('div', { class: 'list' }, notifications.map((n) => h('div', { class: 'item', style: n.read ? '' : 'border-color:var(--accent);background:var(--plum-tint)' },
         h('div', { class: 'avatar' }, initial(n.actor.displayName)),
         h('div', { class: 'grow' }, h('a', { class: 't', href: '#/u/' + n.actor.username }, n.actor.displayName), ' ' + text(n), n.snippet && h('div', { class: 's' }, '“' + n.snippet + '”'), h('div', { class: 's' }, timeAgo(n.createdAt)))
         , n.postId && h('a', { class: 'btn small ghost', href: '#/post/' + n.postId }, 'View'))))

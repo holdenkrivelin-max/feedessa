@@ -36,7 +36,7 @@ async function analyze(file, mime) {
     const category = CATS.find((c) => c.slug === o.category)?.slug || null;
     return { subject: clean(o.subject), attraction: clean(o.attraction), whole: clean(o.whole), category };
   } catch (e) {
-    console.warn('[vision] skipped:', e.message);
+    require('./log').warn('vision.skipped', { err: e.message });
     return null;
   }
 }

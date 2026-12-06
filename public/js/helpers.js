@@ -16,11 +16,13 @@ function helperAvatar(who, size = 44) {
   const c = (v) => `style="fill:var(${v})"`; const st = (v) => `style="stop-color:var(${v})"`;
   // static markup only (colours come from CSS variables)
   s.innerHTML = who === 'beck'
-    ? `<defs><radialGradient id="${g}" cx="35%" cy="30%" r="80%"><stop offset="0" ${st('--mn-plum-2')}/><stop offset="1" ${st('--mn-bg')}/></radialGradient></defs><circle cx="24" cy="24" r="23" fill="url(#${g})" style="stroke:var(--mn-amethyst)" stroke-width="1.5"/><circle cx="24" cy="24" r="14" fill="none" style="stroke:var(--mn-amethyst)" stroke-opacity=".45" stroke-width="1"/><path d="M24 9l3.2 11.8L39 24l-11.8 3.2L24 39l-3.2-11.8L9 24l11.8-3.2z" ${c('--mn-amethyst')}/><path d="M24 9l3.2 11.8L24 24z M39 24l-11.8 3.2L24 24z" ${c('--mn-rose')}/><circle cx="24" cy="24" r="2.2" ${c('--mn-bg')}/>`
-    : `<defs><linearGradient id="${g}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" ${st('--mn-rose')}/><stop offset="1" ${st('--mn-amethyst')}/></linearGradient></defs><circle cx="24" cy="24" r="23" fill="url(#${g})"/><circle cx="24" cy="24" r="21" fill="none" style="stroke:var(--mn-bg)" stroke-opacity=".35"/><text x="23" y="32" text-anchor="middle" font-family="Georgia,serif" font-weight="700" font-size="24" ${c('--mn-bg')}>B</text><path d="M36 9l1.3 3.2L40.5 13.5l-3.2 1.3L36 18l-1.3-3.2-3.2-1.3 3.2-1.3z" ${c('--mn-text')}/>`;
+    ? `<defs><radialGradient id="${g}" cx="35%" cy="30%" r="80%"><stop offset="0" ${st('--plum-lift')}/><stop offset="1" ${st('--bg')}/></radialGradient></defs><circle cx="24" cy="24" r="23" fill="url(#${g})" style="stroke:var(--accent)" stroke-width="1.5"/><circle cx="24" cy="24" r="14" fill="none" style="stroke:var(--accent)" stroke-opacity=".45" stroke-width="1"/><path d="M24 9l3.2 11.8L39 24l-11.8 3.2L24 39l-3.2-11.8L9 24l11.8-3.2z" ${c('--accent')}/><path d="M24 9l3.2 11.8L24 24z M39 24l-11.8 3.2L24 24z" ${c('--rose')}/><circle cx="24" cy="24" r="2.2" ${c('--bg')}/>`
+    : `<defs><linearGradient id="${g}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" ${st('--rose')}/><stop offset="1" ${st('--accent')}/></linearGradient></defs><circle cx="24" cy="24" r="23" fill="url(#${g})"/><circle cx="24" cy="24" r="21" fill="none" style="stroke:var(--bg)" stroke-opacity=".35"/><text x="23" y="32" text-anchor="middle" font-family="Georgia,serif" font-weight="700" font-size="24" ${c('--bg')}>B</text><path d="M36 9l1.3 3.2L40.5 13.5l-3.2 1.3L36 18l-1.3-3.2-3.2-1.3 3.2-1.3z" ${c('--text')}/>`;
   return s;
 }
-const hxBtn = (label, cls, onclick, attrs = {}) => h('button', { class: 'hxb ' + (cls || ''), type: 'button', onclick, ...attrs }, label);
+// Primary actions use the app's .btn.accent (Midnight amethyst); secondary ones .btn.ghost.
+const hxCls = (cls = '') => 'btn small hxb ' + (/\bprimary\b/.test(cls) ? 'accent ' : /\bghost\b/.test(cls) ? 'ghost ' : '') + cls;
+const hxBtn = (label, cls, onclick, attrs = {}) => h('button', { class: hxCls(cls), type: 'button', onclick, ...attrs }, label);
 const fmtM = (m) => (m < 950 ? `${Math.max(50, Math.round(m / 50) * 50)} m` : `${(m / 1000).toFixed(1)} km`);
 
 // One proposal card. s = { key, kind, title, reason, accept, role?, topic?, place?, following? }
@@ -107,7 +109,7 @@ function askBox(who, onSubmit) {
   const input = h('input', { type: 'search', id: who + '-ask', maxlength: '280', placeholder: H.placeholder, 'aria-label': `Ask ${H.name}`, autocomplete: 'off' });
   const say = (from, ...kids) => { const b = h('div', { class: 'hx-msg ' + from }, from === 'them' ? helperAvatar(who, 26) : null, h('div', { class: 'hx-bubble' }, kids)); thread.append(b); if (from === 'me') setTimeout(() => b.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30); return b; };
   const form = h('form', { class: 'hx-ask', onsubmit: (e) => { e.preventDefault(); const q = input.value.trim(); if (q.length < 2) return; input.value = ''; onSubmit(q); } },
-    h('label', { for: who + '-ask', class: 'sr' }, `Ask ${H.name}`), input, h('button', { class: 'hxb primary', type: 'submit' }, 'Ask'));
+    h('label', { for: who + '-ask', class: 'sr' }, `Ask ${H.name}`), input, h('button', { class: hxCls('primary'), type: 'submit' }, 'Ask'));
   return { el: h('div', {}, thread, form), say, thread, input };
 }
 
@@ -190,7 +192,7 @@ async function beckPane(pane, opts, show) {
         () => { status.textContent = 'Location not shared. Type a city instead.'; }, { timeout: 8000, maximumAge: 300000 });
     });
     const cityForm = h('form', { class: 'hx-ask', onsubmit: (e) => { e.preventDefault(); if (cityIn.value.trim().length < 2) return; loadPlaces({ city: cityIn.value.trim(), save: '1', ...(opts.topic ? { topic: opts.topic } : {}) }, opts.topicName); } },
-      h('label', { for: 'beck-city', class: 'sr' }, 'City'), cityIn, h('button', { class: 'hxb primary', type: 'submit' }, 'Explore'));
+      h('label', { for: 'beck-city', class: 'sr' }, 'City'), cityIn, h('button', { class: hxCls('primary'), type: 'submit' }, 'Explore'));
     placesBox.append(h('p', {}, opts.topicName ? `Places for “${opts.topicName}”: pick where to look.` : 'Real places from OpenStreetMap that fit what you follow. Following a place brings posts captured there into your feed.'), cityForm, h('div', { class: 'row wrap' }, locBtn), status, placeCards);
 
     const ask = askBox('beck', async (q) => {

@@ -27,7 +27,7 @@ async function expandTerms(text, { who = 'becka' } = {}) {
     const terms = (Array.isArray(arr) ? arr : []).map((x) => String(x || '').trim()).filter((x) => x.length >= 2 && x.length <= 60).slice(0, 12);
     return { terms, used: true };
   } catch (e) {
-    console.warn(`[${who}-ai] skipped:`, e.message);
+    require('./log').warn(`${who}_ai.skipped`, { err: e.message });
     return { terms: [], used: false, error: true };
   }
 }

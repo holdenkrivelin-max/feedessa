@@ -11,9 +11,9 @@ const devpg = require('../tools/dev-postgres');
 
 const SHOTS = process.env.SHOTS || '/workspace/feedessa-shots';
 const CHROME = process.env.CHROME || '/usr/bin/google-chrome';
-const PORT = 3800 + Math.floor(Math.random() * 100);
+let PORT = 0; // chosen free at startup (other servers may share this box)
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'feedessa-e2e-'));
-const BASE = `http://127.0.0.1:${PORT}`;
+let BASE = "";
 fs.mkdirSync(SHOTS, { recursive: true });
 const problems = [];
 let step = 0;
@@ -27,7 +27,7 @@ async function photo(name, c1, c2, label, withGps = false) {
 }
 
 (async () => {
-  const pg = devpg.start(TMP + '/pg', 54900 + Math.floor(Math.random() * 90)); await pg.ensureDb();
+  const pg = devpg.start(TMP + '/pg', await devpg.freePort(54500, 55900)); await pg.ensureDb();
   // Offline stand-in for OpenStreetMap (Nominatim + Overpass) so Beck's place flow is tested without the network.
   const osm = require('http').createServer((req, res) => { const ch = []; req.on('data', (c) => ch.push(c)); req.on('end', () => {
     const j = (x) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(x)); };
@@ -37,6 +37,7 @@ async function photo(name, c1, c2, label, withGps = false) {
     res.writeHead(404); res.end(); }); });
   await new Promise((r) => osm.listen(0, '127.0.0.1', r));
   fs.mkdirSync(TMP + '/tmpup');
+  PORT = await devpg.freePort(46000, 47000); BASE = `http://127.0.0.1:${PORT}`;
   const srv = spawn('node', ['src/server.js'], { cwd: path.join(__dirname, '..'), env: { ...process.env, PORT, DATABASE_URL: pg.url, DATA_DIR: TMP + '/data', UPLOAD_DIR: TMP + '/uploads', UPLOAD_TMP_DIR: TMP + '/tmpup', GEOCODER_DISABLED: '', NOMINATIM_URL: `http://127.0.0.1:${osm.address().port}`, OVERPASS_URL: `http://127.0.0.1:${osm.address().port}/interpreter`, GEOCODER_CONTACT: 'e2e@example.test', BECKA_AI_API_KEY: '', SESSION_SECRET: 'e2e-secret-e2e-secret', SUPABASE_URL: '' }, stdio: ['ignore', 'pipe', 'pipe'] });
   let slog = ''; srv.stdout.on('data', (d) => (slog += d)); srv.stderr.on('data', (d) => (slog += d));
   for (let i = 0; i < 100; i++) { try { if ((await fetch(BASE + '/healthz')).ok) break; } catch { /* wait */ } await new Promise((r) => setTimeout(r, 150)); }
@@ -46,11 +47,11 @@ async function photo(name, c1, c2, label, withGps = false) {
     const ctx = await browser.newContext(ctxOpts); const page = await ctx.newPage();
     page.on('console', (m) => { if (m.type() === 'error' && !/status of 401/.test(m.text())) problems.push('console: ' + m.text()); });
     page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
-    page.on('requestfailed', (r) => problems.push('requestfailed: ' + r.url() + ' ' + (r.failure() || {}).errorText));
+    page.on('requestfailed', (r) => { if (!/\/api\/(stream|messages\/stream)/.test(r.url())) problems.push('requestfailed: ' + r.url() + ' ' + (r.failure() || {}).errorText); }); // realtime streams are aborted on navigation by design
     page.on('response', (r) => { if (r.status() >= 500) problems.push('http ' + r.status() + ' ' + r.url()); });
     return page;
   };
-  const shot = async (page, name) => { await page.waitForTimeout(250); await page.screenshot({ path: path.join(SHOTS, `${String(++step).padStart(2, '0')}-${name}.png`), fullPage: false }); };
+  const shot = async (page, name) => { await page.waitForTimeout(900); await page.screenshot({ path: path.join(SHOTS, `${String(++step).padStart(2, '0')}-${name}.png`), fullPage: false }); };
   const signUp = async (page, u) => {
     await page.goto('/'); await page.waitForSelector('.landing');
     await page.getByRole('tab', { name: 'Create account' }).click();
@@ -68,9 +69,9 @@ async function photo(name, c1, c2, label, withGps = false) {
     if (tweak) await tweak(page);
   };
   const FOOD = 'Food and hospitality', ENT = 'Entertainment and culture';
-  const jpgA = await photo('a.jpg', '#0b2e1f', '#c9a227', 'Sourdough');
-  const jpgCap1 = await photo('cap1.jpg', '#5a3e1b', '#c9a227', 'Duck Confit', true);
-  const jpgCap2 = await photo('cap2.jpg', '#7a2e1b', '#e0bb45', 'Tarte Tatin');
+  const jpgA = await photo('a.jpg', '#3b1f4f', '#b48ad6', 'Sourdough');
+  const jpgCap1 = await photo('cap1.jpg', '#4a2147', '#b48ad6', 'Duck Confit', true);
+  const jpgCap2 = await photo('cap2.jpg', '#3d4a73', '#d98ca8', 'Tarte Tatin');
 
   try {
     // ---------- landing ----------
@@ -208,7 +209,7 @@ async function photo(name, c1, c2, label, withGps = false) {
     await pA.goto('/#/control'); await pA.locator('.switch', { hasText: 'Photos' }).locator('.tg').click(); await pA.waitForSelector('text=Saved');
     // Becka (people) and Beck (topics & places): proposal-only helpers with a handoff between them
     const following = (pg0) => pg0.evaluate(() => fetch('/api/following').then((r) => r.json()));
-    await pA.goto('/#/'); await pA.waitForSelector('.post'); assert.equal(await pA.locator('.hx-strip-b').count(), 2, 'feed has both helper entry points');
+    await pA.goto('/#/'); await pA.waitForSelector('.post:not(.skel)'); await pA.waitForSelector('.hx-strip-b'); { const n = await pA.locator('.hx-strip-b').count(); assert.equal(n, 2, 'feed has both helper entry points: ' + n + ' ' + await pA.evaluate(() => [...document.querySelectorAll('.hx-strip-b')].map((e) => e.closest('[class]').parentElement.className).join('|'))); }
     const fol0 = await following(pA);
     await pA.locator('button[aria-label="Becka, people to follow"]').click(); await pA.waitForSelector('text=Hi, I’m Becka.'); await pA.waitForTimeout(500); await shot(pA, 'becka');
     await pA.waitForSelector('text=What I know you like');

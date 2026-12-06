@@ -6,7 +6,25 @@ A personal feed that is *follow-built, never algorithmic*. Your home feed shows 
 subjects, communities and (optionally) whole categories **you** follow — newest first. No trending pile, no injected
 content, no fake activity, no seeded demo data: a brand-new install has zero users and zero posts.
 
-Brand: deep family green `#0b2e1f`, gold `#c9a227`, cream `#f5efe0`, Georgia serif headlines.
+Brand: "Midnight" — a dark, mysterious palette with Georgia serif headlines. All colours are CSS custom properties in `public/css/app.css` (`:root`); never hard-code a colour.
+
+| Variable | Value | Use |
+| --- | --- | --- |
+| `--bg` / `--bg-deep` | `#0a0710` / `#06040a` | page background / media wells |
+| `--surface` | `#130d1c` | cards, posts, inputs, sheets |
+| `--raised` | `#1d1429` | raised and hover surfaces, chips |
+| `--plum` (`--plum-tint`) | `#2f1a42` (`#20132d`) | filled controls, selected states |
+| `--accent` (`--accent-hi`) | `#b48ad6` (`#cdb0e6`) | amethyst: primary actions, links, focus |
+| `--on-accent` | `#1a0f26` | text on amethyst fills |
+| `--rose` (`--rose-hi`) | `#d98ca8` (`#eaa9c0`) | likes, badges, secondary accent |
+| `--text` / `--muted` | `#ece6f2` / `#a99bb8` | text |
+| `--line` (`--line-strong`) | `#2f2340` (`#4a395f`) | borders |
+| `--danger` | `#f2929c` | errors |
+| `--grad`, `--glow` | plum→amethyst gradient, soft amethyst glow | accents |
+
+Theme colour (`<meta theme-color>`, manifest `theme_color`/`background_color`, iOS status bar `black-translucent`, launch screens in `public/brand/splash/`) is the near-black plum `#0a0710`. Amethyst and rose are used sparingly, as glowing accents; a soft vignette and faint grain sit over the page.
+
+Use `.btn.accent` for the primary action (`.btn.gold` is a legacy alias). Text pairings meet WCAG AA. The logo is the original spiral remapped to amethyst/rose (`tools/make-brand-assets.py`); the retired gold artwork is kept, unused, in `public/brand/original/`.
 
 ## What's in the app
 
@@ -55,8 +73,12 @@ With no `DATABASE_URL` set (development only) the app starts a local throw-away-
 Or point it at any Postgres: `DATABASE_URL=postgres://user:pass@host/db npm start`.
 
 ```bash
-npm test             # API + security tests (own temp Postgres, mock Supabase Storage, mock geocoder/vision)
+npm test             # API + security, scale (queue, pagination, rate limits, SSE, caching) and bug-sweep suites (own temp Postgres)
 npm run e2e          # Playwright phone-viewport end-to-end run + screenshots (needs Chrome; CHROME=/path, SHOTS=/dir)
+npm run migrate      # apply pending migrations and exit (or let the server do it on boot; MIGRATE_ON_BOOT=0 to stop that)
+npm run worker       # standalone background-job worker (set JOBS_WORKER=0 on the web service when you run this)
+npm run explain      # EXPLAIN ANALYZE the hot queries on a throwaway DB of synthetic rows -> perf/EXPLAIN.md
+npm run loadtest     # autocannon against the real server on a throwaway DB of synthetic rows -> perf/LOADTEST.md
 npm run reset-db     # delete every user/post (schema + the 10 categories stay)
 ```
 
@@ -84,6 +106,7 @@ npm run reset-db     # delete every user/post (schema + the 10 categories stay)
 | `DATABASE_SSL` | no | `off` for a Postgres without SSL |
 | `DATABASE_POOL_MAX` | no | Default `8` (Supabase free pooler allows ~15 clients) |
 | `DATA_DIR`, `UPLOAD_DIR` | dev only | Local dev data / media folders. Not used in production |
+| Scale knobs | no | Logging, rate limits, job worker, realtime, media variants, timeouts: see `.env.example` and [SCALING.md](SCALING.md#knobs). Defaults suit one free instance |
 
 If any of `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_BUCKET` is missing, media is saved on local disk —
 fine for development, **not** for Render's free tier (its disk is wiped on every restart).
@@ -157,3 +180,36 @@ size limits + metadata stripping, media only for signed-in users, parameterized 
 
 No password reset / email verification / account deletion yet; rate limits are per-instance; Capture isn't shown during
 onboarding (before an account is set up); the Eona OS "Face" is a simple placeholder glyph until the real symbol is supplied.
+
+## Scaling
+
+The app is stateless (sessions, rate limits and background jobs live in Postgres; media in Supabase Storage), so it runs
+as many instances as you like. It has keyset pagination, trigger-maintained counters, full-text + trigram search, a
+Postgres `SKIP LOCKED` job queue, live updates over SSE (Postgres LISTEN/NOTIFY, with a polling fallback), WebP/AVIF image
+variants, and an installable offline-capable PWA. Health checks: `/healthz` (liveness) and `/readyz` (database, realtime,
+jobs). Architecture, measured query times and load numbers, free-tier limits and the paid upgrade path are in
+**[SCALING.md](SCALING.md)**. CI (`.github/workflows/ci.yml`) runs every test suite on each push and pull request.
+
+## Social layer (Messages, groups, weekly)
+
+- **Messages** (`#/messages`): iMessage-style DMs with anyone you follow. If they don't follow you back, the
+  message waits in their **Requests** until they accept or reply (no read receipts until then). Group chats
+  (named, emoji/photo, optional topic) with people you follow or who follow you; the creator is admin.
+  Public topic groups are listed on the topic page and joining is opt-in; new members don't see older history.
+  Typing dots, Delivered/Read receipts, tapbacks (❤️ 👍 👎 😂 ‼️ ❓), reply threads, photo/video messages
+  (same upload + Supabase Storage path as posts), delete-for-me, mute, block and report.
+- **Realtime**: Server-Sent Events at `/api/messages/stream`; the client falls back to polling every 5s.
+  The event bus is in-process (`src/social/realtime.js`), which fits a single instance (Render free).
+  For multiple instances, replace `publish()` with Postgres LISTEN/NOTIFY or Redis.
+- **What's In** (`#/predict`): stake free points (100 every week, never purchasable, no cash value) on the
+  hottest topic. `score = 3 × new follows + 2 × new posts + 1 × new likes` in the week (Mon 00:00 ET → Mon 00:00 ET).
+  Picks for the current week lock Thursday 00:00 ET, and after that picks go to next week. Winning stakes pay 2×,
+  and a week with no activity refunds. Resolution is idempotent and runs on startup and lazily on requests
+  (`src/social/weekly.js`), so a sleeping free host still settles weeks.
+- **Best of the Week** (`#/polls`, `#/poll/:topic`): one poll per topic per week. Users nominate real posts,
+  creators, subjects and communities (3 per person per poll, no self-nomination). One vote per person, and
+  results show after you vote or once the week ends. A past-weeks archive is available. Becka *proposes*
+  following last week's winners; nothing is followed automatically.
+- Migration: `migrations/010_social.sql` (idempotent, RLS enabled, no grants to Data API roles). No new env vars.
+- Tests: `npm run test:social` (API) and `npm run e2e:social` (Playwright, phone viewport; screenshots in
+  `/workspace/feedessa-shots/social` or `$SHOTS`).

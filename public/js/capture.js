@@ -11,7 +11,7 @@ function openCapture() {
   const chooser = () => body.replaceChildren(
     art('camera', { compact: true }),
     h('p', { class: 'muted' }, 'Everything you take a picture of feeds the feed. Capture it, add a line if you like, and post — only people who follow you, the subject or the category will see it.'),
-    h('button', { class: 'btn gold block', onclick: () => cameraIn.click() }, '📷  Take a photo or video'),
+    h('button', { class: 'btn accent block', onclick: () => cameraIn.click() }, '📷  Take a photo or video'),
     h('button', { class: 'btn ghost block', style: 'margin-top:.6rem', onclick: () => uploadIn.click() }, 'Upload from my library'),
     h('p', { class: 'small muted' }, 'Location is read from the photo’s own GPS if it has one, or from your device only if you allow it. Location data is stripped from the saved file.'),
     cameraIn, uploadIn);
@@ -52,7 +52,7 @@ function openCapture() {
     const comSel = h('select', { id: 'cap-com' }, h('option', { value: '' }, 'No community'));
     const err = h('div');
     const center = centerFields(sg.center || {}, { source: sg.center && SRC[sg.center.source] });
-    const post = h('button', { class: 'btn gold block', style: 'margin-top:1rem;font-size:1.05rem', disabled: true }, 'Post');
+    const post = h('button', { class: 'btn accent block', style: 'margin-top:1rem;font-size:1.05rem', disabled: true }, 'Post');
     let cats = []; let subjectsByCat = {};
 
     const loadCat = async (slug) => {
@@ -85,6 +85,16 @@ function openCapture() {
       try { const r = await api(`/captures/${draft.id}/suggest`, { method: 'POST', body: { note: note.value, place: { name: place.value } } }); await applySuggestions(r.suggestions); } catch { /* ignore */ }
     }, 500); };
     note.addEventListener('input', refresh); place.addEventListener('input', refresh);
+    // Photo recognition that took longer than the server's budget finishes in the background: check back.
+    if (draft.visionPending) (async () => {
+      for (let i = 0; i < 8 && body.isConnected; i++) {
+        await new Promise((r) => setTimeout(r, 3000));
+        try {
+          const r = await api(`/captures/${draft.id}/suggest`, { method: 'POST', body: { note: note.value, place: { name: place.value } } });
+          if (!r.visionPending) { draft.visionPending = false; draft.visionUsed = r.visionUsed; await applySuggestions(r.suggestions); break; }
+        } catch { break; }
+      }
+    })();
 
     const locBtn = h('button', { type: 'button', class: 'btn small ghost', onclick: async (e) => {
       if (!navigator.geolocation) return toast('This device can’t share its location.');

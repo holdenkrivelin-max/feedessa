@@ -12,15 +12,21 @@ const slugify = (s) => String(s).toLowerCase().normalize('NFKD').replace(/[\u030
 const cleanName = (s) => String(s || '').trim().replace(/\s+/g, ' ');
 const publicUser = (u) => ({ id: u.id, username: u.username, displayName: u.display_name, bio: u.bio, accountType: u.account_type });
 const likeEsc = (s) => s.replace(/[\\%_]/g, (m) => '\\' + m);
-const intParam = (v) => { const n = Number.parseInt(v, 10); return Number.isFinite(n) && n > 0 && n < 2147483647 ? n : 0; };
+// Strict: only canonical positive int32 strings/numbers ("12abc" used to parse as 12).
+const intParam = (v) => { const s = String(v ?? '').trim(); if (!/^[1-9][0-9]{0,9}$/.test(s)) return 0; const n = Number(s); return n < 2147483647 ? n : 0; };
 const MAX_ID = 2147483647;
 
 // ---------- prefs ----------
+// Read first; only insert the defaults row the first time (every feed read used to attempt a write).
 async function feedPrefs(uid) {
+  const row = await db.get('SELECT * FROM feed_prefs WHERE user_id = ?', [uid]);
+  if (row) return row;
   await db.run('INSERT OR IGNORE INTO feed_prefs (user_id) VALUES (?)', [uid]);
   return db.get('SELECT * FROM feed_prefs WHERE user_id = ?', [uid]);
 }
 async function notifPrefs(uid) {
+  const row = await db.get('SELECT * FROM notification_prefs WHERE user_id = ?', [uid]);
+  if (row) return row;
   await db.run('INSERT OR IGNORE INTO notification_prefs (user_id) VALUES (?)', [uid]);
   return db.get('SELECT * FROM notification_prefs WHERE user_id = ?', [uid]);
 }
@@ -28,9 +34,14 @@ async function notify(userId, type, actorId, postId = null) {
   if (userId === actorId) return;
   const p = await notifPrefs(userId);
   if (!p['on_' + type]) return;
-  if (type === 'like' && await db.get("SELECT 1 AS x FROM notifications WHERE user_id=? AND type='like' AND actor_id=? AND post_id=?", [userId, actorId, postId])) return;
-  if (type === 'follow' && await db.get("SELECT 1 AS x FROM notifications WHERE user_id=? AND type='follow' AND actor_id=? AND read_at IS NULL", [userId, actorId])) return;
-  await db.run('INSERT INTO notifications (user_id, type, actor_id, post_id) VALUES (?,?,?,?)', [userId, type, actorId, postId]);
+  // Check-then-insert under a per (recipient, actor, type) transaction lock: parallel like/unlike/like or
+  // double-tapped follows used to slip duplicate notifications past the dedupe check.
+  await db.tx(async (t) => {
+    await t.get('SELECT pg_advisory_xact_lock(hashtext(?)) AS x', [`notify:${type}:${userId}:${actorId}`]);
+    if (type === 'like' && await t.get("SELECT 1 AS x FROM notifications WHERE user_id=? AND type='like' AND actor_id=? AND post_id=?", [userId, actorId, postId])) return;
+    if (type === 'follow' && await t.get("SELECT 1 AS x FROM notifications WHERE user_id=? AND type='follow' AND actor_id=? AND read_at IS NULL", [userId, actorId])) return;
+    await t.run('INSERT INTO notifications (user_id, type, actor_id, post_id) VALUES (?,?,?,?)', [userId, type, actorId, postId]);
+  });
 }
 
 // ---------- visibility (the follow rule) ----------
@@ -75,14 +86,15 @@ async function prefParams(uid) {
   return { me: uid, src_own: p.src_own, src_users: p.src_users, src_subjects: p.src_subjects, src_communities: p.src_communities, src_categories: p.src_categories, src_centers: p.src_centers, show_text: p.show_text, show_image: p.show_image, show_video: p.show_video, show_link: p.show_link };
 }
 
+// Explicit column list (never p.*: keeps the search tsvector and future wide columns off the wire).
+const POST_COLS = `p.id, p.user_id, p.kind, p.body, p.media_path, p.media_type, p.media_variants, p.link_url, p.category_id, p.subject_id,
+  p.community_id, p.is_capture, p.place_name, p.place_lat, p.place_lng, p.place_type, p.center_id, p.created_at, p.like_count, p.comment_count`;
 const POST_SELECT = `
-  SELECT p.*, u.username, u.display_name, u.account_type,
+  SELECT ${POST_COLS}, u.username, u.display_name, u.account_type,
     c.name AS category_name, c.slug AS category_slug, s.name AS subject_name, co.name AS community_name,
     ce.name AS center_name, ce.parent_id AS center_parent_id,
-    (SELECT COUNT(*) FROM likes l WHERE l.post_id = p.id) AS like_count,
-    EXISTS(SELECT 1 FROM likes l WHERE l.post_id = p.id AND l.user_id = @me) AS liked,
-    EXISTS(SELECT 1 FROM saved_posts sp WHERE sp.post_id = p.id AND sp.user_id = @me) AS saved,
-    (SELECT COUNT(*) FROM comments cm WHERE cm.post_id = p.id) AS comment_count,
+    EXISTS(SELECT 1 FROM likes l WHERE l.user_id = @me AND l.post_id = p.id) AS liked,
+    EXISTS(SELECT 1 FROM saved_posts sp WHERE sp.user_id = @me AND sp.post_id = p.id) AS saved,
     (p.user_id = @me) AS own,
     EXISTS(SELECT 1 FROM follows f WHERE f.user_id=@me AND f.target_type='user' AND f.target_id = p.user_id) AS via_user,
     (p.subject_id IS NOT NULL AND EXISTS(SELECT 1 FROM follows f WHERE f.user_id=@me AND f.target_type='subject' AND f.target_id = p.subject_id)) AS via_subject,
@@ -98,40 +110,95 @@ const POST_SELECT = `
   LEFT JOIN communities co ON co.id = p.community_id
   LEFT JOIN centers ce ON ce.id = p.center_id`;
 
-// ---------- centers ----------
-async function centerChain(id) {
-  const chain = [];
-  let cur = id;
-  for (let i = 0; cur && i < 10; i++) {
-    const c = await db.get('SELECT id, name, parent_id FROM centers WHERE id = ?', [cur]);
-    if (!c) break;
-    chain.unshift({ id: c.id, name: c.name });
-    cur = c.parent_id;
-  }
-  return chain; // root first ... center last
+// ---------- the home feed query (fan-out on read, bounded) ----------
+// Instead of scanning every post and testing the follow rule row by row, take the newest `lim` post ids
+// from EACH followed source through its own index (posts(user_id,id), (subject_id,id), (community_id,id),
+// (category_id,id), (center_id,id)) with a LATERAL top-N, then merge. Cost is O(sources x page size),
+// independent of how many posts exist. Exactly the same sources as VISIBLE_SQL; still newest-first only.
+//   mode 'prefs' -> honours Feed Control (source toggles, post types, hidden topics)
+//   mode 'all'   -> every followed source, no filters (used to count what Feed Control hides)
+function feedIdsSql(mode = 'prefs') {
+  const P = mode === 'prefs';
+  const FILT = P ? `AND ((p.kind='text' AND @show_text) OR (p.kind='image' AND @show_image) OR (p.kind='video' AND @show_video) OR (p.kind='link' AND @show_link))
+      AND (p.user_id = @me OR NOT EXISTS (SELECT 1 FROM hidden_topics h WHERE h.user_id=@me AND (
+        (h.target_type='subject' AND h.target_id = p.subject_id) OR (h.target_type='category' AND h.target_id = p.category_id))))` : '';
+  const g = (flag) => (P ? `@${flag}` : 'true');
+  const RANGE = 'p.id < @before AND p.id > @after';
+  const lat = (col, from, flag, extra = '') => `(SELECT q.id FROM ${from}, LATERAL (SELECT p.id FROM posts p WHERE p.${col} = src.id AND ${RANGE} ${FILT} ORDER BY p.id DESC LIMIT @lim) q WHERE ${g(flag)} ${extra})`;
+  return `WITH fl AS (SELECT target_type, target_id FROM follows WHERE user_id = @me),
+  cen AS (
+    SELECT target_id AS id FROM fl WHERE target_type = 'center'
+    UNION SELECT c1.id FROM centers c1 JOIN fl ON fl.target_type = 'center' AND c1.parent_id = fl.target_id
+    UNION SELECT c2.id FROM centers c2 JOIN centers c1 ON c2.parent_id = c1.id JOIN fl ON fl.target_type = 'center' AND c1.parent_id = fl.target_id
+  ),
+  cand AS (
+    (SELECT p.id FROM posts p WHERE ${g('src_own')} AND p.user_id = @me AND ${RANGE} ${FILT} ORDER BY p.id DESC LIMIT @lim)
+    UNION ALL ${lat('user_id', "(SELECT target_id AS id FROM fl WHERE target_type = 'user') src", 'src_users')}
+    UNION ALL ${lat('subject_id', "(SELECT target_id AS id FROM fl WHERE target_type = 'subject') src", 'src_subjects')}
+    UNION ALL ${lat('community_id', "(SELECT target_id AS id FROM fl WHERE target_type = 'community') src", 'src_communities')}
+    UNION ALL ${lat('category_id', "(SELECT target_id AS id FROM fl WHERE target_type = 'category') src", 'src_categories')}
+    UNION ALL ${lat('center_id', 'cen src', 'src_centers')}
+  ),
+  top AS (SELECT DISTINCT id FROM cand ORDER BY id DESC LIMIT @lim)`;
 }
-// names = [larger whole, whole, attraction] (any may be empty); returns id of the deepest center
+const FEED_SQL = `${feedIdsSql('prefs')} ${POST_SELECT} WHERE p.id IN (SELECT id FROM top) ORDER BY p.id DESC`;
+
+// ---------- post search (newest-first, never ranked) ----------
+// Each way a post can match is its own index-backed branch with its own top-N, merged afterwards.
+// (One big OR made Postgres walk posts_pkey backwards and filter every row: ~400 ms on 400k posts
+// for a search with no hits. Branches keep it to a few ms.) Params: @tsq @hasts @like @before @lim
+function searchIdsSql(trgm) {
+  const R = 'p.id < @before';
+  const name = (col, from) => `(SELECT q.id FROM ${from} src, LATERAL (SELECT p.id FROM posts p WHERE p.${col} = src.id AND ${R} ORDER BY p.id DESC LIMIT @lim) q)`;
+  return `WITH cand AS (
+    (SELECT p.id FROM posts p WHERE @hasts AND p.search_tsv @@ to_tsquery('simple', @tsq) AND ${R} ORDER BY p.id DESC LIMIT @lim)
+    UNION ALL ${name('center_id', "(SELECT id FROM centers WHERE name LIKE @like ESCAPE '\\' LIMIT 200)")}
+    UNION ALL ${name('subject_id', "(SELECT id FROM interests WHERE kind = 'subject' AND name LIKE @like ESCAPE '\\' LIMIT 200)")}
+    UNION ALL ${name('category_id', "(SELECT id FROM interests WHERE kind = 'category' AND name LIKE @like ESCAPE '\\')")}
+    ${trgm ? `UNION ALL (SELECT p.id FROM posts p WHERE p.body LIKE @like ESCAPE '\\' AND ${R} ORDER BY p.id DESC LIMIT @lim)
+    UNION ALL (SELECT p.id FROM posts p WHERE p.place_name LIKE @like ESCAPE '\\' AND ${R} ORDER BY p.id DESC LIMIT @lim)` : ''}
+  ),
+  top AS (SELECT DISTINCT id FROM cand ORDER BY id DESC LIMIT @lim)`;
+}
+
+// ---------- centers ----------
+async function centerChains(ids) {
+  const out = new Map();
+  const list = [...new Set(ids.filter(Boolean))];
+  if (!list.length) return out;
+  const rows = await db.all(`WITH RECURSIVE ch AS (
+      SELECT c.id AS leaf, c.id, c.name, c.parent_id, 0 AS depth FROM centers c WHERE c.id = ANY(@ids::int[])
+      UNION ALL SELECT ch.leaf, pc.id, pc.name, pc.parent_id, ch.depth + 1 FROM centers pc JOIN ch ON pc.id = ch.parent_id WHERE ch.depth < 10)
+    SELECT leaf, id, name, depth FROM ch ORDER BY leaf, depth DESC`, { ids: list });
+  for (const r of rows) { if (!out.has(r.leaf)) out.set(r.leaf, []); out.get(r.leaf).push({ id: r.id, name: r.name }); }
+  return out; // leaf -> [root ... leaf]
+}
+async function centerChain(id) { return (await centerChains([id])).get(id) || []; }
+// names = [larger whole, whole, attraction] (any may be empty); returns id of the deepest center.
+// Race-safe: concurrent captures of the same attraction converge on one row (unique (parent, slug)).
 async function findOrCreateCenter(names, userId) {
   const levels = names.map(cleanName).filter(Boolean).slice(0, 3);
   let parent = null;
   for (const name of levels) {
     if (name.length > 80) throw new Error('Center names are limited to 80 characters.');
     const slug = slugify(name) || crypto.createHash('sha1').update(name).digest('hex').slice(0, 8);
-    let row = parent === null
-      ? await db.get('SELECT id FROM centers WHERE slug = ? AND parent_id IS NULL', [slug])
-      : await db.get('SELECT id FROM centers WHERE slug = ? AND parent_id = ?', [slug, parent]);
-    if (!row) row = { id: await db.insert('INSERT INTO centers (name, slug, parent_id, created_by) VALUES (?,?,?,?)', [name, slug, parent, userId]) };
+    const find = () => (parent === null
+      ? db.get('SELECT id FROM centers WHERE slug = ? AND parent_id IS NULL ORDER BY id LIMIT 1', [slug])
+      : db.get('SELECT id FROM centers WHERE slug = ? AND parent_id = ? ORDER BY id LIMIT 1', [slug, parent]));
+    let row = await find();
+    if (!row) {
+      const id = await db.insert('INSERT OR IGNORE INTO centers (name, slug, parent_id, created_by) VALUES (?,?,?,?)', [name, slug, parent, userId]);
+      row = id ? { id } : await find();
+    }
     parent = row.id;
   }
   return parent;
 }
 const SUBTREE = `WITH RECURSIVE sub(id) AS (SELECT CAST(@root AS INTEGER) UNION ALL SELECT c.id FROM centers c JOIN sub ON c.parent_id = sub.id)`;
 async function relatedScope(centerId) { // the "whole": the parent if there is one, else the center itself
-  const c = await db.get('SELECT id, parent_id FROM centers WHERE id = ?', [centerId]);
+  const c = await db.get('SELECT c.id, c.parent_id, COALESCE(pc.name, c.name) AS root_name FROM centers c LEFT JOIN centers pc ON pc.id = c.parent_id WHERE c.id = ?', [centerId]);
   if (!c) return null;
-  const rootId = c.parent_id || c.id;
-  const name = (await db.get('SELECT name FROM centers WHERE id = ?', [rootId])).name;
-  return { rootId, name };
+  return { rootId: c.parent_id || c.id, name: c.root_name };
 }
 async function relatedCount(centerId, me, excludePostId) {
   const sc = await relatedScope(centerId);
@@ -139,9 +206,36 @@ async function relatedCount(centerId, me, excludePostId) {
   const r = await db.get(`${SUBTREE} SELECT COUNT(*) AS n FROM posts p WHERE p.center_id IN (SELECT id FROM sub) AND p.id != @ex AND ${VISIBLE_SQL}`, { root: sc.rootId, ex: excludePostId || 0, me });
   return { count: r.n, scope: { id: sc.rootId, name: sc.name } };
 }
+// Visible posts under each scope root, for a whole page of posts in ONE query.
+async function relatedCountsByRoot(roots, me) {
+  const list = [...new Set(roots)];
+  if (!list.length) return new Map();
+  const rows = await db.all(`WITH RECURSIVE sub(root, id) AS (
+      SELECT r, r FROM unnest(@roots::int[]) AS r
+      UNION ALL SELECT sub.root, c.id FROM centers c JOIN sub ON c.parent_id = sub.id)
+    SELECT sub.root, COUNT(p.id) AS n FROM sub JOIN posts p ON p.center_id = sub.id WHERE ${VISIBLE_SQL} GROUP BY sub.root`, { roots: list, me });
+  return new Map(rows.map((r) => [r.root, r.n]));
+}
 
-// ---------- post shaping ----------
-async function shapePost(r, me, { withRelated = true } = {}) {
+// ---------- post shaping (batched: a page of N posts costs a constant number of queries) ----------
+const isVisibleRow = (r) => !!(r.own || r.via_user || r.via_subject || r.via_community || r.via_category || r.via_center);
+function mediaOf(r, signedMap) {
+  if (!r.media_path) return null;
+  const m = { url: '/uploads/' + r.media_path, type: r.media_type };
+  if (signedMap[r.media_path]) m.direct = signedMap[r.media_path];
+  const v = r.media_variants;
+  if (v && typeof v === 'object') {
+    if (v.width && v.height) { m.width = v.width; m.height = v.height; }
+    const vv = {};
+    for (const k of ['thumb', 'display', 'avif']) if (v[k] && v[k].name) {
+      vv[k] = { url: '/uploads/' + v[k].name, w: v[k].w, h: v[k].h, type: v[k].type };
+      if (signedMap[v[k].name]) vv[k].direct = signedMap[v[k].name];
+    }
+    if (Object.keys(vv).length) m.variants = vv;
+  }
+  return m;
+}
+function shapeOne(r, chains, related, signedMap) {
   const why = [];
   if (r.own) why.push('Your post');
   if (r.via_user) why.push(r.account_type === 'publisher' ? `You follow the publisher @${r.username}` : `You follow @${r.username}`);
@@ -151,7 +245,7 @@ async function shapePost(r, me, { withRelated = true } = {}) {
   if (r.via_center && !r.via_user && !r.own) why.push(`You follow the place or attraction “${r.center_name}”`);
   const post = {
     id: r.id, kind: r.kind, body: r.body, link: r.link_url, isCapture: !!r.is_capture,
-    media: r.media_path ? { url: '/uploads/' + r.media_path, type: r.media_type } : null,
+    media: mediaOf(r, signedMap),
     author: { id: r.user_id, username: r.username, displayName: r.display_name, accountType: r.account_type },
     category: { id: r.category_id, slug: r.category_slug, name: r.category_name },
     subject: r.subject_id ? { id: r.subject_id, name: r.subject_name } : null,
@@ -162,17 +256,33 @@ async function shapePost(r, me, { withRelated = true } = {}) {
     why,
   };
   if (r.center_id) {
-    post.center = { id: r.center_id, name: r.center_name, chain: (await centerChain(r.center_id)).map((c) => c.name) };
-    if (withRelated) {
-      const rel = await relatedCount(r.center_id, me, r.id);
-      post.center.related = rel.count;
-      post.center.scope = rel.scope;
+    const chain = chains.get(r.center_id) || [{ id: r.center_id, name: r.center_name }];
+    post.center = { id: r.center_id, name: r.center_name, chain: chain.map((c) => c.name) };
+    if (related) {
+      const root = chain.length > 1 ? chain[chain.length - 2] : chain[chain.length - 1];
+      const n = related.get(root.id) || 0;
+      post.center.related = Math.max(0, n - (isVisibleRow(r) ? 1 : 0));
+      post.center.scope = { id: root.id, name: root.name };
     }
   }
   return post;
 }
+async function shapeRows(rows, me, { withRelated = true } = {}) {
+  if (!rows.length) return [];
+  const chains = await centerChains(rows.map((r) => r.center_id));
+  let related = null;
+  if (withRelated) {
+    const roots = [];
+    for (const r of rows) if (r.center_id) { const ch = chains.get(r.center_id) || []; if (ch.length) roots.push((ch.length > 1 ? ch[ch.length - 2] : ch[ch.length - 1]).id); }
+    related = await relatedCountsByRoot(roots, me);
+  }
+  const names = [];
+  for (const r of rows) if (r.media_path) { names.push(r.media_path); const v = r.media_variants; if (v) for (const k of ['thumb', 'display', 'avif']) if (v[k] && v[k].name) names.push(v[k].name); }
+  const signedMap = names.length ? await storage.signMany(names) : {};
+  return rows.map((r) => shapeOne(r, chains, related, signedMap));
+}
+async function shapePost(r, me, opts) { return (await shapeRows([r], me, opts))[0]; }
 const getPost = (id, me) => db.get(`${POST_SELECT} WHERE p.id = @id`, { me, id });
-const shapeRows = async (rows, me, opts) => { const out = []; for (const r of rows) out.push(await shapePost(r, me, opts)); return out; };
 
 // ---------- uploads ----------
 const IMAGE_TYPES = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/gif': '.gif', 'image/webp': '.webp' };
@@ -201,7 +311,7 @@ const rmTmp = (f) => f && f.path && fs.rm(f.path, { force: true }, () => {});
 
 module.exports = {
   db, nowIso, bad, wrap, slugify, cleanName, publicUser, likeEsc, intParam, MAX_ID, feedPrefs, notifPrefs, notify,
-  VISIBLE_SQL, PREFS_SQL, prefParams, POST_SELECT, shapePost, shapeRows, getPost,
-  centerChain, findOrCreateCenter, relatedCount, relatedScope, SUBTREE,
+  VISIBLE_SQL, PREFS_SQL, prefParams, POST_SELECT, POST_COLS, FEED_SQL, feedIdsSql, searchIdsSql, shapePost, shapeRows, getPost,
+  centerChain, centerChains, relatedCountsByRoot, findOrCreateCenter, relatedCount, relatedScope, SUBTREE,
   IMAGE_TYPES, VIDEO_TYPES, uploadOne, rmTmp, storage, MAX_IMAGE_MB, MAX_VIDEO_MB,
 };

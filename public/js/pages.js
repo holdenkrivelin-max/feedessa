@@ -22,6 +22,7 @@ function authPage(params) {
           ? await api('/auth/signin', { method: 'POST', body: { identifier: v('identifier'), password: v('password') } })
           : await api('/auth/signup', { method: 'POST', body: { username: v('username'), email: v('email'), displayName: v('displayName'), password: v('password') } });
         await refreshMe();
+        liveStart();
         go(r.onboarded ? '#/' : '#/onboarding');
       } catch (er) { errSlot.replaceChildren(errBox(er)); btn.disabled = false; }
     } },
@@ -33,7 +34,7 @@ function authPage(params) {
            f('email', 'Email', 'email', { autocomplete: 'email' }),
            f('password', 'Password', 'password', { autocomplete: 'new-password', minlength: '8' }),
            h('div', { class: 'small muted' }, 'At least 8 characters')],
-      h('button', { class: 'btn gold block', type: 'submit', style: 'margin-top:1.1rem' }, mode === 'signin' ? 'Sign in' : 'Create my account'));
+      h('button', { class: 'btn accent block', type: 'submit', style: 'margin-top:1.1rem' }, mode === 'signin' ? 'Sign in' : 'Create my account'));
     panel.replaceChildren(tabs, form, errSlot);
   }
   draw();
@@ -78,7 +79,7 @@ function createDialog(kind, categorySlug, done) {
   const m = modal(kind === 'subject' ? 'New subject' : 'New community', h('div', {},
     h('p', { class: 'small muted' }, kind === 'subject' ? 'Subjects are topics inside a category that people can follow.' : 'Communities are open spaces inside a category. Following one is how its posts reach your feed.'),
     h('label', { for: 'nm' }, 'Name'), name, kind === 'community' && [h('label', { for: 'ds' }, 'Description (optional)'), desc], err,
-    h('button', { class: 'btn gold block', style: 'margin-top:1rem', onclick: async (e) => {
+    h('button', { class: 'btn accent block', style: 'margin-top:1rem', onclick: async (e) => {
       e.target.disabled = true;
       try { await api(kind === 'subject' ? '/subjects' : '/communities', { method: 'POST', body: { categorySlug, name: name.value, description: desc.value } }); m.close(); toast('Created'); done && done(); } catch (er) { err.replaceChildren(errBox(er)); e.target.disabled = false; }
     } }, 'Create')));
@@ -87,10 +88,11 @@ function createDialog(kind, categorySlug, done) {
 
 // ===== Home feed =====
 async function feedPage() {
-  const view = h('div', {}, loading());
+  const view = h('div', {}, skeletonPosts(3));
   shell(view, 'home');
   try {
     const first = await api('/feed');
+    if (!view.isConnected) return;
     const fc = first.followCounts || {};
     const totalFollows = Object.values(fc).reduce((a, b) => a + b, 0);
     const summary = h('div', { class: 'card small', style: 'margin-bottom:.9rem' },
@@ -100,7 +102,23 @@ async function feedPage() {
         ? `Following ${plural(fc.user || 0, 'creator/publisher')}, ${plural(fc.subject || 0, 'subject')}, ${plural(fc.community || 0, 'community', 'communities')}, ${plural(fc.category || 0, 'whole category', 'whole categories')}, ${plural(fc.center || 0, 'place or attraction')}. `
         : 'You aren’t following anything yet. '),
       first.filteredOut > 0 && h('div', { style: 'margin-top:.3rem' }, `${plural(first.filteredOut, 'post')} from followed sources ${first.filteredOut === 1 ? 'is' : 'are'} hidden by your Feed Control. `, h('a', { href: '#/control' }, 'Review')));
-    view.replaceChildren(summary, helperStrip({ context: 'feed' }));
+    // "New posts" pill: live (SSE) or polled. Never auto-inserts; you choose when to look.
+    let top = first.posts.length ? first.posts[0].id : 0;
+    const pill = h('button', { class: 'newpill hidden', onclick: () => { window.scrollTo({ top: 0, behavior: 'smooth' }); render(); } });
+    let checking = false;
+    const check = async () => {
+      if (checking || !pill.isConnected) return;
+      checking = true;
+      try {
+        const u = await api('/feed/updates?after=' + (top || 1));
+        if (u.count > 0) { pill.textContent = `${u.capped ? u.count + '+' : u.count} new ${u.count === 1 ? 'post' : 'posts'} · show`; pill.classList.remove('hidden'); }
+      } catch { /* quiet */ }
+      checking = false;
+    };
+    const offs = [onLive('post', check), onLive('tick', check)];
+    const gone = new MutationObserver(() => { if (!pill.isConnected) { offs.forEach((f) => f()); gone.disconnect(); } });
+    gone.observe(document.getElementById('app'), { childList: true });
+    view.replaceChildren(pill, installCard(), summary, helperStrip({ context: 'feed' }));
     const empty = await emptyFeed(totalFollows, first.filteredOut);
     // reuse the first page, then page onward
     let firstUsed = false;
@@ -175,7 +193,7 @@ async function composePage() {
       modeTabs, h('label', { for: 'pb' }, 'Text'), body, attach,
       h('label', { for: 'pc' }, 'Category (required)'), cat, h('label', { for: 'ps' }, 'Subject (optional)'), sub, h('label', { for: 'pco' }, 'Community (optional)'), com,
       centerUi.el, err,
-      h('button', { class: 'btn gold block', type: 'submit', style: 'margin-top:1.1rem' }, 'Post'));
+      h('button', { class: 'btn accent block', type: 'submit', style: 'margin-top:1.1rem' }, 'Post'));
     view.replaceChildren(form);
   } catch (e) { view.replaceChildren(errBox(e)); }
 }
@@ -197,7 +215,7 @@ function centerFields(init, { source } = {}) {
   [att, whole, larger].forEach((f) => suggest(f.el));
   const open = !!(init.attraction || init.whole);
   const el = h('details', { class: 'card', style: 'margin-top:1rem', open },
-    h('summary', { style: 'font-weight:700;color:var(--green);cursor:pointer;min-height:36px' }, 'Main attraction & expansion (optional)', source && h('span', { class: 'src' }, ' · suggested from ' + source)),
+    h('summary', { style: 'font-weight:700;color:var(--text);cursor:pointer;min-height:36px' }, 'Main attraction & expansion (optional)', source && h('span', { class: 'src' }, ' · suggested from ' + source)),
     h('p', { class: 'small muted' }, 'Name the specific thing at the center of this post and the whole it belongs to. Posts with the same center join one growing thread, shown only to people who follow you, the subject or the category.'),
     h('label', { for: att.id }, att.label), att.el, h('label', { for: whole.id }, whole.label), whole.el, h('label', { for: larger.id }, larger.label), larger.el, dl);
   return {

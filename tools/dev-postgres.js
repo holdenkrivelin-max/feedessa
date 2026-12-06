@@ -40,7 +40,18 @@ function stop(dataDir) {
   const env = { ...process.env, LD_LIBRARY_PATH: path.join(native, 'lib') };
   spawnSync(path.join(native, 'bin', 'pg_ctl'), ['-D', path.resolve(dataDir), '-m', 'fast', '-w', 'stop'], { env, stdio: 'pipe' });
 }
-module.exports = { start, stop };
+// A TCP port in [lo, hi) that nothing is listening on right now (the box may run other Postgres/test servers).
+function freePort(lo = 55000, hi = 59000) {
+  const net = require('net');
+  const tryPort = (n) => new Promise((resolve) => {
+    const port = lo + Math.floor(Math.random() * (hi - lo));
+    const srv = net.createServer();
+    srv.once('error', () => resolve(n > 0 ? tryPort(n - 1) : Promise.reject(new Error('no free port'))));
+    srv.listen(port, '127.0.0.1', () => srv.close(() => resolve(port)));
+  });
+  return tryPort(50);
+}
+module.exports = { start, stop, freePort };
 if (require.main === module) {
   const [cmd, dir = path.join(__dirname, '..', 'data', 'pg'), port] = process.argv.slice(2);
   if (cmd === 'start') { const s = start(dir, Number(port) || 54329); s.ensureDb().then(() => console.log(s.url)).catch((e) => { console.error(e.message); process.exit(1); }); }

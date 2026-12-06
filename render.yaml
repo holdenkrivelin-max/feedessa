@@ -29,3 +29,8 @@ services:
         value: "10"
       - key: MAX_VIDEO_MB
         value: "50"
+      # ---- scale knobs (see SCALING.md / .env.example; defaults are fine on one instance) ----
+      - key: LOG_LEVEL
+        value: info
+      - key: REALTIME_DATABASE_URL # only if DATABASE_URL is the Transaction pooler (:6543): the Session pooler (:5432) URL, for LISTEN
+        sync: false
