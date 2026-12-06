@@ -72,7 +72,9 @@ function start({ concurrency = Number(process.env.JOB_CONCURRENCY) || 2, idleMs 
   running = true;
   const sleepers = new Set();
   wake = () => { for (const s of sleepers) s(); };
+  const firstSweep = maintenance(); // reclaim crashed workers' jobs before the first claim
   const loop = async () => {
+    await firstSweep;
     while (running) {
       let did = false;
       try { did = await runOne(); } catch (e) { log.warn('job.claim_failed', { err: e.message }); }
@@ -81,7 +83,6 @@ function start({ concurrency = Number(process.env.JOB_CONCURRENCY) || 2, idleMs 
   };
   loops = Array.from({ length: concurrency }, loop);
   maintTimer = setInterval(maintenance, 60e3); maintTimer.unref();
-  maintenance();
   log.info('jobs.worker_started', { worker: WORKER_ID, concurrency });
 }
 

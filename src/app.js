@@ -110,6 +110,15 @@ function buildApp() {
 
   app.use(express.json({ limit: '50kb', strict: true }));
   app.use(express.urlencoded({ extended: false, limit: '10kb', parameterLimit: 50 }));
+  // Express 5 leaves req.body undefined when no parser ran (no body, text/plain, ...): routes always get an object.
+  // Postgres text cannot hold NUL bytes, so reject them up front instead of failing deep inside a query.
+  const hasNul = (v, d = 0) => (typeof v === 'string' ? v.includes('\u0000')
+    : v && typeof v === 'object' && d < 8 ? Object.keys(v).some((k) => k.includes('\u0000') || hasNul(v[k], d + 1)) : false);
+  app.use((req, res, next) => {
+    if (req.body === undefined || req.body === null || typeof req.body !== 'object' || Array.isArray(req.body)) req.body = {};
+    if (hasNul(req.body) || hasNul(req.query)) return bad(res, 'Text cannot contain null characters.', 400);
+    next();
+  });
   app.use(cookieParser(SECRET));
 
   // Basic CSRF defense on top of SameSite=Lax: state-changing requests must be same-origin.
@@ -192,7 +201,8 @@ function buildApp() {
     if (err.type === 'entity.too.large' || err.status === 413) return bad(res, 'Request body is too large.', 413);
     if (err.type === 'charset.unsupported' || err.type === 'encoding.unsupported') return bad(res, 'Unsupported request encoding.', 415);
     if (err.status && err.status >= 400 && err.status < 500) return bad(res, err.expose ? err.message : 'Bad request.', err.status);
-    if (err.code === '22P02' || err.code === '22003') return bad(res, 'Invalid value in request.', 400); // invalid_text_representation / out of range
+    // invalid_text_representation / out of range / NUL or untranslatable character in text
+    if (['22P02', '22003', '22021', '22P05'].includes(err.code)) return bad(res, 'Invalid value in request.', 400);
     log.error('unhandled_error', { reqId: req.id, method: req.method, path: req.path, err: err && err.message, code: err && err.code, stack: err && err.stack });
     res.status(500).json({ error: 'Something went wrong.', requestId: req.id });
   });

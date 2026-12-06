@@ -17,11 +17,16 @@ const intParam = (v) => { const s = String(v ?? '').trim(); if (!/^[1-9][0-9]{0,
 const MAX_ID = 2147483647;
 
 // ---------- prefs ----------
+// Read first; only insert the defaults row the first time (every feed read used to attempt a write).
 async function feedPrefs(uid) {
+  const row = await db.get('SELECT * FROM feed_prefs WHERE user_id = ?', [uid]);
+  if (row) return row;
   await db.run('INSERT OR IGNORE INTO feed_prefs (user_id) VALUES (?)', [uid]);
   return db.get('SELECT * FROM feed_prefs WHERE user_id = ?', [uid]);
 }
 async function notifPrefs(uid) {
+  const row = await db.get('SELECT * FROM notification_prefs WHERE user_id = ?', [uid]);
+  if (row) return row;
   await db.run('INSERT OR IGNORE INTO notification_prefs (user_id) VALUES (?)', [uid]);
   return db.get('SELECT * FROM notification_prefs WHERE user_id = ?', [uid]);
 }
@@ -29,9 +34,14 @@ async function notify(userId, type, actorId, postId = null) {
   if (userId === actorId) return;
   const p = await notifPrefs(userId);
   if (!p['on_' + type]) return;
-  if (type === 'like' && await db.get("SELECT 1 AS x FROM notifications WHERE user_id=? AND type='like' AND actor_id=? AND post_id=?", [userId, actorId, postId])) return;
-  if (type === 'follow' && await db.get("SELECT 1 AS x FROM notifications WHERE user_id=? AND type='follow' AND actor_id=? AND read_at IS NULL", [userId, actorId])) return;
-  await db.run('INSERT INTO notifications (user_id, type, actor_id, post_id) VALUES (?,?,?,?)', [userId, type, actorId, postId]);
+  // Check-then-insert under a per (recipient, actor, type) transaction lock: parallel like/unlike/like or
+  // double-tapped follows used to slip duplicate notifications past the dedupe check.
+  await db.tx(async (t) => {
+    await t.get('SELECT pg_advisory_xact_lock(hashtext(?)) AS x', [`notify:${type}:${userId}:${actorId}`]);
+    if (type === 'like' && await t.get("SELECT 1 AS x FROM notifications WHERE user_id=? AND type='like' AND actor_id=? AND post_id=?", [userId, actorId, postId])) return;
+    if (type === 'follow' && await t.get("SELECT 1 AS x FROM notifications WHERE user_id=? AND type='follow' AND actor_id=? AND read_at IS NULL", [userId, actorId])) return;
+    await t.run('INSERT INTO notifications (user_id, type, actor_id, post_id) VALUES (?,?,?,?)', [userId, type, actorId, postId]);
+  });
 }
 
 // ---------- visibility (the follow rule) ----------
@@ -132,6 +142,24 @@ function feedIdsSql(mode = 'prefs') {
   top AS (SELECT DISTINCT id FROM cand ORDER BY id DESC LIMIT @lim)`;
 }
 const FEED_SQL = `${feedIdsSql('prefs')} ${POST_SELECT} WHERE p.id IN (SELECT id FROM top) ORDER BY p.id DESC`;
+
+// ---------- post search (newest-first, never ranked) ----------
+// Each way a post can match is its own index-backed branch with its own top-N, merged afterwards.
+// (One big OR made Postgres walk posts_pkey backwards and filter every row: ~400 ms on 400k posts
+// for a search with no hits. Branches keep it to a few ms.) Params: @tsq @hasts @like @before @lim
+function searchIdsSql(trgm) {
+  const R = 'p.id < @before';
+  const name = (col, from) => `(SELECT q.id FROM ${from} src, LATERAL (SELECT p.id FROM posts p WHERE p.${col} = src.id AND ${R} ORDER BY p.id DESC LIMIT @lim) q)`;
+  return `WITH cand AS (
+    (SELECT p.id FROM posts p WHERE @hasts AND p.search_tsv @@ to_tsquery('simple', @tsq) AND ${R} ORDER BY p.id DESC LIMIT @lim)
+    UNION ALL ${name('center_id', "(SELECT id FROM centers WHERE name LIKE @like ESCAPE '\\' LIMIT 200)")}
+    UNION ALL ${name('subject_id', "(SELECT id FROM interests WHERE kind = 'subject' AND name LIKE @like ESCAPE '\\' LIMIT 200)")}
+    UNION ALL ${name('category_id', "(SELECT id FROM interests WHERE kind = 'category' AND name LIKE @like ESCAPE '\\')")}
+    ${trgm ? `UNION ALL (SELECT p.id FROM posts p WHERE p.body LIKE @like ESCAPE '\\' AND ${R} ORDER BY p.id DESC LIMIT @lim)
+    UNION ALL (SELECT p.id FROM posts p WHERE p.place_name LIKE @like ESCAPE '\\' AND ${R} ORDER BY p.id DESC LIMIT @lim)` : ''}
+  ),
+  top AS (SELECT DISTINCT id FROM cand ORDER BY id DESC LIMIT @lim)`;
+}
 
 // ---------- centers ----------
 async function centerChains(ids) {
@@ -283,7 +311,7 @@ const rmTmp = (f) => f && f.path && fs.rm(f.path, { force: true }, () => {});
 
 module.exports = {
   db, nowIso, bad, wrap, slugify, cleanName, publicUser, likeEsc, intParam, MAX_ID, feedPrefs, notifPrefs, notify,
-  VISIBLE_SQL, PREFS_SQL, prefParams, POST_SELECT, POST_COLS, FEED_SQL, feedIdsSql, shapePost, shapeRows, getPost,
+  VISIBLE_SQL, PREFS_SQL, prefParams, POST_SELECT, POST_COLS, FEED_SQL, feedIdsSql, searchIdsSql, shapePost, shapeRows, getPost,
   centerChain, centerChains, relatedCountsByRoot, findOrCreateCenter, relatedCount, relatedScope, SUBTREE,
   IMAGE_TYPES, VIDEO_TYPES, uploadOne, rmTmp, storage, MAX_IMAGE_MB, MAX_VIDEO_MB,
 };

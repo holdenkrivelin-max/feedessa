@@ -20,15 +20,23 @@ module.exports = (app) => {
     const me = req.user.id;
     const before = req.valid.query.before;
     const pp = await prefParams(me);
-    const rows = await db.all(FEED_SQL, { ...pp, before, after: 0, lim: PAGE + 1 });
+    const first = before === MAX_ID;
+    // First page only: header facts, fetched in parallel with the page (they used to be recomputed on every page).
+    const [rows, fc, hidden] = await Promise.all([
+      db.all(FEED_SQL, { ...pp, before, after: 0, lim: PAGE + 1 }),
+      first ? db.all('SELECT target_type AS t, COUNT(*) AS n FROM follows WHERE user_id = ? GROUP BY target_type', [me]) : null,
+      first ? db.get('SELECT COUNT(*) AS n FROM hidden_topics WHERE user_id = ?', [me]) : null,
+    ]);
     const posts = await shapeRows(rows.slice(0, PAGE), me);
     const out = { posts, next: rows.length > PAGE ? posts[posts.length - 1].id : null };
-    if (before === MAX_ID) { // first page only: header facts (these used to be recomputed on every page)
-      out.followCounts = Object.fromEntries((await db.all('SELECT target_type AS t, COUNT(*) AS n FROM follows WHERE user_id = ? GROUP BY target_type', [me])).map((x) => [x.t, x.n]));
+    if (first) {
+      out.followCounts = Object.fromEntries(fc.map((x) => [x.t, x.n]));
+      out.hiddenTopics = hidden.n;
       // Transparency: how many of the newest posts from followed sources your own Feed Control keeps out of view
-      // (bounded to the newest 500 so it stays cheap at any size).
-      out.filteredOut = (await db.get(`${feedIdsSql('all')} SELECT COUNT(*) AS n FROM posts p WHERE p.id IN (SELECT id FROM top) AND NOT ${PREFS_SQL}`, { ...pp, before: MAX_ID, after: 0, lim: 500 })).n;
-      out.hiddenTopics = (await db.get('SELECT COUNT(*) AS n FROM hidden_topics WHERE user_id = ?', [me])).n;
+      // (bounded to the newest 500 so it stays cheap at any size). With every toggle on and nothing hidden the
+      // answer is 0 by definition, so skip the query (most people never change Feed Control).
+      const filtering = out.hiddenTopics > 0 || Object.entries(pp).some(([k, v]) => /^(src|show)_/.test(k) && v === false);
+      out.filteredOut = filtering ? (await db.get(`${feedIdsSql('all')} SELECT COUNT(*) AS n FROM posts p WHERE p.id IN (SELECT id FROM top) AND NOT ${PREFS_SQL}`, { ...pp, before: MAX_ID, after: 0, lim: 500 })).n : 0;
     }
     res.json(out);
   }));

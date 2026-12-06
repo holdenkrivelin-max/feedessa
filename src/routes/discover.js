@@ -1,5 +1,5 @@
 // Discover, Search, Following manager, categories/subjects/communities, profiles, follows.
-const { db, bad, wrap, slugify, cleanName, publicUser, likeEsc, notify, intParam, MAX_ID, POST_SELECT, shapeRows, feedPrefs, nowIso } = require('../lib');
+const { db, bad, wrap, slugify, cleanName, publicUser, likeEsc, notify, intParam, MAX_ID, POST_SELECT, searchIdsSql, shapeRows, feedPrefs, nowIso } = require('../lib');
 const { features } = require('../db');
 const { z, validate, id: idSchema, before: beforeSchema } = require('../validate');
 const jobs = require('../jobs');
@@ -158,9 +158,14 @@ module.exports = (app) => {
     if (!FOLLOW_TYPES.includes(type) || !Number.isInteger(id) || id < 1 || id > MAX_ID) return bad(res, 'Invalid follow target.');
     if (!(await db.get(TARGETS[type], [id]))) return bad(res, 'That does not exist.', 404);
     if (type === 'user' && id === req.user.id) return bad(res, "You can't follow yourself — your own posts always show in your feed.");
-    if ((await db.get('SELECT COUNT(*) AS n FROM follows WHERE user_id = ?', [req.user.id])).n >= FOLLOW_LIMIT) return bad(res, `You can follow up to ${FOLLOW_LIMIT} sources. Unfollow something first.`, 409);
-    // INSERT ... ON CONFLICT DO NOTHING is atomic: double taps / parallel requests create one row, one notification.
-    const r = await db.run('INSERT OR IGNORE INTO follows (user_id, target_type, target_id) VALUES (?,?,?)', [req.user.id, type, id]);
+    // Limit check + insert under a per-user transaction lock, so parallel follows can't overshoot the limit.
+    // INSERT ... ON CONFLICT DO NOTHING keeps double taps to one row (and so one notification).
+    const r = await db.tx(async (t) => {
+      await t.get('SELECT pg_advisory_xact_lock(hashtext(?)) AS x', ['follow:' + req.user.id]);
+      if ((await t.get('SELECT COUNT(*) AS n FROM follows WHERE user_id = ?', [req.user.id])).n >= FOLLOW_LIMIT) return null;
+      return t.run('INSERT OR IGNORE INTO follows (user_id, target_type, target_id) VALUES (?,?,?)', [req.user.id, type, id]);
+    });
+    if (!r) return bad(res, `You can follow up to ${FOLLOW_LIMIT} sources. Unfollow something first.`, 409);
     if (r.changes && type === 'user') await notify(id, 'follow', req.user.id);
     if (r.changes) jobs.enqueue('becka.refresh', { userId: req.user.id }, { dedupeKey: 'becka:' + req.user.id, delayMs: 2000, maxAttempts: 2 }).catch(() => {});
     res.json({ ok: true });
@@ -216,13 +221,8 @@ module.exports = (app) => {
     // Still newest-first, never ranked by engagement. Keyset-paged with ?before=<post id>.
     const tsq = tsQuery(q);
     const before = req.valid.query.before;
-    const rows = await db.all(`${POST_SELECT} WHERE p.id < @before AND (
-        (@hasts AND p.search_tsv @@ to_tsquery('simple', @tsq))
-        OR p.center_id IN (SELECT id FROM centers WHERE name LIKE @like ESCAPE '\\')
-        OR p.subject_id IN (SELECT id FROM interests WHERE kind = 'subject' AND name LIKE @like ESCAPE '\\')
-        OR p.category_id IN (SELECT id FROM interests WHERE kind = 'category' AND name LIKE @like ESCAPE '\\')
-        ${features.trgm ? "OR p.body LIKE @like ESCAPE '\\' OR p.place_name LIKE @like ESCAPE '\\'" : ''}
-      ) ORDER BY p.id DESC LIMIT 21`, { me, like, before, hasts: !!tsq, tsq: tsq || 'x' });
+    const rows = await db.all(`${searchIdsSql(features.trgm)} ${POST_SELECT} WHERE p.id IN (SELECT id FROM top) ORDER BY p.id DESC`,
+      { me, like, before, lim: 21, hasts: !!tsq, tsq: tsq || 'x' });
     const page = rows.slice(0, 20);
     const centers = await db.all("SELECT id, name FROM centers WHERE name LIKE ? ESCAPE '\\' ORDER BY lower(name) LIMIT 20", [like]);
     const followedC = new Set((await db.all("SELECT target_id AS id FROM follows WHERE user_id=? AND target_type='center'", [me])).map((r) => r.id));
