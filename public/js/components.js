@@ -30,15 +30,20 @@ function shell(content, active) {
   bell.querySelector('svg').style.cssText = 'width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8';
   const plus = h('a', { class: 'iconbtn', href: '#/compose', 'aria-label': 'Write a post', title: 'Write a post' }, icon('plus'));
   plus.querySelector('svg').style.cssText = 'width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2';
+  const msgTab = tab('#/messages', 'messages', 'Messages', 'messages');
+  msgTab.append(h('span', { class: 'badge hidden', id: 'msg-badge', 'aria-label': 'unread messages' }));
+  const search = h('a', { class: 'iconbtn' + (active === 'search' ? ' on' : ''), href: '#/search', 'aria-label': 'Search', title: 'Search' }, icon('search'));
+  search.querySelector('svg').style.cssText = 'width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.9';
   const nav = h('nav', { class: 'bottomnav', 'aria-label': 'Main' },
     tab('#/', 'home', 'Home', 'home'), tab('#/discover', 'discover', 'Discover', 'discover'),
     h('button', { class: 'capture-btn', 'aria-label': 'Capture', onclick: () => openCapture() }, icon('camera'), h('span', { class: 'capture-label' }, 'Capture')),
-    tab('#/search', 'search', 'Search', 'search'), tab('#/profile', 'user', 'Profile', 'profile'));
+    msgTab, tab('#/profile', 'user', 'Profile', 'profile'));
   const root = h('div', { class: 'shell' },
-    h('header', { class: 'topbar' }, h('a', { class: 'brand', href: '#/' }, brandMark(), h('span', { class: 'brand-name' }, 'Feedessa')), plus, beckaBtn, bell),
+    h('header', { class: 'topbar' }, h('a', { class: 'brand', href: '#/' }, brandMark(), h('span', { class: 'brand-name' }, 'Feedessa')), search, plus, beckaBtn, bell),
     h('main', { id: 'view' }, content), eonaFooter(), nav);
   mount(root);
   refreshBeckaBadge();
+  if (typeof socAfterShell === 'function') socAfterShell();
   return root;
 }
 function mount(node) { const app = $('#app'); app.replaceChildren(node); }

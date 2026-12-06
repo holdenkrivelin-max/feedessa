@@ -6,8 +6,10 @@
   "scripts": {
     "start": "node src/server.js",
     "reset-db": "node tools/reset-db.js --yes",
-    "test": "node test/api.test.js",
-    "e2e": "node test/e2e.js",
+    "test": "node test/api.test.js && node test/social.test.js",
+    "test:social": "node test/social.test.js",
+    "e2e": "node test/e2e.js && node test/e2e-social.js",
+    "e2e:social": "node test/e2e-social.js",
     "dev-db": "node tools/dev-postgres.js start"
   },
   "license": "UNLICENSED",

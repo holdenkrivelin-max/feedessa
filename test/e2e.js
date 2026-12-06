@@ -38,7 +38,7 @@ async function photo(name, c1, c2, label, withGps = false) {
     const ctx = await browser.newContext(ctxOpts); const page = await ctx.newPage();
     page.on('console', (m) => { if (m.type() === 'error' && !/status of 401/.test(m.text())) problems.push('console: ' + m.text()); });
     page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
-    page.on('requestfailed', (r) => problems.push('requestfailed: ' + r.url() + ' ' + (r.failure() || {}).errorText));
+    page.on('requestfailed', (r) => { if (!/\/api\/messages\/stream/.test(r.url())) problems.push('requestfailed: ' + r.url() + ' ' + (r.failure() || {}).errorText); }); // the realtime stream is aborted on navigation by design
     page.on('response', (r) => { if (r.status() >= 500) problems.push('http ' + r.status() + ' ' + r.url()); });
     return page;
   };
