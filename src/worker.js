@@ -9,6 +9,9 @@ const log = require('./log');
   buildApp(); // registers every job handler
   const jobs = require('./jobs');
   jobs.start({ concurrency: Number(process.env.JOB_CONCURRENCY) || 4 });
+  const sources = require('./sources');
+  await sources.seedCatalog().catch((e) => log.error('sources.seed_failed', { err: e.message }));
+  sources.start();
   const stop = async () => { await jobs.stop(); await close(); process.exit(0); };
   process.on('SIGTERM', stop);
   process.on('SIGINT', stop);

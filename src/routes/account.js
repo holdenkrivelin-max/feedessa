@@ -119,10 +119,11 @@ module.exports = (app) => {
       categories: await catRows(),
       hidden,
       types: { text: p.show_text, image: p.show_image, video: p.show_video, link: p.show_link },
-      sources: { own: p.src_own, users: p.src_users, subjects: p.src_subjects, communities: p.src_communities, categories: p.src_categories, centers: p.src_centers },
+      sources: { own: p.src_own, users: p.src_users, subjects: p.src_subjects, communities: p.src_communities, categories: p.src_categories, centers: p.src_centers, feeds: p.src_sources !== false },
+      followedSources: await db.all("SELECT s.id, s.name, s.kind FROM follows f JOIN sources s ON s.id = f.target_id WHERE f.user_id = ? AND f.target_type = 'source' ORDER BY lower(s.name)", [uid]),
       recordSearches: !!p.record_searches,
       searches: await db.all('SELECT id, query, count, last_at AS "lastAt" FROM search_queries WHERE user_id = ? ORDER BY last_at DESC LIMIT 50', [uid]),
-      notifications: { like: n.on_like, comment: n.on_comment, follow: n.on_follow },
+      notifications: { like: n.on_like, comment: n.on_comment, follow: n.on_follow, nearby: !!n.on_nearby },
     };
   }
   app.get('/api/control', auth, wrap(async (req, res) => res.json(await controlPayload(req.user.id))));
@@ -133,9 +134,9 @@ module.exports = (app) => {
     const sets = [];
     const add = (table, obj, allowed) => { if (obj && typeof obj === 'object') for (const [k, col] of Object.entries(allowed)) if (k in obj) sets.push([table, col, !!obj[k]]); };
     add('feed_prefs', types, { text: 'show_text', image: 'show_image', video: 'show_video', link: 'show_link' });
-    add('feed_prefs', sources, { own: 'src_own', users: 'src_users', subjects: 'src_subjects', communities: 'src_communities', categories: 'src_categories', centers: 'src_centers' });
+    add('feed_prefs', sources, { own: 'src_own', users: 'src_users', subjects: 'src_subjects', communities: 'src_communities', categories: 'src_categories', centers: 'src_centers', feeds: 'src_sources' });
     if (req.body && 'recordSearches' in req.body) await db.run('UPDATE feed_prefs SET record_searches = ? WHERE user_id = ?', [!!req.body.recordSearches, uid]);
-    add('notification_prefs', notifications, { like: 'on_like', comment: 'on_comment', follow: 'on_follow' });
+    add('notification_prefs', notifications, { like: 'on_like', comment: 'on_comment', follow: 'on_follow', nearby: 'on_nearby' });
     await db.tx(async (t) => { for (const [table, col, v] of sets) await t.run(`UPDATE ${table} SET ${col} = ? WHERE user_id = ?`, [v, uid]); }); // table/col come from the fixed allow-lists above
     res.json(await controlPayload(uid));
   }));
@@ -158,7 +159,7 @@ module.exports = (app) => {
     const uid = req.user.id;
     if (!['controls', 'interests', 'all'].includes(scope)) return bad(res, 'Choose what to reset.');
     await db.tx(async (t) => {
-      if (scope === 'controls' || scope === 'all') for (const tb of ['hidden_topics', 'feed_prefs', 'notification_prefs', 'becka_dismissals', 'search_queries', 'becka_hidden_signals', 'helper_prefs']) await t.run(`DELETE FROM ${tb} WHERE user_id = ?`, [uid]);
+      if (scope === 'controls' || scope === 'all') for (const tb of ['hidden_topics', 'feed_prefs', 'notification_prefs', 'becka_dismissals', 'search_queries', 'becka_hidden_signals', 'helper_prefs', 'push_subscriptions']) await t.run(`DELETE FROM ${tb} WHERE user_id = ?`, [uid]);
       if (scope === 'interests' || scope === 'all') await t.run('DELETE FROM user_interests WHERE user_id = ?', [uid]);
       if (scope === 'all') await t.run('DELETE FROM follows WHERE user_id = ?', [uid]);
       await t.run('DELETE FROM becka_cache WHERE user_id = ?', [uid]); // the Becka badge count must not outlive a reset
@@ -170,11 +171,11 @@ module.exports = (app) => {
   // Newest first, keyset-paged with ?before=<notification id>.
   app.get('/api/notifications', auth, validate({ query: z.looseObject({ before: z.union([z.literal(''), idSchema]).optional() }) }), wrap(async (req, res) => {
     const before = req.valid.query.before || 2147483647;
-    const rows = await db.all(`SELECT n.id, n.type, n.post_id, n.created_at, n.read_at, u.username, u.display_name,
+    const rows = await db.all(`SELECT n.id, n.type, n.post_id, n.created_at, n.read_at, n.detail, u.username, u.display_name,
         (SELECT substr(body,1,80) FROM posts WHERE id = n.post_id) AS snippet
       FROM notifications n JOIN users u ON u.id = n.actor_id WHERE n.user_id = ? AND n.id < ? ORDER BY n.id DESC LIMIT 51`, [req.user.id, before]);
     const page = rows.slice(0, 50);
-    res.json({ notifications: page.map((r) => ({ id: r.id, type: r.type, postId: r.post_id, createdAt: r.created_at, read: !!r.read_at, actor: { username: r.username, displayName: r.display_name }, snippet: r.snippet })), next: rows.length > 50 ? page[page.length - 1].id : null });
+    res.json({ notifications: page.map((r) => ({ id: r.id, type: r.type, postId: r.post_id, createdAt: r.created_at, read: !!r.read_at, actor: { username: r.username, displayName: r.display_name }, snippet: r.snippet, detail: r.detail || null })), next: rows.length > 50 ? page[page.length - 1].id : null });
   }));
   app.post('/api/notifications/read', auth, wrap(async (req, res) => {
     await db.run('UPDATE notifications SET read_at = ? WHERE user_id = ? AND read_at IS NULL', [nowIso(), req.user.id]);

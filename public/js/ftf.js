@@ -157,9 +157,9 @@ function subjectsBlock(g) {
 function sourcesBlock(g) {
   const s = g.sources;
   if (!s.available) return ffSection('Outlets, creators & companies', '', ffEmpty(s.note));
-  const rows = s.list.map((x) => ffRow({ title: x.name, sub: [x.official ? 'Official' : '', x.kind, (x.homepage || '').replace(/^https?:\/\/(www\.)?/, '').split('/')[0]].filter(Boolean).join(' · '), why: x.why,
+  const rows = s.list.map((x) => ffRow({ title: x.name, href: '#/source/' + x.id, sub: [x.official ? 'Official' : '', x.kind, (x.homepage || '').replace(/^https?:\/\/(www\.)?/, '').split('/')[0]].filter(Boolean).join(' · '), why: x.why,
     right: ffToggle('Follow', x.following, (on) => api('/follows', { method: on ? 'POST' : 'DELETE', body: { type: 'source', id: x.id } })) }));
-  const items = (s.items || []).map((it) => h('a', { class: 'ff-item', href: it.url || it.link, target: '_blank', rel: 'noopener noreferrer nofollow' }, h('b', {}, it.title), h('span', { class: 'small muted' }, [it.source && (it.source.name || it.source), it.publishedAt && timeAgo(it.publishedAt)].filter(Boolean).join(' · '))));
+  const items = (s.items || []).map((it) => typeof itemCard === 'function' ? itemCard(it) : h('a', { class: 'ff-item', href: it.url || it.link, target: '_blank', rel: 'noopener noreferrer nofollow' }, h('b', {}, it.title), h('span', { class: 'small muted' }, [it.source && (it.source.name || it.source), it.publishedAt && timeAgo(it.publishedAt)].filter(Boolean).join(' · '))));
   return ffSection('Outlets, creators & companies', s.why, rows.length ? h('div', { class: 'list' }, rows) : ffEmpty(s.note), items.length ? h('div', { class: 'ff-items' }, h('h3', { class: 'small muted' }, 'Latest from these sources'), items) : null);
 }
 function peopleBlock(g) {

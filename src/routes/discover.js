@@ -12,13 +12,14 @@ const tsQuery = (q) => q.split(/\s+/).map((t) => t.replace(/[^\p{L}\p{N}_]/gu, '
 
 module.exports = (app) => {
   const auth = app.locals.auth;
-  const FOLLOW_TYPES = ['user', 'subject', 'category', 'community', 'center', 'product'];
+  const FOLLOW_TYPES = ['user', 'subject', 'category', 'community', 'center', 'source', 'product'];
   const TARGETS = {
     user: 'SELECT id FROM users WHERE id = ?',
     subject: "SELECT id FROM interests WHERE kind='subject' AND id = ?",
     category: "SELECT id FROM interests WHERE kind='category' AND id = ?",
     community: 'SELECT id FROM communities WHERE id = ?',
     center: 'SELECT id FROM centers WHERE id = ?',
+    source: 'SELECT id FROM sources WHERE id = ? AND active',
     product: 'SELECT id FROM products WHERE id = ?',
   };
   const isF = async (me, type, id) => !!(await db.get('SELECT 1 AS x FROM follows WHERE user_id=? AND target_type=? AND target_id=?', [me, type, id]));
@@ -196,9 +197,14 @@ module.exports = (app) => {
       WHERE fw.user_id = @me AND fw.target_type = 'category' ORDER BY fw.created_at DESC, fw.id DESC`, { me })).map((r) => ({ id: r.id, slug: r.slug, name: r.name, since: r.since, lastPostAt: r.lastPostAt, posts: r.postCount }));
     const centers = (await db.all(`SELECT ce.id, ce.name, fw.created_at AS since, ${last('center_id', 'ce.id')} FROM follows fw JOIN centers ce ON ce.id = fw.target_id
       WHERE fw.user_id = @me AND fw.target_type = 'center' ORDER BY fw.created_at DESC, fw.id DESC`, { me })).map((r) => ({ id: r.id, name: r.name, since: r.since, lastPostAt: r.lastPostAt, posts: r.postCount }));
+    const sources = (await db.all(`SELECT s.id, s.name, s.kind, s.homepage, fw.created_at AS since,
+        (SELECT si.published_at FROM source_items si WHERE si.source_id = s.id ORDER BY si.published_at DESC LIMIT 1) AS "lastPostAt",
+        (SELECT COUNT(*) FROM source_items si WHERE si.source_id = s.id) AS "postCount"
+      FROM follows fw JOIN sources s ON s.id = fw.target_id WHERE fw.user_id = @me AND fw.target_type = 'source' ORDER BY fw.created_at DESC, fw.id DESC`, { me }))
+      .map((r) => ({ id: r.id, name: r.name, kind: r.kind, homepage: r.homepage, since: r.since, lastPostAt: r.lastPostAt ? new Date(r.lastPostAt).toISOString() : null, posts: r.postCount }));
     const products = (await db.all(`SELECT pr.id, pr.name, pr.brand, pr.image_url AS image, pr.slug, fw.created_at AS since, ${last('product_id', 'pr.id')} FROM follows fw JOIN products pr ON pr.id = fw.target_id
       WHERE fw.user_id = @me AND fw.target_type = 'product' ORDER BY fw.created_at DESC, fw.id DESC`, { me })).map((r) => ({ id: r.id, name: r.name, brand: r.brand, image: r.image, slug: r.slug, since: r.since, lastPostAt: r.lastPostAt, posts: r.postCount }));
-    res.json({ creators: users.filter((u) => u.accountType === 'person'), publishers: users.filter((u) => u.accountType === 'publisher'), subjects, communities, categories, centers, products });
+    res.json({ creators: users.filter((u) => u.accountType === 'person'), publishers: users.filter((u) => u.accountType === 'publisher'), subjects, communities, categories, centers, sources, products });
   }));
 
   // ---------- Search ----------

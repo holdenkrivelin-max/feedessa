@@ -4,6 +4,7 @@ const { db, bad, wrap, cleanName, notify, intParam, MAX_ID, VISIBLE_SQL, PREFS_S
 const { processUpload, variantName, VARIANTS } = require('../media');
 const { z, validate, id: idSchema, before: beforeSchema, encodeCursor, decodeCursor } = require('../validate');
 const jobs = require('../jobs');
+const sources = require('../sources');
 
 const PAGE = 20;
 const idParams = validate({ params: z.object({ id: idSchema }) });
@@ -16,26 +17,53 @@ module.exports = (app) => {
   const auth = app.locals.auth;
 
   // ---------- home feed: reverse-chronological, followed sources only ----------
-  app.get('/api/feed', auth, pageQuery, wrap(async (req, res) => {
+  // Items from followed public sources are merged in by time (publisher's timestamp vs. post time), still
+  // newest first, still only from what you follow. Keyset cursor: { p: post id, t/i: item time + id }.
+  const feedQuery = validate({ query: z.looseObject({ before: beforeSchema, cursor: z.string().max(300).optional() }) });
+  app.get('/api/feed', auth, feedQuery, wrap(async (req, res) => {
     const me = req.user.id;
-    const before = req.valid.query.before;
+    const cur = decodeCursor(req.valid.query.cursor);
+    const before = cur && Number.isInteger(cur.p) && cur.p > 0 ? Math.min(cur.p, MAX_ID) : req.valid.query.before;
     const pp = await prefParams(me);
-    const first = before === MAX_ID;
+    const first = before === MAX_ID && !cur;
+    // Source items: on the first page, or when the client pages with a cursor (legacy ?before= paging is posts-only).
+    const withItems = (first || cur) && pp.src_sources !== false;
+    const itemBefore = cur && typeof cur.t === 'string' && !Number.isNaN(Date.parse(cur.t)) && Number.isInteger(cur.i) ? { t: cur.t, i: cur.i } : null;
+    const srcIds = withItems ? (await db.all("SELECT f.target_id AS id FROM follows f JOIN sources s ON s.id = f.target_id AND s.active WHERE f.user_id = ? AND f.target_type = 'source'", [me])).map((r) => r.id) : [];
     // First page only: header facts, fetched in parallel with the page (they used to be recomputed on every page).
-    const [rows, fc, hidden] = await Promise.all([
+    const [rows, itemRows, fc, hidden] = await Promise.all([
       db.all(FEED_SQL, { ...pp, before, after: 0, lim: PAGE + 1 }),
+      srcIds.length && !(cur && cur.idone) ? sources.itemsFor(srcIds, { before: itemBefore, limit: PAGE + 1, me }) : [],
       first ? db.all('SELECT target_type AS t, COUNT(*) AS n FROM follows WHERE user_id = ? GROUP BY target_type', [me]) : null,
       first ? db.get('SELECT COUNT(*) AS n FROM hidden_topics WHERE user_id = ?', [me]) : null,
     ]);
-    const posts = await shapeRows(rows.slice(0, PAGE), me);
-    const out = { posts, next: rows.length > PAGE ? posts[posts.length - 1].id : null };
+    if (first && srcIds.length) sources.ensureFresh(srcIds, { inline: 0 }).catch(() => {}); // queue refreshes; never block the feed
+    // merge newest-first by time
+    const merged = [
+      ...rows.map((r) => ({ k: 'p', t: Date.parse(r.created_at), r })),
+      ...itemRows.map((r) => ({ k: 'i', t: new Date(r.published_at).getTime(), r })),
+    ].sort((a, b) => b.t - a.t || (a.k === b.k ? Number(b.r.id) - Number(a.r.id) : a.k === 'p' ? -1 : 1));
+    const taken = merged.slice(0, PAGE);
+    const tp = taken.filter((x) => x.k === 'p').map((x) => x.r);
+    const ti = taken.filter((x) => x.k === 'i').map((x) => x.r);
+    const posts = await shapeRows(tp, me);
+    const byId = new Map(posts.map((p) => [p.id, p]));
+    const entries = taken.map((x) => (x.k === 'p' ? { type: 'post', ...byId.get(x.r.id) } : sources.shapeItem(x.r, { why: [`You follow ${x.r.source_name}`] })));
+    const morePosts = rows.length > tp.length;
+    const moreItems = itemRows.length > ti.length;
+    const lastP = tp.length ? tp[tp.length - 1].id : before;
+    const lastI = ti.length ? { t: new Date(ti[ti.length - 1].published_at).toISOString(), i: Number(ti[ti.length - 1].id) } : itemBefore;
+    const out = { posts, entries, next: morePosts || moreItems ? (tp.length ? lastP : (morePosts ? before : null)) : null,
+      cursor: morePosts || moreItems ? encodeCursor({ p: lastP, ...(lastI ? lastI : {}), ...(srcIds.length && !moreItems ? { idone: 1 } : {}) }) : null };
+    if (!srcIds.length && rows.length <= PAGE) out.cursor = null;
     if (first) {
       out.followCounts = Object.fromEntries(fc.map((x) => [x.t, x.n]));
       out.hiddenTopics = hidden.n;
+      out.sourcesInFeed = pp.src_sources !== false;
       // Transparency: how many of the newest posts from followed sources your own Feed Control keeps out of view
       // (bounded to the newest 500 so it stays cheap at any size). With every toggle on and nothing hidden the
       // answer is 0 by definition, so skip the query (most people never change Feed Control).
-      const filtering = out.hiddenTopics > 0 || Object.entries(pp).some(([k, v]) => /^(src|show)_/.test(k) && v === false);
+      const filtering = out.hiddenTopics > 0 || Object.entries(pp).some(([k, v]) => /^(src|show)_/.test(k) && k !== 'src_sources' && v === false);
       out.filteredOut = filtering ? (await db.get(`${feedIdsSql('all')} SELECT COUNT(*) AS n FROM posts p WHERE p.id IN (SELECT id FROM top) AND NOT ${PREFS_SQL}`, { ...pp, before: MAX_ID, after: 0, lim: 500 })).n : 0;
     }
     res.json(out);
@@ -106,6 +134,7 @@ module.exports = (app) => {
       });
     } catch (e) { if (f) await storage.remove(f.filename); throw e; } // don't orphan the stored file
     if (f) await enqueueVariants(id, f.filename, f.mimetype);
+    if (tags.centerId) require('../daily/nearby').onNewPost(id); // opt-in "near you" alerts (only posts tied to a place)
     res.json({ post: await shapePost(await getPost(id, req.user.id), req.user.id) });
   }));
 

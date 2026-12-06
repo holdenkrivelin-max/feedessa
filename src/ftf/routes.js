@@ -25,6 +25,7 @@ const { centerForOsmPlace } = require('./centers');
 const { page, publicOrigin, esc } = require('../permalink');
 
 const NOTE = 'Only suggestions. Nothing enters your feed unless you tap Follow.';
+const nearbyAlert = (pid) => { try { require('../daily/nearby').onNewPost(pid); } catch { /* daily alerts not installed */ } };
 const ADMINS = () => (process.env.ADMIN_USERNAMES || 'hkrivelin_19').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
 const isAdmin = (u) => !!u && ADMINS().includes(String(u.username).toLowerCase());
 const num = (v) => (v === undefined || v === '' || v === null ? NaN : Number(v));
@@ -240,6 +241,7 @@ module.exports = (app) => {
       });
     } catch (e) { if (f) await storage.remove(f.filename); throw e; }
     if (f) await enqueueVariants(ids.pid, f.filename, f.mimetype);
+    if (where.pub) nearbyAlert(ids.pid); // opt-in "near you" alerts, at the tag's public spot only
     res.json({ tag: await tagPayload(ids.tid, req.user.id), post: await shapePost(await getPost(ids.pid, req.user.id), req.user.id) });
   }));
 
@@ -484,6 +486,7 @@ module.exports = (app) => {
     const pc = geo.categoryForPlace({ category: 'amenity', type: c.place_kind || '' }) || geo.categoryForPlace({ category: 'shop', type: c.place_kind || '' });
     const cat = await db.get("SELECT id FROM interests WHERE kind = 'category' AND slug = ?", [pc ? pc.slug : 'business']);
     const id = await db.insert('INSERT INTO posts (user_id, kind, body, category_id, center_id, place_name, audience, place_post_kind) VALUES (?,?,?,?,?,?,?,?)', [req.user.id, 'text', body, cat.id, c.id, c.name, 'place', kind]);
+    nearbyAlert(id); // reaches only this place's followers (the alert uses the same follow rule)
     res.json({ post: await shapePost(await getPost(id, req.user.id), req.user.id) });
   }));
 

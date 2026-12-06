@@ -28,8 +28,8 @@ const fmtM = (m) => (m < 950 ? `${Math.max(50, Math.round(m / 50) * 50)} m` : `$
 // One proposal card. s = { key, kind, title, reason, accept, role?, topic?, place?, following? }
 function proposalCard(s, { who, onGone, onAsk } = {}) {
   const card = h('div', { class: 'hx-card', 'data-key': s.key });
-  const kindLabel = { interest: 'Interest', subject: 'Subject', creator: 'Creator', publisher: 'Company or publisher', community: 'Community', center: 'Place', tidy: 'Tidy up', reminder: 'Reminder', friend: 'Friend', topic: 'Topic', place: 'Place' };
-  const chip = h('span', { class: 'hx-chip ' + (s.kind || '') }, s.role || (s.kind === 'topic' && s.topic ? s.topic.categoryName : s.kind === 'place' && s.place ? s.place.kind : kindLabel[s.kind] || s.kind));
+  const kindLabel = { interest: 'Interest', subject: 'Subject', creator: 'Creator', publisher: 'Company or publisher', community: 'Community', center: 'Place', tidy: 'Tidy up', reminder: 'Reminder', friend: 'Friend', topic: 'Topic', place: 'Place', source: 'Public source' };
+  const chip = h('span', { class: 'hx-chip ' + (s.kind || '') }, s.role || (s.kind === 'topic' && s.topic ? s.topic.categoryName : s.kind === 'place' && s.place ? s.place.kind : s.kind === 'source' && s.source ? s.source.kindLabel : kindLabel[s.kind] || s.kind));
   const whyBox = h('div', { class: 'hx-why hidden' });
   const fillWhy = () => {
     whyBox.replaceChildren(s.topic || s.place ? null : h('p', {}, s.reason), !s.topic && !s.place ? h('p', { class: 'hx-mute' }, 'Nothing changes unless you tap ' + s.accept.label + '.') : null);
@@ -56,7 +56,10 @@ function proposalCard(s, { who, onGone, onAsk } = {}) {
   const row = h('div', { class: 'hx-actions' }, accept);
   if (s.alt) { const alt = hxBtn(s.alt.label, 'ghost'); alt.addEventListener('click', () => helperAct(s, s.alt, card, alt, onGone)); row.append(alt); }
   row.append(notNow, whyBtn);
-  card.append(chip, h('div', { class: 'hx-title' }, s.title), h('p', { class: 'hx-reason' }, s.reason), whyBox, row);
+  const latest = s.kind === 'source' && s.source ? h('div', { class: 'src-latest' },
+    s.source.latest ? h('span', {}, 'Latest: ', h('i', {}, s.source.latest.title), ' · ' + timeAgo(s.source.latest.at)) : h('span', {}, 'Posts load when you open it.'),
+    h('a', { class: 'hx-link', href: '#/source/' + s.source.id, onclick: () => closeHelpers() }, 'Preview →')) : null;
+  card.append(chip, h('div', { class: 'hx-title' }, s.title), h('p', { class: 'hx-reason' }, s.reason), latest, whyBox, row);
   return card;
 }
 
@@ -131,8 +134,10 @@ async function beckaPane(pane, opts, show) {
         const r = await api('/becka/ask', { method: 'POST', body: { text: q } });
         const items = [...(r.interests || []), ...(r.suggestions || [])];
         const kids = [];
-        if (items.length) kids.push(h('p', {}, `Here’s who and what I found for “${q}”. Tap Why? on any card.`));
+        if (r.answer) kids.push(h('p', {}, r.answer));
+        else if (items.length) kids.push(h('p', {}, `Here’s who and what I found for “${q}”. Tap Why? on any card.`));
         else kids.push(h('p', {}, `No real person, community or place on Feedessa matches “${q}” yet — and I never invent them.`));
+        if (!(r.sources || []).length) kids.push(addSourceBox({ compact: true }));
         if (r.teach && r.teach.length) r.teach.forEach((t) => kids.push(h('p', { class: 'hx-mute' }, `For ${t.topic}, look for ${t.lookFor.slice(0, 3).join(', ')}.`)));
         if (r.expanded && r.expanded.length) kids.push(h('p', { class: 'hx-mute' }, 'Also looked for: ' + r.expanded.join(', ')));
         if (r.handoff) kids.push(hxBtn(r.handoff.label + ' →', 'handoff', () => show('beck', { ask: r.handoff.text })));
@@ -229,9 +234,10 @@ async function beckPane(pane, opts, show) {
           if (r.places.needLocation || r.places.unavailable) kids.push(h('p', { class: 'hx-mute' }, r.places.message));
           else kids.push(h('p', { class: 'hx-mute' }, `${r.places.places.length} real places near ${r.places.where.name}. ${r.places.attribution || ''}`));
         }
+        if (!(r.sources || []).length && !r.places) kids.push(addSourceBox({ compact: true }));
         if (r.handoff) kids.push(hxBtn(r.handoff.label + ' →', 'handoff', () => show('becka', { ask: r.handoff.text })));
         wait.querySelector('.hx-bubble').replaceChildren(kids);
-        [...r.suggestions, ...(r.places && r.places.places ? r.places.places : []), ...r.deeper].forEach((s) => ask.thread.append(proposalCard(s, { who: 'beck', onAsk })));
+        [...(r.sources || []), ...r.suggestions, ...(r.places && r.places.places ? r.places.places : []), ...r.deeper].forEach((s) => ask.thread.append(proposalCard(s, { who: 'beck', onAsk })));
         if (r.places && r.places.needLocation) { placesBox.scrollIntoView({ behavior: 'smooth', block: 'start' }); cityIn.focus(); }
       } catch (e) { wait.querySelector('.hx-bubble').replaceChildren(errBox(e)); }
     });
@@ -318,7 +324,8 @@ async function topicPage(params) {
         h('h1', {}, t.name),
         h('p', { class: 'hx-about' }, t.about),
         h('div', { class: 'hx-actions' }, fb, t.placeable && hxBtn('Places for this', 'ghost', () => openHelper('beck', { topic: t.key, topicName: t.name })), hxBtn('Ask Beck', 'ghost', () => openHelper('beck', { ask: t.name })), hxBtn('Feed the Feed', 'ghost', () => openFtf({ topic: t.key }))),
-        h('p', { class: 'hx-mute' }, d.subject ? `${plural(d.subject.followers, 'person', 'people')} follow this on Feedessa · ${plural(d.subject.posts, 'post')}` : 'Nobody on Feedessa follows this yet — you could be first. Following it brings posts tagged with it into your feed.')),
+        h('p', { class: 'hx-mute' }, d.subject ? `${d.subject.followers === 1 ? '1 person follows' : d.subject.followers + ' people follow'} this on Feedessa · ${plural(d.subject.posts, 'post')}` : 'Nobody on Feedessa follows this yet — you could be first. Following it brings posts tagged with it into your feed.')),
+      sourcesSection(`/sources/topic/${encodeURIComponent(params.cat)}/${encodeURIComponent(params.slug)}`, { name: t.name, share: { title: t.name, path: `#/topic/${t.key}` } }),
       h('section', { class: 'hx-card flat' }, h('h3', { class: 'hx-h' }, 'What to look for'),
         h('ul', {}, d.lookFor.sources.map((s) => h('li', {}, s[0].toUpperCase() + s.slice(1)))),
         h('div', { class: 'hx-handoff' }, helperAvatar('becka', 30), h('div', { class: 'grow' }, h('b', {}, 'Becka'), h('small', {}, 'finds real people who post about this')), hxBtn(d.handoff.label.replace('Ask Becka ', '').replace(/^w/, 'W') + ' →', 'handoff', () => openHelper('becka', { ask: t.name })))),

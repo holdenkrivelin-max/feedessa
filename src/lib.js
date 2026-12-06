@@ -87,7 +87,7 @@ const PREFS_SQL = `(
 )`;
 async function prefParams(uid) {
   const p = await feedPrefs(uid);
-  return { me: uid, src_own: p.src_own, src_users: p.src_users, src_subjects: p.src_subjects, src_communities: p.src_communities, src_categories: p.src_categories, src_centers: p.src_centers, show_text: p.show_text, show_image: p.show_image, show_video: p.show_video, show_link: p.show_link };
+  return { me: uid, src_own: p.src_own, src_users: p.src_users, src_subjects: p.src_subjects, src_communities: p.src_communities, src_categories: p.src_categories, src_centers: p.src_centers, show_text: p.show_text, show_image: p.show_image, show_video: p.show_video, show_link: p.show_link, src_sources: p.src_sources !== false };
 }
 
 // Explicit column list (never p.*: keeps the search tsvector and future wide columns off the wire).
