@@ -11,7 +11,6 @@ const sharp = require('sharp');
 const devpg = require('../tools/dev-postgres');
 
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'feedessa-scale-test-'));
-const PG_PORT = 55000 + Math.floor(Math.random() * 400);
 const PORT = 4100 + Math.floor(Math.random() * 400);
 const results = { pass: 0, fail: 0 };
 async function t(name, fn) { try { await fn(); results.pass++; console.log('  ✓', name); } catch (e) { results.fail++; console.log('  ✗', name, '\n    ', e && e.stack ? e.stack.split('\n').slice(0, 3).join('\n     ') : e); } }
@@ -36,7 +35,7 @@ class Client {
 
 (async () => {
   let DB_URL = process.env.TEST_DATABASE_URL; let ownPg = false;
-  if (!DB_URL) { const pg = devpg.start(TMP + '/pg', PG_PORT); await pg.ensureDb(); DB_URL = pg.url; ownPg = true; }
+  if (!DB_URL) { const pg = devpg.start(TMP + '/pg', await devpg.freePort(54500, 55900)); await pg.ensureDb(); DB_URL = pg.url; ownPg = true; }
   const baseEnv = { ...process.env, DATABASE_URL: DB_URL, DATA_DIR: TMP + '/data', UPLOAD_DIR: TMP + '/uploads', UPLOAD_TMP_DIR: TMP + '/tmpup', GEOCODER_DISABLED: '1', SESSION_SECRET: 'scale-secret-scale-secret', SUPABASE_URL: '', SUPABASE_SERVICE_ROLE_KEY: '', SUPABASE_BUCKET: '', TRUST_PROXY: '1', LOG_LEVEL: 'warn' };
   fs.mkdirSync(TMP + '/tmpup', { recursive: true });
   const procs = [];

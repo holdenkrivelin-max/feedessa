@@ -6,13 +6,14 @@
   "scripts": {
     "start": "node src/server.js",
     "reset-db": "node tools/reset-db.js --yes",
-    "test": "node test/api.test.js && node test/scale.test.js",
+    "test": "node test/api.test.js && node test/scale.test.js && node test/sweep.test.js",
     "e2e": "node test/e2e.js",
     "dev-db": "node tools/dev-postgres.js start",
     "worker": "node src/worker.js",
     "migrate": "node tools/migrate.js",
     "test:api": "node test/api.test.js",
     "test:scale": "node test/scale.test.js",
+    "test:sweep": "node test/sweep.test.js",
     "loadtest": "node tools/loadtest.js",
     "explain": "node tools/explain-feed.js"
   },
