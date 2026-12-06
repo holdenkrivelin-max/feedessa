@@ -163,3 +163,19 @@ a{color:var(--accent-hi);text-underline-offset:.18em}
 .lp-sec:nth-of-type(even){background:repeating-linear-gradient(135deg,rgb(var(--crimson-rgb) / .045) 0 16px,transparent 16px 32px),rgb(0 0 0 / .18)}
 /* headings that receive focus programmatically (route changes, tour steps) stay quiet */
 [tabindex="-1"]:focus,[tabindex="-1"]:focus-visible{outline:none;box-shadow:none}
+
+/* ---- top bar fits five controls cleanly on phones: one compact row, no overlap ---- */
+.topbar{gap:.45rem}
+.topbar .brand{min-width:0;overflow:hidden}
+.topbar .brand-name{white-space:nowrap;overflow:hidden;text-overflow:clip}
+.iconbtn.hx-iconbtn{border:1px solid rgb(var(--accent-rgb) / .35);background:rgb(var(--bg-rgb) / .3)}
+.iconbtn.hx-iconbtn .hx-av{box-shadow:none}
+@media (max-width:440px){
+  .topbar{gap:.32rem;padding-left:.6rem;padding-right:.6rem}
+  .topbar .iconbtn{width:36px;height:36px;flex:none}
+  .iconbtn.hx-iconbtn .hx-av{width:28px;height:28px}
+  .topbar .mark,.topbar .mark-fallback{width:30px;height:30px}
+  .topbar .brand{gap:.4rem}
+  .topbar .brand-name{font-size:.92rem;letter-spacing:.08em}
+}
+@media (max-width:370px){ .topbar .brand-name{display:none} }

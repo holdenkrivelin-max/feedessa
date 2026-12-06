@@ -17,10 +17,10 @@ function helperAvatar(who, size = 44) {
   // static markup only (colours come from CSS variables)
   s.innerHTML = who === 'beck'
     ? `<defs><radialGradient id="${g}" cx="35%" cy="30%" r="80%"><stop offset="0" ${st('--plum-lift')}/><stop offset="1" ${st('--bg')}/></radialGradient></defs><circle cx="24" cy="24" r="23" fill="url(#${g})" style="stroke:var(--accent)" stroke-width="1.5"/><circle cx="24" cy="24" r="14" fill="none" style="stroke:var(--accent)" stroke-opacity=".45" stroke-width="1"/><path d="M24 9l3.2 11.8L39 24l-11.8 3.2L24 39l-3.2-11.8L9 24l11.8-3.2z" ${c('--accent')}/><path d="M24 9l3.2 11.8L24 24z M39 24l-11.8 3.2L24 24z" ${c('--rose')}/><circle cx="24" cy="24" r="2.2" ${c('--bg')}/>`
-    : `<defs><linearGradient id="${g}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" ${st('--rose')}/><stop offset="1" ${st('--accent')}/></linearGradient></defs><circle cx="24" cy="24" r="23" fill="url(#${g})"/><circle cx="24" cy="24" r="21" fill="none" style="stroke:var(--bg)" stroke-opacity=".35"/><text x="23" y="32" text-anchor="middle" font-family="Georgia,serif" font-weight="700" font-size="24" ${c('--bg')}>B</text><path d="M36 9l1.3 3.2L40.5 13.5l-3.2 1.3L36 18l-1.3-3.2-3.2-1.3 3.2-1.3z" ${c('--text')}/>`;
+    : `<defs><linearGradient id="${g}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" ${st('--rose')}/><stop offset="1" ${st('--accent')}/></linearGradient></defs><circle cx="24" cy="24" r="23" fill="url(#${g})"/><circle cx="24" cy="24" r="21" fill="none" style="stroke:var(--bg)" stroke-opacity=".35"/><text x="23" y="32" text-anchor="middle" font-family="'Bodoni Moda',Didot,Georgia,serif" font-weight="800" font-size="24" ${c('--bg')}>B</text><path d="M36 9l1.3 3.2L40.5 13.5l-3.2 1.3L36 18l-1.3-3.2-3.2-1.3 3.2-1.3z" ${c('--text')}/>`;
   return s;
 }
-// Primary actions use the app's .btn.accent (Midnight amethyst); secondary ones .btn.ghost.
+// Primary actions use the app's .btn.accent (Dark Circus crimson); secondary ones .btn.ghost.
 const hxCls = (cls = '') => 'btn small hxb ' + (/\bprimary\b/.test(cls) ? 'accent ' : /\bghost\b/.test(cls) ? 'ghost ' : '') + cls;
 const hxBtn = (label, cls, onclick, attrs = {}) => h('button', { class: hxCls(cls), type: 'button', onclick, ...attrs }, label);
 const fmtM = (m) => (m < 950 ? `${Math.max(50, Math.round(m / 50) * 50)} m` : `${(m / 1000).toFixed(1)} km`);
