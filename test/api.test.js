@@ -538,7 +538,7 @@ async function signup(c, username) {
       } finally { s3.kill(); mock.close(); }
     });
     await t('Beck places: OpenStreetMap lookups (mocked) with contact User-Agent, cached; Follow only on tap; Not now respected; Overpass outage falls back to Nominatim; full outage is honest', async () => {
-      const hits = { search: 0, near: 0, overpass: 0 }; let overpassDown = false; let nominatimDown = false; const uas = new Set();
+      const hits = { search: 0, near: 0, overpass: 0 }; let overpassDown = false; let nominatimDown = false; let photonDown = false; const uas = new Set(); hits.photon = 0;
       const mock = http.createServer((req, res) => {
         const chunks = []; req.on('data', (c) => chunks.push(c)); req.on('end', () => {
           uas.add(req.headers['user-agent']);
@@ -553,6 +553,12 @@ async function signup(c, username) {
               { type: 'node', id: 303, lat: 40.002, lon: -75.002, tags: { amenity: 'cafe' } },
             ] });
           }
+          if (req.url.startsWith('/photon/api')) {
+            hits.photon++; if (photonDown) { res.writeHead(503); return res.end(); }
+            const u = new URL(req.url, 'http://x');
+            if (u.searchParams.get('bbox')) return json(200, { features: [{ type: 'Feature', geometry: { type: 'Point', coordinates: [12.0011, 12.0012] }, properties: { osm_type: 'N', osm_id: 4242, osm_key: 'amenity', osm_value: 'restaurant', name: 'Photon Pizzeria' } }, { type: 'Feature', geometry: { type: 'Point', coordinates: [12.002, 12.002] }, properties: { osm_type: 'W', osm_id: 5, osm_key: 'highway', osm_value: 'residential', name: 'Photon Road' } }] });
+            return json(200, { features: [{ type: 'Feature', geometry: { type: 'Point', coordinates: [12.0, 12.0] }, properties: { osm_type: 'R', osm_id: 1, name: u.searchParams.get('q'), country: 'Testland' } }] });
+          }
           if (req.url.startsWith('/search')) {
             if (nominatimDown) { res.writeHead(503); return res.end(); }
             const u = new URL(req.url, 'http://x');
@@ -566,7 +572,7 @@ async function signup(c, username) {
         });
       });
       await new Promise((r) => mock.listen(0, '127.0.0.1', r)); const mp = mock.address().port; const P = await devpg.freePort(43000, 44000);
-      const s4 = await spawnServer(P, { GEOCODER_DISABLED: '', NOMINATIM_URL: `http://127.0.0.1:${mp}`, OVERPASS_URL: `http://127.0.0.1:${mp}/interpreter`, GEOCODER_CONTACT: 'beck-test@example.test' });
+      const s4 = await spawnServer(P, { GEOCODER_DISABLED: '', NOMINATIM_URL: `http://127.0.0.1:${mp}`, OVERPASS_URL: `http://127.0.0.1:${mp}/interpreter`, PHOTON_URL: `http://127.0.0.1:${mp}/photon`, GEOCODER_CONTACT: 'beck-test@example.test' });
       try {
         let cookie = '';
         const call = async (m, u, b) => { const h = {}; if (cookie) h.cookie = cookie; if (b) h['content-type'] = 'application/json'; const r = await fetch(`http://127.0.0.1:${P}${u}`, { method: m, headers: h, body: b ? JSON.stringify(b) : undefined }); const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0]; return { status: r.status, body: await r.json() }; };
@@ -610,8 +616,14 @@ async function signup(c, username) {
         const fb = (await call('GET', '/api/beck/places?city=Otherton&topic=food/coffee')).body;
         assert.ok(fb.places.some((p) => p.place.name === 'Fallback Roasters'), JSON.stringify(fb)); assert.ok(!fb.places.some((p) => p.place.name === 'Some Road'));
         assert.ok(hits.near >= 1);
-        // both down, new area → honest "unavailable", never invented
+        assert.equal(hits.photon, 0, 'Photon only used when Nominatim fails');
+        // Nominatim refuses (some cloud IPs get blocked) → Photon geocodes the city and finds places (roads filtered out)
         nominatimDown = true;
+        const ph = (await call('GET', '/api/beck/places?city=Photonville&topic=food/pizza')).body;
+        assert.ok(ph.places.some((p) => p.place.name === 'Photon Pizzeria' && p.place.ref === 'osm:node/4242'), JSON.stringify(ph)); assert.ok(!ph.places.some((p) => p.place.name === 'Photon Road'));
+        assert.equal((await call('POST', '/api/beck/follow-place', { ref: 'osm:node/4242' })).status, 200, 'a Photon place is followable');
+        // everything down, new area → honest "unavailable", never invented
+        photonDown = true;
         const down = (await call('GET', '/api/beck/places?lat=10.5&lng=10.5&topic=food/pizza')).body;
         assert.equal(down.unavailable, true); assert.equal(down.places.length, 0);
         assert.ok(!/Error|ECONN/.test(down.message || ''));

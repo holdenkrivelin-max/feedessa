@@ -43,7 +43,7 @@ Use `.btn.accent` for the primary action (`.btn.gold` is a legacy alias). Text p
 - **Beck — explorer** (`src/routes/beck.js`): topics and places. Knows a built-in knowledge base
   (`src/knowledge/topics.json`: 124 topics across all 10 categories, with subtopics, related topics, short explainers and
   what kinds of sources to look for) and finds real places on OpenStreetMap (`src/places.js`: Overpass, with a Nominatim
-  fallback; serialized ≤1 req/s, cached in `geocache`, User-Agent with `GEOCODER_CONTACT`). Topics are followed as subjects,
+  fallback, then Photon; serialized ≤1 req/s, cached in `geocache`, User-Agent with `GEOCODER_CONTACT`). Topics are followed as subjects,
   places as centers (`migrations/020_beck_places.sql` adds `osm_ref/lat/lng/place_kind` to centers and `helper_prefs` for a saved city).
 - Each has an Ask box (keyword + knowledge base; an optional `BECKA_AI_*` key only widens the words it matches) and hands
   off to the other ("Ask Beck about places for this" / "Ask Becka who posts about X").
@@ -99,7 +99,8 @@ npm run reset-db     # delete every user/post (schema + the 10 categories stay)
 | `VISION_API_URL` / `VISION_MODEL` | no | OpenAI-compatible chat-completions endpoint and model (default OpenAI / `gpt-4o-mini`) |
 | `BECKA_AI_API_KEY` | no | Optional. Lets Ask Becka expand your words into related topics (it still only matches real creators, subjects and places). Leave empty for keyword-only matching |
 | `BECKA_AI_API_URL` / `BECKA_AI_MODEL` | no | OpenAI-compatible endpoint and model for Ask Becka / Ask Beck (default OpenAI / `gpt-4o-mini`) |
-| `OVERPASS_URL` | no | Overpass API endpoint(s) for Beck's place search, comma-separated (default `https://overpass-api.de/api/interpreter`); falls back to Nominatim if all are down |
+| `OVERPASS_URL` | no | Overpass API endpoint(s) for Beck's place search, comma-separated (default overpass-api.de, then maps.mail.ru); falls back to Nominatim, then Photon, if all are down |
+| `PHOTON_URL` | no | Second free OSM geocoder used when Nominatim refuses or fails (default `https://photon.komoot.io`; empty turns it off) |
 | `MAX_IMAGE_MB` / `MAX_VIDEO_MB` | no | Upload limits, default `10` / `50` |
 | `TRUST_PROXY` | no | Default `1` in production (one proxy hop, as on Render) |
 | `COOKIE_SECURE` | no | Default on in production; `0` only for plain-http testing |

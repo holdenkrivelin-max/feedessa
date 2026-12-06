@@ -10,7 +10,18 @@ const { db } = require('./db');
 const { serialized, UA, BASE, DISABLED } = require('./geo');
 
 // One or more Overpass endpoints (comma-separated), tried in order. If all fail, Beck falls back to Nominatim search.
-const OVERPASS = (process.env.OVERPASS_URL || 'https://overpass-api.de/api/interpreter').split(',').map((x) => x.trim()).filter(Boolean);
+const OVERPASS = (process.env.OVERPASS_URL || 'https://overpass-api.de/api/interpreter,https://maps.mail.ru/osm/tools/overpass/api/interpreter').split(',').map((x) => x.trim()).filter(Boolean);
+// Photon (komoot, OSM data, no key) is the second geocoder: used when Nominatim refuses or fails (it blocks some
+// shared cloud IP ranges). PHOTON_URL='' turns it off.
+const PHOTON = (process.env.PHOTON_URL ?? 'https://photon.komoot.io').replace(/\/+$/, '');
+let nomDownUntil = 0; // Nominatim refused us (403/429/509/629...): skip it for a while instead of hammering it
+const nomRefused = (e) => { if (/osm (403|418|429|5\d\d|6\d\d)/.test(e.message)) nomDownUntil = Date.now() + 10 * 60e3; };
+const OSM_TYPE = { N: 'node', W: 'way', R: 'relation' };
+async function photon(params, ms = 8000) {
+  if (!PHOTON) throw new Error('photon off');
+  const j = await fetchJson(`${PHOTON}/api/?${new URLSearchParams({ lang: 'en', ...params })}`, {}, ms);
+  return Array.isArray(j && j.features) ? j.features : [];
+}
 const SEARCH_TTL = 90 * 864e5;
 const NEARBY_TTL = 7 * 864e5;
 const negative = new Map();
@@ -43,19 +54,31 @@ async function geocode(q) {
   const hit = await cached(key, SEARCH_TTL);
   if (hit !== undefined) return hit;
   if ((negative.get(key) || 0) > Date.now()) return null;
+  let out;
   try {
+    if (nomDownUntil > Date.now()) throw new Error('nominatim paused');
     const j = await fetchJson(`${BASE}/search?format=jsonv2&limit=1&addressdetails=1&q=${encodeURIComponent(query)}`, {}, 6000);
     const r = Array.isArray(j) ? j[0] : null;
-    const out = r && Number.isFinite(+r.lat) && Number.isFinite(+r.lon)
+    out = r && Number.isFinite(+r.lat) && Number.isFinite(+r.lon)
       ? { name: String(r.name || (r.display_name || '').split(',')[0] || query).slice(0, 80), display: String(r.display_name || '').slice(0, 200), lat: +(+r.lat).toFixed(5), lng: +(+r.lon).toFixed(5) }
       : null;
-    await store(key, out); // misses are cached too, so a typo is not re-asked every time
-    return out;
   } catch (e) {
-    negative.set(key, Date.now() + 2 * 60e3);
-    log.warn('places.geocode_failed', { err: e.message });
-    throw Object.assign(new Error('Place search is unavailable right now.'), { unavailable: true });
+    nomRefused(e);
+    if (e.message !== 'nominatim paused') log.warn('places.geocode_failed', { err: e.message });
+    try {
+      const f = (await photon({ q: query, limit: '1' }))[0];
+      const c = f && f.geometry && f.geometry.coordinates; const pr = (f && f.properties) || {};
+      out = c && Number.isFinite(+c[0]) && Number.isFinite(+c[1])
+        ? { name: String(pr.name || query).slice(0, 80), display: [pr.name, pr.state, pr.country].filter(Boolean).join(', ').slice(0, 200), lat: +(+c[1]).toFixed(5), lng: +(+c[0]).toFixed(5) }
+        : null;
+    } catch (e2) {
+      negative.set(key, Date.now() + 2 * 60e3);
+      log.warn('places.photon_failed', { err: e2.message });
+      throw Object.assign(new Error('Place search is unavailable right now.'), { unavailable: true });
+    }
   }
+  await store(key, out); // misses are cached too, so a typo is not re-asked every time
+  return out;
 }
 
 // "amenity~^(cafe|bar)$+cuisine~ramen" -> ["amenity"~"^(cafe|bar)$"]["cuisine"~"ramen",i]
@@ -127,7 +150,7 @@ async function nearby({ lat, lng, filters, radius = 2500, limit = 12 }) {
   for (const p of top) await store('osmplace:' + p.ref, p); // so a Follow tap can be checked against what Beck really showed
   return top;
 }
-// Fallback: Nominatim free-text search bounded to a box around the point ("ramen", "museum", "climbing").
+// Fallback: Nominatim (then Photon) free-text search bounded to a box around the point ("ramen", "museum", "climbing").
 // Words come from the knowledge base's own filters (the most specific part first), at most 3 requests, cached.
 function searchWords(filters) {
   const words = [];
@@ -153,10 +176,21 @@ async function viaNominatim({ lat, lng, filters, radius }) {
     if (rows === undefined) {
       if ((negative.get(key) || 0) > Date.now()) continue;
       try {
+        if (nomDownUntil > Date.now()) throw new Error('nominatim paused');
         const j = await fetchJson(`${BASE}/search?format=jsonv2&limit=10&bounded=1&viewbox=${box}&q=${encodeURIComponent(w)}`, {}, 8000);
         rows = (Array.isArray(j) ? j : []).filter((r) => r.name && NOM_KEEP.test(r.category || r.class || '')).map((r) => ({ type: r.osm_type, id: r.osm_id, lat: +r.lat, lon: +r.lon, tags: { name: r.name, [r.category || r.class]: r.type } }));
-        await store(key, rows);
-      } catch (e) { negative.set(key, Date.now() + 2 * 60e3); log.warn('places.nominatim_near_failed', { err: e.message }); continue; }
+      } catch (e) {
+        nomRefused(e);
+        if (e.message !== 'nominatim paused') log.warn('places.nominatim_near_failed', { err: e.message });
+        try {
+          const [minLng, maxLat, maxLng, minLat] = box.split(',');
+          rows = (await photon({ q: w, lat: String(lat), lon: String(lng), bbox: [minLng, minLat, maxLng, maxLat].join(','), limit: '10' }))
+            .map((f) => ({ p: f.properties || {}, c: (f.geometry && f.geometry.coordinates) || [] }))
+            .filter(({ p, c }) => p.name && OSM_TYPE[p.osm_type] && Number.isFinite(+p.osm_id) && NOM_KEEP.test(p.osm_key || '') && Number.isFinite(+c[0]))
+            .map(({ p, c }) => ({ type: OSM_TYPE[p.osm_type], id: +p.osm_id, lat: +c[1], lon: +c[0], tags: { name: p.name, [p.osm_key]: p.osm_value } }));
+        } catch (e2) { negative.set(key, Date.now() + 2 * 60e3); log.warn('places.photon_near_failed', { err: e2.message }); continue; }
+      }
+      await store(key, rows);
     }
     ok++; els.push(...rows);
   }

@@ -38,7 +38,7 @@ async function photo(name, c1, c2, label, withGps = false) {
   await new Promise((r) => osm.listen(0, '127.0.0.1', r));
   fs.mkdirSync(TMP + '/tmpup');
   PORT = await devpg.freePort(46000, 47000); BASE = `http://127.0.0.1:${PORT}`;
-  const srv = spawn('node', ['src/server.js'], { cwd: path.join(__dirname, '..'), env: { ...process.env, PORT, DATABASE_URL: pg.url, DATA_DIR: TMP + '/data', UPLOAD_DIR: TMP + '/uploads', UPLOAD_TMP_DIR: TMP + '/tmpup', GEOCODER_DISABLED: '', NOMINATIM_URL: `http://127.0.0.1:${osm.address().port}`, OVERPASS_URL: `http://127.0.0.1:${osm.address().port}/interpreter`, GEOCODER_CONTACT: 'e2e@example.test', BECKA_AI_API_KEY: '', SESSION_SECRET: 'e2e-secret-e2e-secret', SUPABASE_URL: '' }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const srv = spawn('node', ['src/server.js'], { cwd: path.join(__dirname, '..'), env: { ...process.env, PORT, DATABASE_URL: pg.url, DATA_DIR: TMP + '/data', UPLOAD_DIR: TMP + '/uploads', UPLOAD_TMP_DIR: TMP + '/tmpup', GEOCODER_DISABLED: '', NOMINATIM_URL: `http://127.0.0.1:${osm.address().port}`, OVERPASS_URL: `http://127.0.0.1:${osm.address().port}/interpreter`, PHOTON_URL: '', GEOCODER_CONTACT: 'e2e@example.test', BECKA_AI_API_KEY: '', SESSION_SECRET: 'e2e-secret-e2e-secret', SUPABASE_URL: '' }, stdio: ['ignore', 'pipe', 'pipe'] });
   let slog = ''; srv.stdout.on('data', (d) => (slog += d)); srv.stderr.on('data', (d) => (slog += d));
   for (let i = 0; i < 100; i++) { try { if ((await fetch(BASE + '/healthz')).ok) break; } catch { /* wait */ } await new Promise((r) => setTimeout(r, 150)); }
   const browser = await chromium.launch({ executablePath: CHROME, args: ['--no-sandbox'] });
