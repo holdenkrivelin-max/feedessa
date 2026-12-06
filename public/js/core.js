@@ -66,10 +66,11 @@ async function api(path, { method = 'GET', body, form, quiet401 = false } = {}) 
   if (form) opt.body = form;
   else if (body !== undefined) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
   let res;
-  try { res = await fetch('/api' + path, opt); } catch { throw new Error('Network error — check your connection.'); }
+  try { res = await fetch('/api' + path, opt); } catch { throw new Error(navigator.onLine === false ? 'You’re offline — this will work again when you reconnect.' : 'Network error — check your connection.'); }
   let data = null;
   try { data = await res.json(); } catch { /* empty */ }
-  if (res.status === 401 && !path.startsWith('/auth/') && !quiet401) { F.me = null; go('#/auth'); throw new Error('Please sign in.'); }
+  if (res.status === 401 && !path.startsWith('/auth/') && !quiet401) { F.me = null; if (typeof clearPrivateCaches === 'function') clearPrivateCaches(); go('#/auth'); throw new Error('Please sign in.'); }
+  if (res.status === 429) throw new Error((data && data.error) || 'Too many requests — please wait a moment.');
   if (!res.ok) throw new Error((data && data.error) || `Request failed (${res.status})`);
   return data;
 }

@@ -45,9 +45,9 @@ function mount(node) { const app = $('#app'); app.replaceChildren(node); }
 
 async function refreshBeckaBadge() {
   try {
-    const { total } = await api('/becka');
+    const { total } = await api('/becka/count'); // cached server-side; refreshed by a background job
     const b = $('#becka-badge');
-    if (b) { b.textContent = String(Math.min(total, 9) + (total > 9 ? '+' : '')); b.classList.toggle('hidden', !total); }
+    if (b && total !== null) { b.textContent = String(Math.min(total, 9) + (total > 9 ? '+' : '')); b.classList.toggle('hidden', !total); }
   } catch { /* ignore */ }
 }
 async function refreshMe() { F.me = await api('/me'); return F.me; }
@@ -55,6 +55,12 @@ async function refreshMe() { F.me = await api('/me'); return F.me; }
 async function peekMe() { try { F.me = await api('/me', { quiet401: true }); } catch { F.me = null; } return F.me; }
 
 function loading() { return h('p', { class: 'center muted' }, h('span', { class: 'spin' }), ' Loading…'); }
+// Skeleton post cards: the layout appears instantly, content fills in.
+function skeletonPosts(n = 3) {
+  return h('div', { class: 'skeletons', 'aria-busy': 'true', 'aria-label': 'Loading posts' }, Array.from({ length: n }, () => h('div', { class: 'post skel' },
+    h('div', { class: 'head' }, h('div', { class: 'avatar sk' }), h('div', { class: 'grow' }, h('div', { class: 'sk line w40' }), h('div', { class: 'sk line w25' }))),
+    h('div', { class: 'sk line w90' }), h('div', { class: 'sk line w70' }), h('div', { class: 'sk block' }))));
+}
 
 function switchRow(label, desc, checked, onchange) {
   const input = h('input', { type: 'checkbox', checked, 'aria-label': label, onchange: (e) => onchange(e.target.checked, e.target) });
@@ -67,14 +73,17 @@ function followBtn(type, id, following, { label = 'Follow', onchange } = {}) {
   const b = h('button', { class: 'btn small' });
   const paint = () => { b.textContent = state ? 'Following ✓' : label; b.className = 'btn small ' + (state ? 'ghost' : 'accent'); b.setAttribute('aria-pressed', String(state)); };
   paint();
+  let busy = false;
   b.addEventListener('click', async () => {
-    b.disabled = true;
+    if (busy) return; // one request at a time; the UI flips instantly (optimistic)
+    busy = true;
+    const was = state;
+    state = !state; paint();
     try {
-      await api('/follows', { method: state ? 'DELETE' : 'POST', body: { type, id } });
-      state = !state; paint();
+      await api('/follows', { method: was ? 'DELETE' : 'POST', body: { type, id } });
       if (onchange) onchange(state);
-    } catch (e) { toast(e.message); }
-    b.disabled = false;
+    } catch (e) { state = was; paint(); toast(e.message); }
+    busy = false;
   });
   return b;
 }
@@ -141,13 +150,31 @@ function sharePost(p) {
 }
 
 // ---------- post card ----------
-function mediaEl(p) {
+// Images: AVIF/WebP variants with srcset when the background job has made them, the original otherwise.
+// Signed storage URLs (media.direct) skip a redirect hop. Lazy-loaded, async-decoded, with intrinsic size
+// to avoid layout shift.
+const src = (m) => (m && (m.direct || m.url));
+function mediaEl(p, { nested = false } = {}) {
   if (!p.media) return null;
-  if (p.media.type.startsWith('image/')) return h('img', { class: 'media', src: p.media.url, alt: p.body ? p.body.slice(0, 100) : 'Post image', loading: 'lazy' });
-  return h('video', { class: 'media', src: p.media.url, controls: true, preload: 'metadata', playsinline: true });
+  const m = p.media;
+  const alt = p.body ? p.body.slice(0, 100) : 'Post image';
+  if (m.type.startsWith('image/')) {
+    const size = m.width && m.height ? { width: String(m.width), height: String(m.height) } : {};
+    const sizes = nested ? '(max-width: 640px) 80vw, 480px' : '(max-width: 640px) 100vw, 640px';
+    const img = h('img', { class: 'media', src: src(m), alt, loading: 'lazy', decoding: 'async', ...size });
+    const v = m.variants;
+    if (!v) return img;
+    const webp = [v.thumb && `${src(v.thumb)} ${v.thumb.w}w`, v.display && `${src(v.display)} ${v.display.w}w`].filter(Boolean).join(', ');
+    return h('picture', { class: 'media-pic' },
+      v.avif && h('source', { type: 'image/avif', srcset: `${src(v.avif)} ${v.avif.w}w`, sizes }),
+      webp && h('source', { type: 'image/webp', srcset: webp, sizes }),
+      img);
+  }
+  return h('video', { class: 'media', src: src(m), controls: true, preload: 'none', playsinline: true });
 }
 function postCard(p, { onRemove, nested = false } = {}) {
   const card = h('article', { class: 'post', 'data-post': p.id });
+  card._post = p; // live counters (live.js) update the same object the buttons use
   const a = p.author;
   card.append(h('div', { class: 'head' },
     h('div', { class: 'avatar' + (a.accountType === 'publisher' ? ' pub' : '') }, initial(a.displayName)),
@@ -155,7 +182,7 @@ function postCard(p, { onRemove, nested = false } = {}) {
   if (p.why && p.why.length) card.append(h('div', { class: 'why' }, 'Why you see this: ' + p.why.join(' · ')));
   if (p.body) card.append(h('div', { class: 'body' }, p.body));
   if (p.link) card.append(h('a', { class: 'linkcard', href: p.link, target: '_blank', rel: 'noopener noreferrer nofollow' }, h('b', {}, domainOf(p.link)), h('span', {}, p.link.length > 90 ? p.link.slice(0, 90) + '…' : p.link)));
-  const m = mediaEl(p); if (m) card.append(m);
+  const m = mediaEl(p, { nested }); if (m) card.append(m);
   const tags = h('div', { class: 'tags' }, h('a', { class: 'chip accent', href: '#/cat/' + p.category.slug }, p.category.name));
   if (p.subject) tags.append(h('span', { class: 'chip' }, '# ' + p.subject.name));
   if (p.community) tags.append(h('a', { class: 'chip', href: '#/c/' + p.community.id }, '◎ ' + p.community.name));
@@ -163,28 +190,37 @@ function postCard(p, { onRemove, nested = false } = {}) {
   card.append(tags);
   if (p.center) card.append(centerBox(p, nested));
 
-  const likeBtn = h('button', { 'aria-pressed': String(p.liked) }, icon('heart'), h('span', {}, String(p.likes)));
-  likeBtn.classList.toggle('on', p.liked);
+  const likeBtn = h('button', { 'aria-pressed': String(p.liked), 'aria-label': 'Like' }, icon('heart'), h('span', { class: 'n-likes' }, String(p.likes)));
+  const paintLike = () => { likeBtn.classList.toggle('on', p.liked); likeBtn.setAttribute('aria-pressed', String(p.liked)); likeBtn.lastChild.textContent = String(p.likes); };
+  paintLike();
+  let likeBusy = false;
   likeBtn.addEventListener('click', async () => {
-    likeBtn.disabled = true;
+    if (likeBusy) return;
+    likeBusy = true;
+    const before = { liked: p.liked, likes: p.likes };
+    p.liked = !p.liked; p.likes = Math.max(0, p.likes + (p.liked ? 1 : -1)); paintLike(); // optimistic
     try {
-      const r = await api(`/posts/${p.id}/like`, { method: p.liked ? 'DELETE' : 'POST' });
-      p.liked = r.liked; p.likes = r.likes; likeBtn.classList.toggle('on', p.liked); likeBtn.setAttribute('aria-pressed', String(p.liked)); likeBtn.lastChild.textContent = String(p.likes);
-    } catch (e) { toast(e.message); }
-    likeBtn.disabled = false;
+      const r = await api(`/posts/${p.id}/like`, { method: before.liked ? 'DELETE' : 'POST' });
+      p.liked = r.liked; p.likes = r.likes; paintLike(); // reconcile with the server's exact counter
+    } catch (e) { p.liked = before.liked; p.likes = before.likes; paintLike(); toast(e.message); }
+    likeBusy = false;
   });
-  const cBtn = h('button', {}, icon('chat'), h('span', {}, String(p.comments)));
+  const cBtn = h('button', { 'aria-label': 'Comments' }, icon('chat'), h('span', { class: 'n-comments' }, String(p.comments)));
   const saveBtn = h('button', { 'aria-pressed': String(p.saved) }, icon('bookmark'), h('span', {}, p.saved ? 'Saved' : 'Save'));
   saveBtn.classList.toggle('on', p.saved);
+  const paintSave = () => { saveBtn.classList.toggle('on', p.saved); saveBtn.setAttribute('aria-pressed', String(p.saved)); saveBtn.lastChild.textContent = p.saved ? 'Saved' : 'Save'; };
+  let saveBusy = false;
   saveBtn.addEventListener('click', async () => {
-    saveBtn.disabled = true;
+    if (saveBusy) return;
+    saveBusy = true;
+    const was = p.saved;
+    p.saved = !was; paintSave(); // optimistic
     try {
-      await api(`/posts/${p.id}/save`, { method: p.saved ? 'DELETE' : 'POST' });
-      p.saved = !p.saved; saveBtn.classList.toggle('on', p.saved); saveBtn.setAttribute('aria-pressed', String(p.saved)); saveBtn.lastChild.textContent = p.saved ? 'Saved' : 'Save';
+      await api(`/posts/${p.id}/save`, { method: was ? 'DELETE' : 'POST' });
       toast(p.saved ? 'Saved to your profile' : 'Removed from saved');
       if (!p.saved && onRemove && location.hash === '#/profile/saved') { card.remove(); }
-    } catch (e) { toast(e.message); }
-    saveBtn.disabled = false;
+    } catch (e) { p.saved = was; paintSave(); toast(e.message); }
+    saveBusy = false;
   });
   const shareBtn = h('button', { type: 'button', 'aria-label': 'Share' }, icon('share'), h('span', {}, 'Share'));
   shareBtn.addEventListener('click', () => sharePost(p));
@@ -205,17 +241,35 @@ function postCard(p, { onRemove, nested = false } = {}) {
     const errEl = h('div');
     const form = h('form', { class: 'row', style: 'margin-top:.5rem', onsubmit: async (e) => {
       e.preventDefault(); errEl.replaceChildren();
-      if (!input.value.trim()) return;
+      const text = input.value.trim();
+      if (!text) return;
+      // Optimistic: show it right away (dimmed), confirm or roll back when the server answers.
+      const pending = commentEl({ id: 0, body: text, createdAt: new Date().toISOString(), own: false, author: { username: F.me.user.username, displayName: F.me.user.displayName } }, p, cBtn);
+      pending.classList.add('pending');
+      listEl.querySelector('[data-empty]')?.remove(); listEl.append(pending); input.value = '';
+      p.comments++; cBtn.lastChild.textContent = String(p.comments);
       try {
-        const r = await api(`/posts/${p.id}/comments`, { method: 'POST', body: { body: input.value } });
-        listEl.querySelector('[data-empty]')?.remove(); listEl.append(commentEl(r.comment, p, cBtn)); input.value = ''; p.comments++; cBtn.lastChild.textContent = String(p.comments);
-      } catch (er) { errEl.replaceChildren(errBox(er)); }
+        const r = await api(`/posts/${p.id}/comments`, { method: 'POST', body: { body: text } });
+        pending.replaceWith(commentEl(r.comment, p, cBtn));
+      } catch (er) {
+        pending.remove(); p.comments = Math.max(0, p.comments - 1); cBtn.lastChild.textContent = String(p.comments);
+        if (!input.value) input.value = text;
+        errEl.replaceChildren(errBox(er));
+      }
     } }, input, h('button', { class: 'btn small accent', type: 'submit' }, 'Post'));
-    try {
-      const r = await api(`/posts/${p.id}/comments`);
+    const more = h('button', { class: 'link small hidden', type: 'button' }, 'Show more comments');
+    let after = null;
+    const loadComments = async () => {
+      const r = await api(`/posts/${p.id}/comments` + (after ? '?after=' + after : ''));
       r.comments.forEach((c) => listEl.append(commentEl(c, p, cBtn)));
+      after = r.next; more.classList.toggle('hidden', !after);
+      return r;
+    };
+    more.addEventListener('click', async () => { more.disabled = true; try { await loadComments(); } catch (er) { errEl.replaceChildren(errBox(er)); } more.disabled = false; });
+    try {
+      const r = await loadComments();
       if (!r.comments.length) listEl.append(h('p', { class: 'small muted', 'data-empty': '1' }, 'No comments yet.'));
-      cBox.replaceChildren(listEl, errEl, form);
+      cBox.replaceChildren(listEl, more, errEl, form);
     } catch (er) { cBox.replaceChildren(errBox(er)); }
   });
   return card;
@@ -259,23 +313,36 @@ function centerBox(p, nested) {
   return box;
 }
 
-// Generic paged list loader with a "Load more" button
+// Generic paged list: infinite scroll (IntersectionObserver on a sentinel) with a "Load more" button as the
+// accessible fallback. Off-screen cards are skipped by the browser's renderer via CSS content-visibility,
+// which keeps long sessions smooth without a heavyweight virtual list.
 function pagedList(container, fetchPage, renderItem, emptyEl) {
-  let next = null; let first = true;
+  let next = null; let first = true; let busy = false;
   const more = h('button', { class: 'btn ghost block hidden', onclick: () => load() }, 'Load more');
-  const wrap = h('div');
-  container.append(wrap, more);
+  const wrap = h('div', { class: 'plist' });
+  const sentinel = h('div', { class: 'sentinel', 'aria-hidden': 'true' });
+  container.append(wrap, more, sentinel);
+  let io = null;
+  if ('IntersectionObserver' in window) {
+    io = new IntersectionObserver((ents) => { if (ents.some((e) => e.isIntersecting) && next && !busy) load(); }, { rootMargin: '800px 0px' });
+    io.observe(sentinel);
+  }
   async function load() {
-    more.disabled = true;
+    if (busy) return;
+    if (!sentinel.isConnected) { if (io) io.disconnect(); return; }
+    busy = true; more.disabled = true;
+    const sk = first ? null : skeletonPosts(1);
+    if (sk) wrap.append(sk);
     try {
       const r = await fetchPage(next);
       if (first && !r.posts.length && emptyEl) wrap.append(emptyEl);
       first = false;
       r.posts.forEach((p) => wrap.append(renderItem(p)));
       next = r.next; more.classList.toggle('hidden', !next);
+      if (!next && io) io.disconnect();
       return r;
     } catch (e) { wrap.append(errBox(e)); }
-    finally { more.disabled = false; }
+    finally { if (sk) sk.remove(); busy = false; more.disabled = false; }
   }
   return load();
 }

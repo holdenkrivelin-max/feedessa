@@ -85,6 +85,16 @@ function openCapture() {
       try { const r = await api(`/captures/${draft.id}/suggest`, { method: 'POST', body: { note: note.value, place: { name: place.value } } }); await applySuggestions(r.suggestions); } catch { /* ignore */ }
     }, 500); };
     note.addEventListener('input', refresh); place.addEventListener('input', refresh);
+    // Photo recognition that took longer than the server's budget finishes in the background: check back.
+    if (draft.visionPending) (async () => {
+      for (let i = 0; i < 8 && body.isConnected; i++) {
+        await new Promise((r) => setTimeout(r, 3000));
+        try {
+          const r = await api(`/captures/${draft.id}/suggest`, { method: 'POST', body: { note: note.value, place: { name: place.value } } });
+          if (!r.visionPending) { draft.visionPending = false; draft.visionUsed = r.visionUsed; await applySuggestions(r.suggestions); break; }
+        } catch { break; }
+      }
+    })();
 
     const locBtn = h('button', { type: 'button', class: 'btn small ghost', onclick: async (e) => {
       if (!navigator.geolocation) return toast('This device can’t share its location.');

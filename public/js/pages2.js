@@ -138,7 +138,7 @@ async function profilePage(params) {
       me.user.bio && h('p', {}, me.user.bio),
       h('div', { class: 'row card', style: 'margin:.8rem 0' }, h('div', { class: 'stat' }, h('b', {}, String(d.stats.posts)), h('span', {}, 'posts')), h('div', { class: 'stat' }, h('b', {}, String(d.stats.captures)), h('span', {}, 'captures')), h('div', { class: 'stat' }, h('b', {}, String(me.followers)), h('span', {}, 'followers')), h('div', { class: 'stat' }, h('b', {}, String(Object.values(me.followCounts.reduce((a, c) => ({ ...a, [c.type]: c.n }), {})).reduce((a, b) => a + b, 0))), h('span', {}, 'following'))),
       h('div', { class: 'row wrap' }, h('button', { class: 'btn small', onclick: () => editProfile() }, 'Edit profile'), h('a', { class: 'btn small ghost', href: '#/control' }, 'Feed Control'), h('a', { class: 'btn small ghost', href: '#/following' }, 'Manage following'), h('a', { class: 'btn small ghost', href: '#/tour' }, 'Take the tour'),
-        h('button', { class: 'btn small danger', onclick: async () => { await api('/auth/signout', { method: 'POST' }); F.me = null; go('#/auth'); } }, 'Sign out')),
+        h('button', { class: 'btn small danger', onclick: async () => { try { await api('/auth/signout', { method: 'POST' }); } catch { /* signed out anyway */ } F.me = null; clearPrivateCaches(); go('#/auth'); } }, 'Sign out')),
       tabs, content);
     content.style.marginTop = '.8rem';
     if (tab === 'interests') {
@@ -149,9 +149,8 @@ async function profilePage(params) {
       const f = await api('/following');
       content.append(sectionHead('Followed creators & publishers'), ([...f.creators, ...f.publishers].length ? listOrEmpty([...f.creators, ...f.publishers].map(userItem), '') : richEmpty({ compact: true, art: 'people', title: 'No creators followed yet', body: 'Creators and publishers you follow appear here. Their posts — and only theirs — join your feed.', actions: [{ label: 'Discover', href: '#/discover' }] })), h('a', { class: 'btn ghost block', style: 'margin-top:.8rem', href: '#/following' }, 'Manage everything I follow'));
     } else if (tab === 'saved') {
-      const r = await api('/saved');
-      if (!r.posts.length) content.append(richEmpty({ art: 'bookmark', title: 'Nothing saved yet', body: 'Tap Save on any post to keep it here — your private shelf of things worth coming back to. Saving never changes your feed.', actions: [{ label: 'Go to my feed', href: '#/' }, { label: 'Discover', href: '#/discover', kind: 'ghost' }] }));
-      r.posts.forEach((p) => content.append(postCard(p, { onRemove: () => {} })));
+      await pagedList(content, (c) => api('/saved' + (c ? '?cursor=' + encodeURIComponent(c) : '')), (p) => postCard(p, { onRemove: () => {} }),
+        richEmpty({ art: 'bookmark', title: 'Nothing saved yet', body: 'Tap Save on any post to keep it here — your private shelf of things worth coming back to. Saving never changes your feed.', actions: [{ label: 'Go to my feed', href: '#/' }, { label: 'Discover', href: '#/discover', kind: 'ghost' }] }));
     } else if (tab === 'gallery') {
       const g = await api(`/users/${me.user.username}?captures=1`);
       content.append(h('p', { class: 'small muted' }, 'Everything you capture lands here — your living gallery.'));

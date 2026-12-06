@@ -185,3 +185,20 @@ main{flex:1;padding:1rem .9rem 7.5rem}
 .permalink-page .footer{padding-bottom:1.6rem}
 .permalink-card{margin:1rem 0}
 .permalink-cta{margin:1.1rem 0 .8rem}
+/* ---- scale: skeletons, live pill, offline, install, lazy media, render containment (palette variables only) ---- */
+.post{content-visibility:auto;contain-intrinsic-size:auto 420px}
+.skel{pointer-events:none}
+.sk{background:linear-gradient(90deg,var(--raised) 0%,var(--plum-tint) 50%,var(--raised) 100%);background-size:200% 100%;animation:sk 1.2s ease-in-out infinite;border-radius:8px}
+.sk.line{height:.8rem;margin:.45rem 0}
+.sk.block{height:180px;margin-top:.6rem;border-radius:12px}
+.avatar.sk{border:0}
+.w25{width:25%}.w40{width:40%}.w70{width:70%}.w90{width:90%}
+@keyframes sk{0%{background-position:200% 0}100%{background-position:-200% 0}}
+@media (prefers-reduced-motion:reduce){.sk{animation:none}}
+.newpill{position:sticky;top:calc(64px + env(safe-area-inset-top));z-index:15;display:block;margin:0 auto .7rem;background:var(--accent);color:var(--on-accent);border:0;border-radius:999px;padding:.45rem 1rem;font-weight:700;box-shadow:var(--shadow),var(--glow)}
+.offline-bar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));z-index:40;background:var(--surface);color:var(--text);border:1px solid var(--accent);border-radius:999px;padding:.4rem .9rem;font-size:.8rem;max-width:92vw;text-align:center}
+.card.install{border-color:var(--accent)}
+.media-pic{display:block}
+.media-pic img.media,img.media{height:auto}
+.comment.pending{opacity:.55}
+.sentinel{height:1px}
