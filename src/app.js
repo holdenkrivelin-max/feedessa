@@ -65,7 +65,7 @@ function buildApp() {
       useDefaults: false,
       directives: {
         'default-src': ["'self'"],
-        'img-src': ["'self'", 'data:', 'blob:', ...media],
+        'img-src': ["'self'", 'data:', 'blob:', ...media, 'https:'], // https: = thumbnails from followed sources' feeds
         'media-src': ["'self'", 'blob:', ...media],
         'style-src': ["'self'", "'unsafe-inline'"],
         'script-src': ["'self'"],
@@ -173,6 +173,7 @@ function buildApp() {
   require('./routes/captures')(app);
   require('./routes/becka')(app);
   require('./routes/beck')(app);
+  require('./routes/sources')(app);
   require('./permalink')(app);
   require('./social')(app);
   require('./media-jobs');

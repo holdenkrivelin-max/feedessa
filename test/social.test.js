@@ -42,7 +42,7 @@ const addDays = (ymd, n) => { const d = new Date(ymd + 'T12:00:00Z'); d.setUTCDa
   let DB_URL = process.env.TEST_DATABASE_URL; let ownPg = false;
   if (!DB_URL) { const pg = devpg.start(TMP + '/pg', await devpg.freePort(54500, 55900)); await pg.ensureDb(); DB_URL = pg.url; ownPg = true; }
   fs.mkdirSync(TMP + '/tmpup', { recursive: true });
-  const srv = spawn('node', ['src/server.js'], { cwd: path.join(__dirname, '..'), env: { ...process.env, PORT, DATABASE_URL: DB_URL, DATA_DIR: TMP + '/data', UPLOAD_DIR: TMP + '/uploads', UPLOAD_TMP_DIR: TMP + '/tmpup', GEOCODER_DISABLED: '1', SESSION_SECRET: 'test-secret-test-secret', SUPABASE_URL: '' }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const srv = spawn('node', ['src/server.js'], { cwd: path.join(__dirname, '..'), env: { ...process.env, PORT, DATABASE_URL: DB_URL, DATA_DIR: TMP + '/data', UPLOAD_DIR: TMP + '/uploads', UPLOAD_TMP_DIR: TMP + '/tmpup', GEOCODER_DISABLED: '1', SOURCES_FETCH_DISABLED: '1', SESSION_SECRET: 'test-secret-test-secret', SUPABASE_URL: '' }, stdio: ['ignore', 'pipe', 'pipe'] });
   let slog = ''; srv.stdout.on('data', (d) => (slog += d)); srv.stderr.on('data', (d) => (slog += d));
   let up = false;
   for (let i = 0; i < 200 && !up; i++) { try { up = (await fetch(BASE + '/healthz')).ok; } catch { /* wait */ } if (!up) await new Promise((r) => setTimeout(r, 150)); }

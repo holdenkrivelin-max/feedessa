@@ -95,7 +95,7 @@ module.exports = [
 ['Yoga With Adriene', 'video', YH('UCFKE7WVJfvaHW5q283SxchA'), Y('UCFKE7WVJfvaHW5q283SxchA'), 'Free, friendly yoga classes for every level.', 'yoga-mobility wellness', 'yoga,youtube'],
 ['Cyclingnews', 'outlet', 'https://www.cyclingnews.com', 'https://www.cyclingnews.com/rss/', 'Pro cycling news, races and tech.', 'cycling endurance', 'cycling,tour de france'],
 ['BikeRadar', 'outlet', 'https://www.bikeradar.com', 'https://www.bikeradar.com/feed', 'Bike reviews, maintenance and riding advice.', 'cycling', 'bikes'],
-['GCN', 'video', YH('UCuTaETsuCOkJ0H_GAztWt0Q'), Y('UCuTaETsuCOkJ0H_GAztWt0Q'), 'The Global Cycling Network: tips, tech and racing.', 'cycling', 'cycling,youtube'],
+['Global Cycling Network (GCN)', 'video', YH('UCuTaETsuCOkJ0H_GAztWt0Q'), Y('UCuTaETsuCOkJ0H_GAztWt0Q'), 'The Global Cycling Network: tips, tech and racing.', 'cycling', 'cycling,youtube'],
 ['Climbing', 'outlet', 'https://www.climbing.com', 'https://www.climbing.com/feed/', 'Climbing news, skills and destinations.', 'climbing outdoors-hiking', 'climbing,bouldering'],
 ['UKClimbing', 'outlet', 'https://www.ukclimbing.com', 'https://www.ukclimbing.com/rss/news', 'Climbing news from the UK and beyond.', 'climbing', 'climbing'],
 ['Gripped', 'outlet', 'https://gripped.com', 'https://gripped.com/feed/', 'Climbing news and stories from Canada.', 'climbing', 'climbing,bouldering'],

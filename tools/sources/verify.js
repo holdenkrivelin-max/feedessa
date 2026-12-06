@@ -17,7 +17,8 @@ const OUT = path.join(__dirname, '../../src/sources/catalog.json');
 
 const slugify = (s) => s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[’']/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
 const bySlug = new Map(kb.TOPICS.map((t) => [t.slug, t]));
-const raw = [1, 2, 3, 4, 5].flatMap((n) => require(`./candidates${n}.js`));
+const raw = [1, 2, 3, 4, 5, 6].flatMap((n) => require(`./candidates${n}.js`));
+const EXTRA = require('./candidates6.js').EXTRA || {};
 const words = (s) => s.toLowerCase().replace(/\(.*?\)/g, ' ').replace(/[^a-z0-9]+/g, ' ').split(' ').filter((w) => w.length > 2 && !['the', 'and', 'youtube', 'channel'].includes(w));
 
 (async () => {
@@ -27,7 +28,7 @@ const words = (s) => s.toLowerCase().replace(/\(.*?\)/g, ' ').replace(/[^a-z0-9]
     const slug = slugify(name);
     if (seen.has(slug) || seen.has(feed)) { console.warn('duplicate', name); continue; }
     seen.add(slug); seen.add(feed);
-    const keys = topics.split(/\s+/).filter(Boolean).map((s) => { const t = bySlug.get(s); if (!t) throw new Error(`${name}: unknown topic ${s}`); return t.key; });
+    const keys = [...new Set((topics + ' ' + (EXTRA[slug] || '')).split(/\s+/))].filter(Boolean).map((s) => { const t = bySlug.get(s); if (!t) throw new Error(`${name}: unknown topic ${s}`); return t.key; });
     cands.push({ slug, name, kind, homepage, feed, why, topics: keys, categories: [...new Set(keys.map((k) => k.split('/')[0]))], tags: (tags || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean) });
   }
   const ok = []; const bad = [];

@@ -10,6 +10,7 @@ const { categoriesForText, tokenizeAsk } = require('../keywords');
 const CATEGORIES = require('../categories');
 const { expandTerms } = require('../helperai');
 const kb = require('../knowledge');
+const { sourceCards, answerLine } = require('../sources/suggest');
 
 const DAY = 864e5;
 
@@ -30,6 +31,7 @@ function roleOf(x) {
   if (x.kind === 'publisher') return 'Company or publisher';
   if (x.kind === 'creator') return /food|hospitality/i.test(x.reason || '') ? 'Creator · food and chefs' : 'Creator';
   if (x.kind === 'community') return 'Community';
+  if (x.kind === 'source') return x.source ? `${x.source.kindLabel} · public feed` : 'Public source';
   return null;
 }
 
@@ -169,6 +171,14 @@ module.exports = (app) => {
       add({ key: `saved:${old.id}`, kind: 'reminder', title: `You saved ${savedN} post${savedN > 1 ? 's' : ''}`, reason: `The oldest, ${what} by ${old.display_name}, was saved ${days < 1 ? 'today' : days + ' day' + (days > 1 ? 's' : '') + ' ago'}.`, score: 3, accept: { label: 'Open saved', action: 'goto', href: '#/profile/saved' } });
     }
 
+    // Real public sources for each interest you picked (catalog feeds), proposals only.
+    {
+      const pickedSlugs = pickedCats.length ? (await db.all(`SELECT slug, name FROM interests WHERE id IN (${ids(pickedCats)}) ORDER BY id`)) : [];
+      for (const c of pickedSlugs.slice(0, 6)) {
+        const { cards } = await sourceCards(c.name, me, { limit: 2, skipFollowed: true, topicKeys: kb.starters(c.slug, 3).map((t) => t.key) });
+        for (const card of cards) if (!dismissed.has(card.key)) add({ ...card, reason: `${card.reason} You picked ${c.name}.`, score: 7 });
+      }
+    }
     // Extra proposal sources registered by other modules (e.g. weekly poll winners). Proposals only.
     const seenKeys = new Set(out.map((s) => s.accept && s.accept.type ? `${s.accept.type}:${s.accept.id}` : s.key));
     for (const extra of app.locals.beckaExtras || []) {
@@ -305,9 +315,13 @@ module.exports = (app) => {
     const handoff = pi.wants || kbHits.some((m) => m.topic.osm)
       ? { to: 'beck', label: pi.wants ? 'Ask Beck about places for this' : 'Ask Beck about topics and places for this', text }
       : { to: 'beck', label: 'Ask Beck to explain this topic', text };
+    const src = await sourceCards(text, me, { limit: 8, topicKeys: kb.match(text, { limit: 4 }).length ? null : (kbHits.length ? kbHits.map((m) => m.topic.key) : null) });
+    const people = suggestions.filter((x) => x.kind === 'creator' || x.kind === 'publisher').length;
+    const answer = answerLine(text, src.cards, 'becka') + (people ? ` I also found ${people} ${people === 1 ? 'person' : 'people'} on Feedessa who post about it.` : '');
     res.json({
-      text, terms: userTerms, expanded: ai.terms, aiUsed: ai.used, teach, handoff, placeQuestion: pi.wants,
-      suggestions: suggestions.slice(0, 25),
+      text, terms: userTerms, expanded: ai.terms, aiUsed: ai.used, teach, handoff, placeQuestion: pi.wants, answer,
+      sources: src.cards,
+      suggestions: [...src.cards, ...suggestions].slice(0, 30),
       interests,
       note: 'These are only suggestions. Nothing enters your feed unless you tap Follow or Add interest.',
     });

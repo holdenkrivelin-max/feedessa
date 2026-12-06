@@ -41,7 +41,7 @@ async function signup(c, username) {
   let DB_URL = process.env.TEST_DATABASE_URL; let ownPg = false;
   if (!DB_URL) { const pg = devpg.start(TMP + '/pg', await devpg.freePort(54500, 55900)); await pg.ensureDb(); DB_URL = pg.url; ownPg = true; }
   fs.mkdirSync(TMP + '/tmpup', { recursive: true });
-  const baseEnv = { ...process.env, DATABASE_URL: DB_URL, DATA_DIR: TMP + '/data', UPLOAD_DIR: TMP + '/uploads', UPLOAD_TMP_DIR: TMP + '/tmpup', GEOCODER_DISABLED: '1', SESSION_SECRET: 'test-secret-test-secret', SUPABASE_URL: '', SUPABASE_SERVICE_ROLE_KEY: '', SUPABASE_BUCKET: '' };
+  const baseEnv = { ...process.env, DATABASE_URL: DB_URL, DATA_DIR: TMP + '/data', UPLOAD_DIR: TMP + '/uploads', UPLOAD_TMP_DIR: TMP + '/tmpup', GEOCODER_DISABLED: '1', SOURCES_FETCH_DISABLED: '1', SESSION_SECRET: 'test-secret-test-secret', SUPABASE_URL: '', SUPABASE_SERVICE_ROLE_KEY: '', SUPABASE_BUCKET: '' };
   const spawnServer = async (port, extra = {}) => {
     const p = spawn('node', ['src/server.js'], { cwd: path.join(__dirname, '..'), env: { ...baseEnv, PORT: port, ...extra }, stdio: ['ignore', 'pipe', 'pipe'] });
     p.log = ''; p.stdout.on('data', (d) => (p.log += d)); p.stderr.on('data', (d) => (p.log += d));

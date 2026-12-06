@@ -42,6 +42,7 @@ async function categoryPage(params) {
       DISCOVER_NOTE('Browsing this page never changes your feed. Only a Follow tap does.'),
       await beckCategoryBlock(params.slug, d.category.name),
       helperStrip({ context: 'category', category: params.slug, categoryName: d.category.name }),
+      sourcesSection('/sources/category/' + encodeURIComponent(params.slug), { name: d.category.name, share: { title: d.category.name, path: '#/cat/' + params.slug } }),
       typeof topicSocialBar === 'function' ? topicSocialBar(d.category) : null,
       blocks,
       sectionHead('Recent posts here', h('span', { class: 'small muted' }, 'newest first · not in your feed unless you follow')));
@@ -79,11 +80,12 @@ async function searchPage(params) {
     actions: [{ label: 'Browse by interest', href: '#/discover', kind: 'ghost' }] }));
   out.append(loading());
   try {
-    const r = await api('/search?q=' + encodeURIComponent(q));
-    const none = !r.interests.length && !r.creators.length && !r.publishers.length && !r.subjects.length && !r.communities.length && !r.posts.length;
+    const [r, sr] = await Promise.all([api('/search?q=' + encodeURIComponent(q)), q.trim().length >= 2 ? api('/sources?q=' + encodeURIComponent(q)).catch(() => ({ sources: [] })) : { sources: [] }]);
+    const none = !r.interests.length && !r.creators.length && !r.publishers.length && !r.subjects.length && !r.communities.length && !r.posts.length && !sr.sources.length;
     out.replaceChildren(
       none && richEmpty({ art: 'search', title: 'No results', body: `Nothing matches “${q}” yet. Feedessa only shows what real people have posted, so a quiet search is an honest one — try another word, or be the first to post about it.`, actions: [{ label: 'Browse interests', href: '#/discover' }, { label: 'Write a post', href: '#/compose', kind: 'ghost' }] }),
       r.interests.length > 0 && [sectionHead('Interests'), h('div', { class: 'list' }, r.interests.map((c) => h('div', { class: 'item' }, h('a', { class: 't grow', href: '#/cat/' + c.slug }, c.name), followBtn('category', c.id, c.following, { label: 'Follow category' }))))],
+      sr.sources.length > 0 && [sectionHead('Public sources', h('span', { class: 'small muted' }, 'real feeds · follow to add to your feed')), h('div', { class: 'src-row', role: 'list' }, sr.sources.map((x) => h('div', { role: 'listitem' }, sourceTile(x))))],
       r.subjects.length > 0 && [sectionHead('Topics (subjects)'), h('div', { class: 'list' }, r.subjects.map((s) => subjectItem(s, { showCat: true })))],
       r.communities.length > 0 && [sectionHead('Communities'), h('div', { class: 'list' }, r.communities.map((c) => communityItem(c, { showCat: true })))],
       r.creators.length > 0 && [sectionHead('Creators'), h('div', { class: 'list' }, r.creators.map(userItem))],
@@ -105,8 +107,8 @@ async function followingPage() {
       return el;
     };
     const last = (x) => `${plural(x.posts, 'post')} · ${x.lastPostAt ? 'last ' + timeAgo(x.lastPostAt) + ' ago' : 'no posts yet'}`;
-    d.centers = d.centers || [];
-    const total = d.creators.length + d.publishers.length + d.subjects.length + d.communities.length + d.categories.length + d.centers.length;
+    d.centers = d.centers || []; d.sources = d.sources || [];
+    const total = d.creators.length + d.publishers.length + d.subjects.length + d.communities.length + d.categories.length + d.centers.length + d.sources.length;
     view.replaceChildren(h('p', { class: 'small' }, h('a', { href: '#/profile' }, '← Profile')), h('h1', {}, 'Following'),
       h('p', { class: 'muted' }, 'Everything that can reach your feed, in one place. Unfollow anything with one tap.'),
       !total && richEmpty({ art: 'people', title: 'You aren’t following anything', body: 'This is your control room: every creator, subject, community, category and place that can reach your feed will be listed here, each with a one-tap Unfollow.', steps: ['Find something in Discover or Search', 'Tap Follow', 'It appears here — and in your feed'], actions: [{ label: 'Discover', href: '#/discover' }, TOUR_LINK] }),
@@ -115,7 +117,9 @@ async function followingPage() {
       d.subjects.length > 0 && [sectionHead(`Subjects (${d.subjects.length})`), h('div', { class: 'list' }, d.subjects.map((s) => row('subject', s.id, s.name, `${s.categoryName} · ${last(s)}`)))],
       d.communities.length > 0 && [sectionHead(`Communities (${d.communities.length})`), h('div', { class: 'list' }, d.communities.map((c) => row('community', c.id, c.name, `${c.categoryName} · ${last(c)}`, '#/c/' + c.id)))],
       d.categories.length > 0 && [sectionHead(`Whole categories (${d.categories.length})`), h('p', { class: 'small muted' }, 'These show every post tagged to the category, from anyone.'), h('div', { class: 'list' }, d.categories.map((c) => row('category', c.id, c.name, last(c), '#/cat/' + c.slug)))],
-      d.centers.length > 0 && [sectionHead(`Places & attractions (${d.centers.length})`), h('div', { class: 'list' }, d.centers.map((c) => row('center', c.id, c.name, last(c), '#/center/' + c.id)))]);
+      d.centers.length > 0 && [sectionHead(`Places & attractions (${d.centers.length})`), h('div', { class: 'list' }, d.centers.map((c) => row('center', c.id, c.name, last(c), '#/center/' + c.id)))],
+      d.sources.length > 0 && [sectionHead(`Public sources (${d.sources.length})`), h('p', { class: 'small muted' }, 'Publishers, writers, channels and podcasts read from their public feeds.'), h('div', { class: 'list src-followed' }, d.sources.map((x) => row('source', x.id, x.name, last(x), '#/source/' + x.id)))],
+      h('section', { class: 'card', style: 'margin-top:1rem' }, h('b', {}, 'Follow any site with a feed'), addSourceBox()));
   } catch (e) { view.replaceChildren(errBox(e)); }
 }
 
@@ -153,6 +157,8 @@ async function profilePage(params) {
       const f = await api('/following');
       content.append(sectionHead('Followed creators & publishers'), ([...f.creators, ...f.publishers].length ? listOrEmpty([...f.creators, ...f.publishers].map(userItem), '') : richEmpty({ compact: true, art: 'people', title: 'No creators followed yet', body: 'Creators and publishers you follow appear here. Their posts — and only theirs — join your feed.', actions: [{ label: 'Discover', href: '#/discover' }] })), h('a', { class: 'btn ghost block', style: 'margin-top:.8rem', href: '#/following' }, 'Manage everything I follow'));
     } else if (tab === 'saved') {
+      // Saved articles from public sources sit above saved posts (both private).
+      api('/saved-items').then((r) => { if (r.items.length) content.prepend(h('div', { class: 'src-saved' }, sectionHead(`Saved from sources (${r.items.length})`), r.items.map((it) => itemCard(it, { onRemove: (card) => card.remove() })), sectionHead('Saved posts'))); }).catch(() => {});
       await pagedList(content, (c) => api('/saved' + (c ? '?cursor=' + encodeURIComponent(c) : '')), (p) => postCard(p, { onRemove: () => {} }),
         richEmpty({ art: 'bookmark', title: 'Nothing saved yet', body: 'Tap Save on any post to keep it here — your private shelf of things worth coming back to. Saving never changes your feed.', actions: [{ label: 'Go to my feed', href: '#/' }, { label: 'Discover', href: '#/discover', kind: 'ghost' }] }));
     } else if (tab === 'gallery') {
@@ -277,7 +283,13 @@ async function controlPage() {
           switchRow('Subjects I follow', null, c.sources.subjects, (v) => upd({ sources: { subjects: v } })),
           switchRow('Communities I follow', null, c.sources.communities, (v) => upd({ sources: { communities: v } })),
           switchRow('Whole categories I follow', 'Posts anyone tags to a category you follow', c.sources.categories, (v) => upd({ sources: { categories: v } })),
-          switchRow('Places & attractions I follow', 'Posts at a place or exhibit you follow (and those inside it)', c.sources.centers !== false, (v) => upd({ sources: { centers: v } }))),
+          switchRow('Places & attractions I follow', 'Posts at a place or exhibit you follow (and those inside it)', c.sources.centers !== false, (v) => upd({ sources: { centers: v } })),
+          switchRow('Public sources I follow', 'Articles, videos and episodes from the outlets, writers, channels and podcasts you follow', c.sources.feeds !== false, (v) => upd({ sources: { feeds: v } })),
+          (c.followedSources || []).length > 0 && h('div', { class: 'list src-followed', style: 'margin-top:.4rem' }, c.followedSources.map((x) => {
+            const el = h('div', { class: 'item' }, h('div', { class: 'grow' }, h('a', { class: 't', href: '#/source/' + x.id }, x.name), h('div', { class: 's' }, 'Public source')),
+              h('button', { class: 'btn small danger', onclick: async (e) => { e.target.disabled = true; try { await api('/follows', { method: 'DELETE', body: { type: 'source', id: x.id } }); el.remove(); toast('Unfollowed ' + x.name); } catch (er) { toast(er.message); e.target.disabled = false; } } }, 'Unfollow'));
+            return el;
+          }))),
         h('div', { class: 'card', style: 'margin-top:.6rem' }, h('b', {}, 'Post types'),
           switchRow('Text', null, c.types.text, (v) => upd({ types: { text: v } })), switchRow('Photos', null, c.types.image, (v) => upd({ types: { image: v } })),
           switchRow('Videos', null, c.types.video, (v) => upd({ types: { video: v } })), switchRow('Links', null, c.types.link, (v) => upd({ types: { link: v } }))),

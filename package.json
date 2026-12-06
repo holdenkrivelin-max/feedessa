@@ -6,7 +6,8 @@
   "scripts": {
     "start": "node src/server.js",
     "reset-db": "node tools/reset-db.js --yes",
-    "test": "node test/api.test.js && node test/social.test.js && node test/scale.test.js && node test/sweep.test.js",
+    "test": "node test/api.test.js && node test/social.test.js && node test/scale.test.js && node test/sweep.test.js && node test/sources.test.js",
+    "test:sources": "node test/sources.test.js",
     "test:social": "node test/social.test.js",
     "e2e": "node test/e2e.js && node test/e2e-social.js",
     "e2e:social": "node test/e2e-social.js",

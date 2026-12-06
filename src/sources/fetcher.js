@@ -6,7 +6,7 @@ const net = require('net');
 const { IS_PROD } = require('../db');
 
 const UA = process.env.FEED_USER_AGENT || 'FeedessaBot/1.0 (+https://feedessa.onrender.com; follow-only reader; respects ETag)';
-const MAX_BYTES = Number(process.env.FEED_MAX_BYTES) || 3 * 1024 * 1024;
+const MAX_BYTES = Number(process.env.FEED_MAX_BYTES) || 2 * 1024 * 1024;
 const TIMEOUT_MS = Number(process.env.FEED_TIMEOUT_MS) || 12000;
 const PER_HOST = Number(process.env.FEED_PER_HOST) || 2;
 
@@ -33,13 +33,16 @@ function ipPrivate(ip) {
 }
 class FetchError extends Error { constructor(msg, code) { super(msg); this.code = code; } }
 
+const TEST_LOOPBACK = process.env.FEED_TEST_LOOPBACK === '1' && process.env.NODE_ENV !== 'production' && !process.env.RENDER;
 async function assertPublicUrl(u) {
   let url;
   try { url = new URL(u); } catch { throw new FetchError('That is not a valid web address.', 'bad_url'); }
   if (!['http:', 'https:'].includes(url.protocol)) throw new FetchError('Only http and https addresses work.', 'bad_url');
   if (url.username || url.password) throw new FetchError('Addresses with passwords are not allowed.', 'bad_url');
-  if (url.port && !['80', '443', '8080', '8443'].includes(url.port)) throw new FetchError('That port is not allowed.', 'bad_url');
   const host = url.hostname.replace(/^\[|\]$/g, '');
+  // Tests only (never in production): a local fixture server on 127.0.0.1 stands in for publishers.
+  if (TEST_LOOPBACK && host === '127.0.0.1') return url;
+  if (url.port && !['80', '443', '8080', '8443'].includes(url.port)) throw new FetchError('That port is not allowed.', 'bad_url');
   if (/^(localhost|.*\.local|.*\.internal|.*\.localhost)$/i.test(host)) throw new FetchError('Private addresses are not allowed.', 'private');
   let addrs;
   if (net.isIP(host)) addrs = [{ address: host }];
@@ -65,19 +68,28 @@ function release(host) {
 
 async function readCapped(res, max) {
   const reader = res.body.getReader();
-  const chunks = []; let size = 0;
+  const chunks = []; let size = 0; let truncated = false;
   for (;;) {
     const { done, value } = await reader.read();
     if (done) break;
     size += value.length;
-    if (size > max) { try { await reader.cancel(); } catch { /* ignore */ } throw new FetchError('The feed is too large.', 'too_large'); }
     chunks.push(value);
+    if (size > max) { try { await reader.cancel(); } catch { /* ignore */ } truncated = true; break; }
   }
-  const buf = Buffer.concat(chunks);
+  let buf = Buffer.concat(chunks);
+  if (truncated) buf = buf.subarray(0, max);
   const ct = res.headers.get('content-type') || '';
   let cs = (/charset=([\w-]+)/i.exec(ct) || [])[1];
   if (!cs) cs = (/<\?xml[^>]*encoding=["']([\w-]+)["']/i.exec(buf.subarray(0, 200).toString('latin1')) || [])[1];
-  try { return new TextDecoder((cs || 'utf-8').toLowerCase()).decode(buf); } catch { return buf.toString('utf8'); }
+  let text;
+  try { text = new TextDecoder((cs || 'utf-8').toLowerCase()).decode(buf); } catch { text = buf.toString('utf8'); }
+  if (!truncated) return text;
+  // Huge feeds (long-running podcasts): keep the newest entries - feeds list them first - and close the document.
+  const iEnd = text.lastIndexOf('</item>'); const eEnd = text.lastIndexOf('</entry>');
+  if (iEnd > 0 && /<rss\b/i.test(text.slice(0, 2000))) return text.slice(0, iEnd + 7) + '</channel></rss>';
+  if (iEnd > 0 && /<rdf:RDF\b/i.test(text.slice(0, 2000))) return text.slice(0, iEnd + 7) + '</rdf:RDF>';
+  if (eEnd > 0) return text.slice(0, eEnd + 8) + '</feed>';
+  throw new FetchError('The page is too large.', 'too_large');
 }
 
 // GET with conditional headers. Returns { status: 304 } or { status: 200, text, etag, lastModified, url, contentType }.
