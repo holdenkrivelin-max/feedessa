@@ -132,7 +132,7 @@ const CAMERA = () => {
     await call(jo, 'POST', '/api/follows', { type: 'product', id: nut.id });
     await call(jo, 'POST', '/api/follows', { type: 'user', id: maya.user.id });
     await jo.goto('/#/discover'); await jo.goto('/#/'); await jo.waitForSelector('.ff-ptag');
-    assert.ok(/Nutella/.test(await jo.locator('.post', { has: jo.locator('.ff-ptag') }).first().innerText()));
+    assert.ok(/Nutella/.test(await jo.locator('.post', { has: jo.locator('.ff-ptag') }).first().evaluate((e) => e.textContent)));
     log('scan → Nutella (Open Food Facts) → Paris → product page with Around here, QR, product follow');
 
     // ---------- ZXing fallback: no BarcodeDetector, real EAN-13 on the camera ----------
