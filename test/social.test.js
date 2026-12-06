@@ -149,7 +149,7 @@ const addDays = (ymd, n) => { const d = new Date(ymd + 'T12:00:00Z'); d.setUTCDa
       code(await A.post(`/api/messages/c/${dm.id}/messages`, { body: 'x'.repeat(2001) }), 400);
     });
     await t('photo messages go through the upload pipeline', async () => {
-      const png = await sharp({ create: { width: 40, height: 30, channels: 3, background: '#c8195a' } }).png().toBuffer();
+      const png = await sharp({ create: { width: 40, height: 30, channels: 3, background: '#6a6d86' } }).png().toBuffer();
       const f = new FormData(); f.set('body', 'look'); f.set('media', new Blob([png], { type: 'image/png' }), 'x.png');
       const m = ok(await A.req('POST', `/api/messages/c/${dm.id}/messages`, undefined, { form: f })).message;
       assert.equal(m.kind, 'image'); assert.ok(m.media.url.startsWith('/uploads/'));
