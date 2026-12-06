@@ -193,7 +193,7 @@ class Client {
       assert.equal((await C.get('/api/following')).body.creators.length, 0);
     });
     await t('double-tapped capture publish creates exactly one post', async () => {
-      const png = await sharp({ create: { width: 40, height: 30, channels: 3, background: '#3d1430' } }).png().toBuffer();
+      const png = await sharp({ create: { width: 40, height: 30, channels: 3, background: '#2a2a31' } }).png().toBuffer();
       const f = new FormData(); f.set('media', new Blob([png], { type: 'image/png' }), 'x.png');
       const d = (await A.req('POST', '/api/captures', undefined, { form: f })).body.draft;
       const before = (await A.get('/api/users/alpha?captures=1')).body.posts.length;
@@ -209,7 +209,7 @@ class Client {
 
     console.log('Media pipeline');
     await t('image post gets WebP + AVIF variants from the background job; delete removes them', async () => {
-      const big = await sharp({ create: { width: 2000, height: 1500, channels: 3, background: '#c8195a' } }).jpeg().toBuffer();
+      const big = await sharp({ create: { width: 2000, height: 1500, channels: 3, background: '#6a6d86' } }).jpeg().toBuffer();
       const f = new FormData(); f.set('body', 'big photo'); f.set('category', 'food'); f.set('media', new Blob([big], { type: 'image/jpeg' }), 'b.jpg');
       const p = (await A.req('POST', '/api/posts', undefined, { form: f })).body.post;
       let post;
