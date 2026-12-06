@@ -118,7 +118,8 @@ module.exports = (app) => {
       categories: await catRows(),
       hidden,
       types: { text: p.show_text, image: p.show_image, video: p.show_video, link: p.show_link },
-      sources: { own: p.src_own, users: p.src_users, subjects: p.src_subjects, communities: p.src_communities, categories: p.src_categories, centers: p.src_centers },
+      sources: { own: p.src_own, users: p.src_users, subjects: p.src_subjects, communities: p.src_communities, categories: p.src_categories, centers: p.src_centers, feeds: p.src_sources !== false },
+      followedSources: await db.all("SELECT s.id, s.name, s.kind FROM follows f JOIN sources s ON s.id = f.target_id WHERE f.user_id = ? AND f.target_type = 'source' ORDER BY lower(s.name)", [uid]),
       recordSearches: !!p.record_searches,
       searches: await db.all('SELECT id, query, count, last_at AS "lastAt" FROM search_queries WHERE user_id = ? ORDER BY last_at DESC LIMIT 50', [uid]),
       notifications: { like: n.on_like, comment: n.on_comment, follow: n.on_follow, nearby: !!n.on_nearby },
@@ -132,7 +133,7 @@ module.exports = (app) => {
     const sets = [];
     const add = (table, obj, allowed) => { if (obj && typeof obj === 'object') for (const [k, col] of Object.entries(allowed)) if (k in obj) sets.push([table, col, !!obj[k]]); };
     add('feed_prefs', types, { text: 'show_text', image: 'show_image', video: 'show_video', link: 'show_link' });
-    add('feed_prefs', sources, { own: 'src_own', users: 'src_users', subjects: 'src_subjects', communities: 'src_communities', categories: 'src_categories', centers: 'src_centers' });
+    add('feed_prefs', sources, { own: 'src_own', users: 'src_users', subjects: 'src_subjects', communities: 'src_communities', categories: 'src_categories', centers: 'src_centers', feeds: 'src_sources' });
     if (req.body && 'recordSearches' in req.body) await db.run('UPDATE feed_prefs SET record_searches = ? WHERE user_id = ?', [!!req.body.recordSearches, uid]);
     add('notification_prefs', notifications, { like: 'on_like', comment: 'on_comment', follow: 'on_follow', nearby: 'on_nearby' });
     await db.tx(async (t) => { for (const [table, col, v] of sets) await t.run(`UPDATE ${table} SET ${col} = ? WHERE user_id = ?`, [v, uid]); }); // table/col come from the fixed allow-lists above

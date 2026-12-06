@@ -36,7 +36,7 @@ class Client {
 (async () => {
   let DB_URL = process.env.TEST_DATABASE_URL; let ownPg = false;
   if (!DB_URL) { const pg = devpg.start(TMP + '/pg', await devpg.freePort(54500, 55900)); await pg.ensureDb(); DB_URL = pg.url; ownPg = true; }
-  const baseEnv = { ...process.env, DATABASE_URL: DB_URL, DATA_DIR: TMP + '/data', UPLOAD_DIR: TMP + '/uploads', UPLOAD_TMP_DIR: TMP + '/tmpup', GEOCODER_DISABLED: '1', SESSION_SECRET: 'scale-secret-scale-secret', SUPABASE_URL: '', SUPABASE_SERVICE_ROLE_KEY: '', SUPABASE_BUCKET: '', TRUST_PROXY: '1', LOG_LEVEL: 'warn' };
+  const baseEnv = { ...process.env, DATABASE_URL: DB_URL, DATA_DIR: TMP + '/data', UPLOAD_DIR: TMP + '/uploads', UPLOAD_TMP_DIR: TMP + '/tmpup', GEOCODER_DISABLED: '1', SOURCES_FETCH_DISABLED: '1', SESSION_SECRET: 'scale-secret-scale-secret', SUPABASE_URL: '', SUPABASE_SERVICE_ROLE_KEY: '', SUPABASE_BUCKET: '', TRUST_PROXY: '1', LOG_LEVEL: 'warn' };
   fs.mkdirSync(TMP + '/tmpup', { recursive: true });
   const procs = [];
   const spawnServer = async (port, extra = {}) => {

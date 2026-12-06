@@ -110,6 +110,18 @@ async function user(name) {
       ok(await A.del('/api/control/hide', { type: 'category', id: cat.id }));
     });
 
+    await t('followed public sources show up in the brief (sources feature)', async () => {
+      const src = (await q("INSERT INTO sources (slug, name, homepage, feed_url, active, next_fetch_at) VALUES ('daily-test-src','Test Kitchen Journal','https://example.test','https://example.test/feed.xml', true, now() + interval '1 day') RETURNING id"))[0];
+      await q("INSERT INTO source_items (source_id, guid, url, title, published_at) VALUES ($1,'g-new','https://example.test/new','A new piece', now() - interval '5 minutes'), ($1,'g-old','https://example.test/old','An older piece', now() - interval '5 hours')", [src.id]);
+      ok(await A.post('/api/follows', { type: 'source', id: src.id }));
+      const b = ok(await A.get('/api/daily/brief'));
+      const g = b.groups.find((x) => x.type === 'source');
+      assert.ok(g && g.count === 1 && g.name === 'Test Kitchen Journal', JSON.stringify(b.groups));
+      assert.equal(b.items, 1); assert.ok(b.newest.some((n) => n.kind === 'item' && n.title === 'A new piece'));
+      ok(await A.del('/api/follows', { type: 'source', id: src.id }));
+      await q('DELETE FROM sources WHERE id = $1', [src.id]);
+    });
+
     console.log('Streaks');
     await t('personal streak counts consecutive local days; a gap restarts it', async () => {
       await q("INSERT INTO user_checkins (user_id, day) SELECT $1, (now() AT TIME ZONE 'America/New_York')::date - g FROM generate_series(1,3) g ON CONFLICT DO NOTHING", [A.id]);
