@@ -324,7 +324,7 @@ async function topicPage(params) {
         h('h1', {}, t.name),
         h('p', { class: 'hx-about' }, t.about),
         h('div', { class: 'hx-actions' }, fb, t.placeable && hxBtn('Places for this', 'ghost', () => openHelper('beck', { topic: t.key, topicName: t.name })), hxBtn('Ask Beck', 'ghost', () => openHelper('beck', { ask: t.name }))),
-        h('p', { class: 'hx-mute' }, d.subject ? `${plural(d.subject.followers, 'person', 'people')} follow this on Feedessa · ${plural(d.subject.posts, 'post')}` : 'Nobody on Feedessa follows this yet — you could be first. Following it brings posts tagged with it into your feed.')),
+        h('p', { class: 'hx-mute' }, d.subject ? `${d.subject.followers === 1 ? '1 person follows' : d.subject.followers + ' people follow'} this on Feedessa · ${plural(d.subject.posts, 'post')}` : 'Nobody on Feedessa follows this yet — you could be first. Following it brings posts tagged with it into your feed.')),
       sourcesSection(`/sources/topic/${encodeURIComponent(params.cat)}/${encodeURIComponent(params.slug)}`, { name: t.name, share: { title: t.name, path: `#/topic/${t.key}` } }),
       h('section', { class: 'hx-card flat' }, h('h3', { class: 'hx-h' }, 'What to look for'),
         h('ul', {}, d.lookFor.sources.map((s) => h('li', {}, s[0].toUpperCase() + s.slice(1)))),
