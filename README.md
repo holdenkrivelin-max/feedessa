@@ -1,0 +1,130 @@
+# Feedessa
+
+**Your Interests. Your Feed. Nothing Else.**
+
+A personal feed that is *follow-built, never algorithmic*. Your home feed shows posts only from the creators, publishers,
+subjects, communities and (optionally) whole categories **you** follow — newest first. No trending pile, no injected
+content, no fake activity, no seeded demo data: a brand-new install has zero users and zero posts.
+
+Brand: deep family green `#0b2e1f`, gold `#c9a227`, cream `#f5efe0`, Georgia serif headlines.
+
+## What's in the app
+
+| Stage | Features |
+|---|---|
+| 1 Core | Real accounts (bcrypt, signed HttpOnly session cookie stored in Postgres), onboarding with the 10 fixed interest categories, follow creators/subjects, home feed (text / image / video / link), like, comment, honest empty states |
+| 2 Discover | Discover (interests, creators, publishers, subjects, communities — nothing enters the feed unless followed), Search (interests, topics, creators, content), Following manager, Profile (interests, followed creators, saved posts, gallery), save/bookmark on every post |
+| 3 Control | Feed Control (add/remove interests, hide topics, choose sources & post types, reset personalization, in-app notification prefs), **Becka** (rule-based helper that only *proposes*; every change needs your tap), "Powered by Eona OS" footer |
+| 4 Capture | Capture button on every screen (camera or upload), auto-tags (place from photo GPS / device location + OpenStreetMap Nominatim, category/subject from place type, your note and your history; optional vision API), edit before posting, posts in one tap, lands in your profile gallery |
+| 5 Expansion | Each post/capture has a **center** (main attraction + the whole it belongs to, up to 3 levels). Posts sharing a center/whole join an expanding thread (“N related captures at …”). Related items are shown only from you + sources you follow |
+
+## Run locally
+
+```bash
+npm install
+npm start            # http://localhost:3000
+```
+
+With no `DATABASE_URL` set (development only) the app starts a local throw-away-able Postgres from the
+`embedded-postgres` dev dependency under `./data/pg`, and stores uploads in `./uploads`. Nothing to install system-wide.
+Or point it at any Postgres: `DATABASE_URL=postgres://user:pass@host/db npm start`.
+
+```bash
+npm test             # API + security tests (own temp Postgres, mock Supabase Storage, mock geocoder/vision)
+npm run e2e          # Playwright phone-viewport end-to-end run + screenshots (needs Chrome; CHROME=/path, SHOTS=/dir)
+npm run reset-db     # delete every user/post (schema + the 10 categories stay)
+```
+
+## Environment variables
+
+| Variable | Required | Purpose |
+|---|---|---|
+| `NODE_ENV` | prod: `production` | Production mode: requires `DATABASE_URL` + `SESSION_SECRET`, secure cookies, HSTS, trust proxy |
+| `DATABASE_URL` | **prod** | Postgres connection string (Supabase: *Session pooler* string — IPv4-friendly, works on Render). SSL is automatic for non-local hosts |
+| `SESSION_SECRET` | **prod** | 16+ random characters; signs the session cookie (`render.yaml` generates one) |
+| `SUPABASE_URL` | **prod** | `https://<project-ref>.supabase.co` |
+| `SUPABASE_SERVICE_ROLE_KEY` | **prod** | Service-role key (server-side only; never sent to browsers) |
+| `SUPABASE_BUCKET` | **prod** | Storage bucket name (private is fine — media is served via short-lived signed URLs, only to signed-in users) |
+| `PORT` | no | Default `3000` (Render sets it) |
+| `GEOCODER_CONTACT` | recommended | Your email/URL, put in the User-Agent for OpenStreetMap Nominatim (their usage policy) |
+| `NOMINATIM_URL` / `GEOCODER_DISABLED` | no | Alternate geocoder / `1` to turn reverse geocoding off |
+| `VISION_API_KEY` | no | Turns on photo-recognition tags. Without it, tags come only from place, note and history — never invented |
+| `VISION_API_URL` / `VISION_MODEL` | no | OpenAI-compatible chat-completions endpoint and model (default OpenAI / `gpt-4o-mini`) |
+| `MAX_IMAGE_MB` / `MAX_VIDEO_MB` | no | Upload limits, default `10` / `50` |
+| `TRUST_PROXY` | no | Default `1` in production (one proxy hop, as on Render) |
+| `COOKIE_SECURE` | no | Default on in production; `0` only for plain-http testing |
+| `DATABASE_SSL` | no | `off` for a Postgres without SSL |
+| `DATABASE_POOL_MAX` | no | Default `8` (Supabase free pooler allows ~15 clients) |
+| `DATA_DIR`, `UPLOAD_DIR` | dev only | Local dev data / media folders. Not used in production |
+
+If any of `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_BUCKET` is missing, media is saved on local disk —
+fine for development, **not** for Render's free tier (its disk is wiped on every restart).
+
+## Deploy: Render (free) + Supabase (free)
+
+1. **Supabase** → New project (note the database password).
+   - *Storage* → New bucket, e.g. `feedessa-media` (leave **private**).
+   - *Project Settings → API*: copy the Project URL and the `service_role` key.
+   - *Project Settings → Database → Connection string → **Session pooler***: copy it (replace `[YOUR-PASSWORD]`).
+2. Push this repo to GitHub.
+3. **Render** → New → *Blueprint* → pick the repo (it reads `render.yaml`: free web service, Node 22, health check `/healthz`).
+   Fill in the prompted variables: `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_BUCKET`, `GEOCODER_CONTACT`.
+   `SESSION_SECRET` is generated automatically.
+4. Deploy. Tables are created automatically on first boot (`migrations/001_init.sql`). Open the URL and create the first account.
+
+Free-tier notes: Render's free service sleeps after ~15 min idle (first request takes ~30–60 s to wake); Supabase free
+projects pause after a week of inactivity and have storage/database size caps — fine for launch, not for heavy video.
+Upload limits (10 MB images / 50 MB videos) are set with that in mind. Photo EXIF/GPS is always stripped from images;
+video metadata is stripped when `ffmpeg` exists (the Dockerfile installs it; Render's native Node runtime has none).
+
+### Docker
+```bash
+docker build -t feedessa .
+docker run -p 3000:3000 -e NODE_ENV=production -e DATABASE_URL=... -e SESSION_SECRET=... \
+  -e SUPABASE_URL=... -e SUPABASE_SERVICE_ROLE_KEY=... -e SUPABASE_BUCKET=... feedessa
+```
+`docker-compose.yml` runs the app + Postgres locally.
+
+## Architecture
+
+```
+src/server.js          Express app: security headers/CSP, signed cookie sessions in Postgres, CSRF origin check, static + /uploads
+src/db.js              pg pool, @named/? parameter helper, migrations runner, dev Postgres bootstrap
+migrations/*.sql       Append-only schema (users, interests[categories+subjects], follows[polymorphic], posts, likes, comments,
+                       communities, saved_posts, hidden_topics, feed_prefs, notification_prefs, notifications, becka_dismissals,
+                       centers, capture_drafts, geocache)
+src/categories.js      The 10 fixed categories (config, not demo data)
+src/storage.js         Supabase Storage / local disk, signed-URL redirects
+src/media.js           Image verification, EXIF GPS read, metadata strip + auto-rotate (sharp), video strip (ffmpeg if present)
+src/geo.js suggest.js vision.js   Reverse geocoding (cached), tag suggestions with sources, pluggable vision hook
+src/routes/*           account (auth/me/feed control/notifications), discover, posts (feed/centers), captures, becka
+public/                Vanilla-JS SPA (no build step, no inline scripts: strict CSP)
+tools/                 dev-postgres.js, reset-db.js, make-brand-assets.py
+test/                  api.test.js, e2e.js
+```
+
+**The follow rule** lives in one place (`VISIBLE_SQL` in `src/lib.js`): a post reaches your feed or an expansion thread
+only if it is yours, or its author / subject / community / whole category is followed by you. Feed Control (`PREFS_SQL`)
+can only narrow that, never widen it.
+
+## Logo / brand assets
+
+The app looks for the official logo files in `public/brand/` and falls back to a text wordmark if they're missing:
+
+```bash
+python3 tools/make-brand-assets.py /path/to/official-logo.png
+# writes logo-full.png (landing page), logo-mark.png (square spiral mark), favicon-32/180, icon-192/512
+# auto-detects the spiral at the top; override with --mark-box=left,top,right,bottom
+```
+
+## Security notes
+
+bcrypt password hashing (≤72 chars), unique case-insensitive usernames/emails, signed HttpOnly SameSite=Lax cookies,
+same-origin check on every state-changing API call, sign-in/sign-up/comment/capture rate limits (in-memory, per instance),
+strict CSP (no inline scripts), all user text rendered via `textContent`, upload allow-list + real image decoding +
+size limits + metadata stripping, media only for signed-in users, parameterized SQL everywhere.
+
+## Known limitations
+
+No password reset / email verification / account deletion yet; rate limits are per-instance; Capture isn't shown during
+onboarding (before an account is set up); the Eona OS "Face" is a simple placeholder glyph until the real symbol is supplied.

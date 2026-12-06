@@ -1,0 +1,18 @@
+# Local production-like run: app + Postgres. Media stays on a local volume unless you add SUPABASE_* vars.
+services:
+  db:
+    image: postgres:17
+    environment: { POSTGRES_PASSWORD: feedessa, POSTGRES_DB: feedessa }
+    volumes: [pgdata:/var/lib/postgresql/data]
+  app:
+    build: .
+    ports: ["3000:3000"]
+    depends_on: [db]
+    environment:
+      NODE_ENV: development          # production forces Supabase-style settings; use development for the local volume
+      DATABASE_URL: postgres://postgres:feedessa@db:5432/feedessa
+      DATABASE_SSL: "off"
+      UPLOAD_DIR: /data/uploads
+      SESSION_SECRET: change-me-change-me-change-me
+    volumes: [uploads:/data/uploads]
+volumes: { pgdata: {}, uploads: {} }

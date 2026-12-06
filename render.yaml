@@ -1,0 +1,31 @@
+# Render Blueprint — free web service. Data lives in Supabase (Postgres + Storage), so the ephemeral disk is fine.
+services:
+  - type: web
+    name: feedessa
+    runtime: node
+    plan: free
+    region: oregon
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: DATABASE_URL          # Supabase "Session pooler" connection string
+        sync: false
+      - key: SUPABASE_URL          # https://<project-ref>.supabase.co
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: SUPABASE_BUCKET       # e.g. feedessa-media (create it in Supabase Storage; private is fine)
+        sync: false
+      - key: GEOCODER_CONTACT      # your email, for the OpenStreetMap Nominatim User-Agent
+        sync: false
+      - key: MAX_IMAGE_MB
+        value: "10"
+      - key: MAX_VIDEO_MB
+        value: "50"

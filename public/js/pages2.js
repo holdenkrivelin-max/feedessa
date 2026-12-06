@@ -1,0 +1,310 @@
+'use strict';
+// ---- Discover, Search, Following, Profile, Category/Community/Center, Feed Control, Notifications, About ----
+
+const DISCOVER_NOTE = h.bind(null, 'div', { class: 'note' });
+
+async function discoverPage(params) {
+  const view = h('div', {}, loading());
+  shell(view, 'discover');
+  try {
+    const slug = params.query.category || '';
+    const [{ categories }, d] = await Promise.all([api('/categories'), api('/discover' + (slug ? '?category=' + encodeURIComponent(slug) : ''))]);
+    view.replaceChildren(
+      h('h1', {}, 'Discover'),
+      DISCOVER_NOTE('Explore freely. ', h('b', {}, 'Nothing here enters your home feed unless you tap Follow.')),
+      h('div', { class: 'row wrap', style: 'margin:.6rem 0' },
+        h('a', { class: 'chip' + (!slug ? ' on' : ''), href: '#/discover' }, 'All interests'),
+        categories.map((c) => h('a', { class: 'chip' + (slug === c.slug ? ' on' : ''), href: '#/discover?category=' + c.slug }, c.name))),
+      slug && h('p', { class: 'small' }, h('a', { href: '#/cat/' + slug }, 'Open the “' + d.category.name + '” page →')),
+      sectionHead('Interests'),
+      h('div', { class: 'catgrid' }, categories.filter((c) => !slug || c.slug === slug).map((c) => h('a', { class: 'catcard' + (c.picked ? ' on' : ''), href: '#/cat/' + c.slug }, c.name, h('span', { class: 'meta' }, `${plural(c.creators, 'creator')} · ${plural(c.subjects, 'subject')} · ${plural(c.communities, 'community', 'communities')}`)))),
+      sectionHead('Creators'), listOrEmpty(d.creators.map(userItem), 'No creators here yet.'),
+      sectionHead('Publishers'), listOrEmpty(d.publishers.map(userItem), 'No publishers here yet.'),
+      sectionHead('Subjects'), listOrEmpty(d.subjects.map((s) => subjectItem(s, { showCat: true })), 'No subjects yet. Open a category to create one.'),
+      sectionHead('Communities'), listOrEmpty(d.communities.map((c) => communityItem(c, { showCat: true })), 'No communities yet. Open a category to start one.'));
+  } catch (e) { view.replaceChildren(errBox(e)); }
+}
+
+async function categoryPage(params) {
+  const view = h('div', {}, loading());
+  shell(view, 'discover');
+  try {
+    const d = await api('/categories/' + params.slug);
+    const blocks = await categoryBlocks(params.slug);
+    view.replaceChildren(
+      h('p', { class: 'small' }, h('a', { href: '#/discover' }, '← Discover')),
+      h('h1', {}, d.category.name),
+      DISCOVER_NOTE('Browsing this page never changes your feed. Only a Follow tap does.'),
+      blocks,
+      sectionHead('Recent posts here', h('span', { class: 'small muted' }, 'newest first · not in your feed unless you follow')));
+    const list = h('div'); view.append(list);
+    if (!d.posts.length) list.append(h('div', { class: 'empty small' }, 'No posts in this category yet.'));
+    d.posts.forEach((p) => list.append(postCard(p)));
+    view.append(h('p', { class: 'small' }, h('a', { href: '#/control' }, d.category.hidden ? 'This category is hidden in your Feed Control.' : 'Hide this category from your feed →')));
+  } catch (e) { view.replaceChildren(errBox(e)); }
+}
+
+async function communityPage(params) {
+  const view = h('div', {}, loading());
+  shell(view, 'discover');
+  try {
+    const d = await api('/communities/' + params.id);
+    const c = d.community;
+    view.replaceChildren(h('p', { class: 'small' }, h('a', { href: '#/discover' }, '← Discover')), h('h1', {}, c.name),
+      h('p', { class: 'muted' }, c.categoryName + ' · ' + plural(c.followers, 'follower')), c.description && h('p', {}, c.description),
+      h('div', { class: 'row' }, followBtn('community', c.id, c.following), h('a', { class: 'btn small ghost', href: '#/compose' }, 'Post')),
+      DISCOVER_NOTE('Following a community is what brings its posts into your feed.'), h('h3', { style: 'margin-top:1rem' }, 'Posts'));
+    await pagedList(view, (b) => api(`/communities/${c.id}` + (b ? '?before=' + b : '')), (p) => postCard(p), h('div', { class: 'empty small' }, 'No posts in this community yet.'));
+  } catch (e) { view.replaceChildren(errBox(e)); }
+}
+
+// ===== Search =====
+async function searchPage(params) {
+  const view = h('div');
+  shell(view, 'search');
+  const q = params.query.q || '';
+  const input = h('input', { type: 'search', value: q, placeholder: 'Search interests, topics, creators, content', 'aria-label': 'Search', maxlength: '80', autofocus: !q });
+  const out = h('div');
+  view.append(h('h1', {}, 'Search'), h('form', { class: 'row', onsubmit: (e) => { e.preventDefault(); go('#/search?q=' + encodeURIComponent(input.value.trim())); } }, input, h('button', { class: 'btn gold', type: 'submit' }, 'Go')), out);
+  if (!q) return out.append(h('p', { class: 'muted small' }, 'Search finds things; it never adds them to your feed.'));
+  out.append(loading());
+  try {
+    const r = await api('/search?q=' + encodeURIComponent(q));
+    const none = !r.interests.length && !r.creators.length && !r.publishers.length && !r.subjects.length && !r.communities.length && !r.posts.length;
+    out.replaceChildren(
+      none && h('div', { class: 'empty' }, h('h3', {}, 'No results'), h('p', {}, `Nothing matches “${q}” yet.`)),
+      r.interests.length > 0 && [sectionHead('Interests'), h('div', { class: 'list' }, r.interests.map((c) => h('div', { class: 'item' }, h('a', { class: 't grow', href: '#/cat/' + c.slug }, c.name), followBtn('category', c.id, c.following, { label: 'Follow category' }))))],
+      r.subjects.length > 0 && [sectionHead('Topics (subjects)'), h('div', { class: 'list' }, r.subjects.map((s) => subjectItem(s, { showCat: true })))],
+      r.communities.length > 0 && [sectionHead('Communities'), h('div', { class: 'list' }, r.communities.map((c) => communityItem(c, { showCat: true })))],
+      r.creators.length > 0 && [sectionHead('Creators'), h('div', { class: 'list' }, r.creators.map(userItem))],
+      r.publishers.length > 0 && [sectionHead('Publishers'), h('div', { class: 'list' }, r.publishers.map(userItem))],
+      r.posts.length > 0 && [sectionHead('Content', h('span', { class: 'small muted' }, 'search results are not your feed')), r.posts.map((p) => postCard(p))]);
+  } catch (e) { out.replaceChildren(errBox(e)); }
+}
+
+// ===== Following manager =====
+async function followingPage() {
+  const view = h('div', {}, loading());
+  shell(view, 'profile');
+  try {
+    const d = await api('/following');
+    const row = (type, id, title, sub, href) => {
+      const el = h('div', { class: 'item' }, h('div', { class: 'grow' }, href ? h('a', { class: 't', href }, title) : h('div', { class: 't' }, title), h('div', { class: 's' }, sub)));
+      el.append(h('button', { class: 'btn small danger', onclick: async (e) => { e.target.disabled = true; try { await api('/follows', { method: 'DELETE', body: { type, id } }); el.remove(); toast('Unfollowed'); } catch (er) { toast(er.message); e.target.disabled = false; } } }, 'Unfollow'));
+      return el;
+    };
+    const last = (x) => `${plural(x.posts, 'post')} · ${x.lastPostAt ? 'last ' + timeAgo(x.lastPostAt) + ' ago' : 'no posts yet'}`;
+    const total = d.creators.length + d.publishers.length + d.subjects.length + d.communities.length + d.categories.length;
+    view.replaceChildren(h('p', { class: 'small' }, h('a', { href: '#/profile' }, '← Profile')), h('h1', {}, 'Following'),
+      h('p', { class: 'muted' }, 'Everything that can reach your feed, in one place. Unfollow anything with one tap.'),
+      !total && h('div', { class: 'empty' }, h('h3', {}, 'You aren’t following anything'), h('p', {}, 'Your feed only shows what you follow.'), h('a', { class: 'btn gold', href: '#/discover' }, 'Discover')),
+      d.creators.length > 0 && [sectionHead(`Creators (${d.creators.length})`), h('div', { class: 'list' }, d.creators.map((u) => row('user', u.id, u.displayName, `@${u.username} · ${last(u)}`, '#/u/' + u.username)))],
+      d.publishers.length > 0 && [sectionHead(`Publishers (${d.publishers.length})`), h('div', { class: 'list' }, d.publishers.map((u) => row('user', u.id, u.displayName, `@${u.username} · ${last(u)}`, '#/u/' + u.username)))],
+      d.subjects.length > 0 && [sectionHead(`Subjects (${d.subjects.length})`), h('div', { class: 'list' }, d.subjects.map((s) => row('subject', s.id, s.name, `${s.categoryName} · ${last(s)}`)))],
+      d.communities.length > 0 && [sectionHead(`Communities (${d.communities.length})`), h('div', { class: 'list' }, d.communities.map((c) => row('community', c.id, c.name, `${c.categoryName} · ${last(c)}`, '#/c/' + c.id)))],
+      d.categories.length > 0 && [sectionHead(`Whole categories (${d.categories.length})`), h('p', { class: 'small muted' }, 'These show every post tagged to the category, from anyone.'), h('div', { class: 'list' }, d.categories.map((c) => row('category', c.id, c.name, last(c), '#/cat/' + c.slug)))]);
+  } catch (e) { view.replaceChildren(errBox(e)); }
+}
+
+// ===== Profiles =====
+function galleryGrid(posts) {
+  return h('div', { class: 'gallery' }, posts.filter((p) => p.media).map((p) => {
+    const m = p.media.type.startsWith('image/') ? h('img', { src: p.media.url, alt: p.body || 'Capture', loading: 'lazy' }) : h('video', { src: p.media.url + '#t=0.1', muted: true, preload: 'metadata' });
+    return h('a', { href: '#/post/' + p.id, 'aria-label': p.body || 'Open capture' }, m);
+  }));
+}
+async function profilePage(params) {
+  const tab = params.tab || 'interests';
+  const view = h('div', {}, loading());
+  shell(view, 'profile');
+  try {
+    await refreshMe();
+    const me = F.me;
+    const d = await api('/users/' + me.user.username);
+    const tabs = h('div', { class: 'tabs', role: 'tablist' }, [['interests', 'Interests'], ['following', 'Following'], ['saved', 'Saved'], ['gallery', 'Gallery'], ['posts', 'Posts']].map(([k, l]) => h('button', { class: tab === k ? 'active' : '', role: 'tab', onclick: () => go('#/profile/' + k) }, l)));
+    const content = h('div');
+    view.replaceChildren(
+      h('div', { class: 'row gap' }, h('div', { class: 'avatar' + (me.user.accountType === 'publisher' ? ' pub' : ''), style: 'width:64px;height:64px;font-size:1.8rem' }, initial(me.user.displayName)),
+        h('div', { class: 'grow' }, h('h1', { style: 'margin:0' }, me.user.displayName), h('div', { class: 'muted' }, '@' + me.user.username + (me.user.accountType === 'publisher' ? ' · Publisher' : '')))),
+      me.user.bio && h('p', {}, me.user.bio),
+      h('div', { class: 'row card', style: 'margin:.8rem 0' }, h('div', { class: 'stat' }, h('b', {}, String(d.stats.posts)), h('span', {}, 'posts')), h('div', { class: 'stat' }, h('b', {}, String(d.stats.captures)), h('span', {}, 'captures')), h('div', { class: 'stat' }, h('b', {}, String(me.followers)), h('span', {}, 'followers')), h('div', { class: 'stat' }, h('b', {}, String(Object.values(me.followCounts.reduce((a, c) => ({ ...a, [c.type]: c.n }), {})).reduce((a, b) => a + b, 0))), h('span', {}, 'following'))),
+      h('div', { class: 'row wrap' }, h('button', { class: 'btn small', onclick: () => editProfile() }, 'Edit profile'), h('a', { class: 'btn small ghost', href: '#/control' }, 'Feed Control'), h('a', { class: 'btn small ghost', href: '#/following' }, 'Manage following'),
+        h('button', { class: 'btn small danger', onclick: async () => { await api('/auth/signout', { method: 'POST' }); F.me = null; go('#/auth'); } }, 'Sign out')),
+      tabs, content);
+    content.style.marginTop = '.8rem';
+    if (tab === 'interests') {
+      content.append(h('div', { class: 'row wrap' }, me.interests.length ? me.interests.map((c) => h('a', { class: 'chip gold', href: '#/cat/' + c.slug }, c.name)) : h('span', { class: 'muted' }, 'No interests picked.')),
+        h('p', { class: 'small' }, h('a', { href: '#/control' }, 'Add or remove interests in Feed Control →')),
+        sectionHead('I post in'), h('div', { class: 'row wrap' }, me.postsIn.length ? me.postsIn.map((c) => h('span', { class: 'chip' }, c.name)) : h('span', { class: 'muted small' }, 'Nothing yet — posting in a category adds it.')));
+    } else if (tab === 'following') {
+      const f = await api('/following');
+      content.append(sectionHead('Followed creators & publishers'), listOrEmpty([...f.creators, ...f.publishers].map(userItem), 'You don’t follow any creators yet.'), h('a', { class: 'btn ghost block', style: 'margin-top:.8rem', href: '#/following' }, 'Manage everything I follow'));
+    } else if (tab === 'saved') {
+      const r = await api('/saved');
+      if (!r.posts.length) content.append(h('div', { class: 'empty' }, h('h3', {}, 'Nothing saved yet'), h('p', {}, 'Tap Save on any post to keep it here.')));
+      r.posts.forEach((p) => content.append(postCard(p, { onRemove: () => {} })));
+    } else if (tab === 'gallery') {
+      const g = await api(`/users/${me.user.username}?captures=1`);
+      content.append(h('p', { class: 'small muted' }, 'Everything you capture lands here — your living gallery.'));
+      content.append(g.posts.length ? galleryGrid(g.posts) : h('div', { class: 'empty' }, h('h3', {}, 'No captures yet'), h('p', {}, 'Tap the gold Capture button to take or upload a photo or video.')));
+    } else {
+      d.posts.forEach((p) => content.append(postCard(p)));
+      if (!d.posts.length) content.append(h('div', { class: 'empty' }, 'You haven’t posted yet.'));
+    }
+  } catch (e) { view.replaceChildren(errBox(e)); }
+}
+function editProfile() {
+  const me = F.me;
+  const dn = h('input', { id: 'e-dn', value: me.user.displayName, maxlength: '50' });
+  const bio = h('textarea', { id: 'e-bio', maxlength: '280', style: 'min-height:70px' }, me.user.bio || '');
+  let type = me.user.accountType;
+  const err = h('div');
+  const m = modal('Edit profile', h('div', {}, h('label', { for: 'e-dn' }, 'Display name'), dn, h('label', { for: 'e-bio' }, 'Bio'), bio,
+    h('label', {}, 'Account type'),
+    h('label', { class: 'row', style: 'font-weight:400' }, h('input', { type: 'radio', name: 'et', checked: type === 'person', onchange: () => (type = 'person') }), ' Person / creator'),
+    h('label', { class: 'row', style: 'font-weight:400' }, h('input', { type: 'radio', name: 'et', checked: type === 'publisher', onchange: () => (type = 'publisher') }), ' Publisher'),
+    err,
+    h('button', { class: 'btn gold block', style: 'margin-top:1rem', onclick: async (e) => { e.target.disabled = true; try { await api('/me', { method: 'PUT', body: { displayName: dn.value, bio: bio.value, accountType: type } }); m.close(); toast('Profile saved'); render(); } catch (er) { err.replaceChildren(errBox(er)); e.target.disabled = false; } } }, 'Save')));
+}
+async function userPage(params) {
+  const view = h('div', {}, loading());
+  shell(view, 'profile');
+  try {
+    const d = await api('/users/' + encodeURIComponent(params.username));
+    if (d.user.isMe) return go('#/profile');
+    const u = d.user;
+    let tab = 'posts';
+    const content = h('div');
+    const draw = async () => {
+      content.replaceChildren(loading());
+      if (tab === 'gallery') {
+        const g = await api(`/users/${u.username}?captures=1`);
+        content.replaceChildren(g.posts.length ? galleryGrid(g.posts) : h('div', { class: 'empty small' }, 'No captures yet.'));
+      } else {
+        const holder = h('div'); content.replaceChildren(holder);
+        await pagedList(holder, (b) => api(`/users/${u.username}` + (b ? '?before=' + b : '')), (p) => postCard(p), h('div', { class: 'empty small' }, 'No posts yet.'));
+      }
+    };
+    const tabs = h('div', { class: 'tabs' });
+    const drawTabs = () => tabs.replaceChildren(...[['posts', 'Posts'], ['gallery', 'Gallery']].map(([k, l]) => h('button', { class: tab === k ? 'active' : '', onclick: () => { tab = k; drawTabs(); draw(); } }, l)));
+    drawTabs();
+    view.replaceChildren(
+      h('div', { class: 'row gap' }, h('div', { class: 'avatar' + (u.accountType === 'publisher' ? ' pub' : ''), style: 'width:64px;height:64px;font-size:1.8rem' }, initial(u.displayName)),
+        h('div', { class: 'grow' }, h('h1', { style: 'margin:0' }, u.displayName), h('div', { class: 'muted' }, '@' + u.username + (u.accountType === 'publisher' ? ' · Publisher' : '')))),
+      u.bio && h('p', {}, u.bio),
+      h('div', { class: 'row wrap' }, d.postsIn.map((c) => h('a', { class: 'chip', href: '#/cat/' + c.slug }, c.name))),
+      h('div', { class: 'row card', style: 'margin:.8rem 0' }, h('div', { class: 'stat' }, h('b', {}, String(d.stats.posts)), h('span', {}, 'posts')), h('div', { class: 'stat' }, h('b', {}, String(d.stats.captures)), h('span', {}, 'captures')), h('div', { class: 'stat' }, h('b', {}, String(d.stats.followers)), h('span', {}, 'followers'))),
+      followBtn('user', u.id, u.following, { onchange: () => toast('Updated your feed sources') }),
+      tabs, content);
+    content.style.marginTop = '.8rem';
+    draw();
+  } catch (e) { view.replaceChildren(errBox(e)); }
+}
+async function postPage(params) {
+  const view = h('div', {}, loading());
+  shell(view, 'profile');
+  try {
+    const r = await api('/posts/' + params.id);
+    view.replaceChildren(h('p', { class: 'small' }, h('button', { class: 'link', onclick: () => history.back() }, '← Back')), postCard(r.post));
+  } catch (e) { view.replaceChildren(errBox(e)); }
+}
+
+// ===== Center thread (Stage 5) =====
+async function centerPage(params) {
+  const view = h('div', {}, loading());
+  shell(view, 'home');
+  try {
+    const d = await api('/centers/' + params.id);
+    const crumbs = d.center.chain.map((c, i) => (i === d.center.chain.length - 1 ? h('b', {}, c.name) : h('a', { href: '#/center/' + c.id }, c.name)));
+    const sep = []; crumbs.forEach((c, i) => { if (i) sep.push(' › '); sep.push(c); });
+    view.replaceChildren(h('p', { class: 'small' }, h('a', { href: '#/' }, '← Home')),
+      h('div', { class: 'small muted' }, 'Expanding thread'), h('h1', {}, d.center.chain[d.center.chain.length - 1].name),
+      d.center.chain.length > 1 && h('p', { class: 'muted' }, 'Part of ', sep.slice(0, -2)),
+      h('div', { class: 'card small' }, h('b', {}, plural(d.total, 'capture/post')), ' around this center from you and the sources you follow. Every new capture of it widens this thread.',
+        d.notFollowed > 0 && h('div', { class: 'muted', style: 'margin-top:.3rem' }, `${plural(d.notFollowed, 'more item')} here come from people, subjects or categories you don’t follow, so they stay out of your thread.`)),
+      d.children.length > 0 && [sectionHead('Inside this center'), h('div', { class: 'row wrap' }, d.children.map((c) => h('a', { class: 'chip gold', href: '#/center/' + c.id }, `${c.name} (${c.n})`)))],
+      h('h3', { style: 'margin-top:1rem' }, 'Thread'));
+    let firstUsed = false;
+    await pagedList(view, async (b) => { if (!b && !firstUsed) { firstUsed = true; return d; } return api(`/centers/${params.id}?before=${b}`); }, (p) => postCard(p, { nested: true }), h('div', { class: 'empty small' }, 'Nothing from your followed sources here yet.'));
+  } catch (e) { view.replaceChildren(errBox(e)); }
+}
+
+// ===== Feed Control (Stage 3) =====
+async function controlPage() {
+  const view = h('div', {}, loading());
+  shell(view, 'profile');
+  try {
+    let c = await api('/control');
+    const paint = async () => {
+      const upd = async (patch) => { try { c = await api('/control', { method: 'PUT', body: patch }); toast('Saved'); } catch (e) { toast(e.message); paint(); } };
+      const interestSet = new Set(c.interests.map((i) => i.id));
+      const interestsBox = h('div', { class: 'row wrap' }, c.categories.map((cat) => h('button', { type: 'button', class: 'chip' + (interestSet.has(cat.id) ? ' on' : ''), 'aria-pressed': String(interestSet.has(cat.id)), onclick: async () => {
+        interestSet.has(cat.id) ? interestSet.delete(cat.id) : interestSet.add(cat.id);
+        try { await api('/me', { method: 'PUT', body: { interests: [...interestSet] } }); c = await api('/control'); toast('Interests updated'); } catch (e) { toast(e.message); }
+        paint();
+      } }, cat.name)));
+      // hide a topic
+      const hideType = h('select', { id: 'ht', 'aria-label': 'Topic to hide' }, h('option', { value: '' }, 'Choose a topic to hide…'));
+      const [subs] = await Promise.all([api('/subjects')]);
+      const gCat = h('optgroup', { label: 'Whole categories' }, c.categories.map((x) => h('option', { value: 'category:' + x.id }, x.name)));
+      const gSub = h('optgroup', { label: 'Subjects' }, subs.subjects.map((x) => h('option', { value: 'subject:' + x.id }, `${x.name} (${x.categoryName})`)));
+      hideType.append(gCat); if (subs.subjects.length) hideType.append(gSub);
+      const hiddenList = c.hidden.length ? h('div', { class: 'list' }, c.hidden.map((t) => h('div', { class: 'item' }, h('div', { class: 'grow' }, h('div', { class: 't' }, t.name), h('div', { class: 's' }, t.type === 'category' ? 'Whole category' : 'Subject · ' + t.categoryName)),
+        h('button', { class: 'btn small ghost', onclick: async () => { try { c = await api('/control/hide', { method: 'DELETE', body: { type: t.type, id: t.id } }); toast('Topic is visible again'); paint(); } catch (e) { toast(e.message); } } }, 'Show again')))) : h('p', { class: 'small muted' }, 'You aren’t hiding anything.');
+      const reset = (scope, label, warn) => h('button', { class: 'btn danger block', style: 'margin-top:.5rem', onclick: async () => { if (!confirm(warn)) return; try { await api('/control/reset', { method: 'POST', body: { scope } }); toast('Reset: ' + label); await refreshMe(); c = await api('/control'); paint(); } catch (e) { toast(e.message); } } }, label);
+      view.replaceChildren(
+        h('p', { class: 'small' }, h('a', { href: '#/profile' }, '← Profile')), h('h1', {}, 'Feed Control'),
+        h('p', { class: 'muted' }, 'Every control here is yours, visible, and reversible. Your feed is always newest-first and only from what you follow — these controls just decide what you want to see of it.'),
+        sectionHead('Your interests'), h('p', { class: 'small muted' }, 'Interests guide where you browse for creators and subjects. They never add posts to your feed by themselves.'), interestsBox,
+        sectionHead('What appears in your feed'), h('div', { class: 'card' },
+          h('b', {}, 'Sources'),
+          switchRow('My own posts', 'Show what I post in my own feed', c.sources.own, (v) => upd({ sources: { own: v } })),
+          switchRow('Creators & publishers I follow', null, c.sources.users, (v) => upd({ sources: { users: v } })),
+          switchRow('Subjects I follow', null, c.sources.subjects, (v) => upd({ sources: { subjects: v } })),
+          switchRow('Communities I follow', null, c.sources.communities, (v) => upd({ sources: { communities: v } })),
+          switchRow('Whole categories I follow', 'Posts anyone tags to a category you follow', c.sources.categories, (v) => upd({ sources: { categories: v } }))),
+        h('div', { class: 'card', style: 'margin-top:.6rem' }, h('b', {}, 'Post types'),
+          switchRow('Text', null, c.types.text, (v) => upd({ types: { text: v } })), switchRow('Photos', null, c.types.image, (v) => upd({ types: { image: v } })),
+          switchRow('Videos', null, c.types.video, (v) => upd({ types: { video: v } })), switchRow('Links', null, c.types.link, (v) => upd({ types: { link: v } }))),
+        sectionHead('Hidden topics'), h('p', { class: 'small muted' }, 'Posts tagged with a hidden subject or category stay out of your feed, even from people you follow. (Your own posts always show.)'),
+        h('div', { class: 'row' }, hideType, h('button', { class: 'btn small', onclick: async () => { if (!hideType.value) return; const [type, id] = hideType.value.split(':'); try { c = await api('/control/hide', { method: 'POST', body: { type, id: Number(id) } }); toast('Topic hidden'); paint(); } catch (e) { toast(e.message); } } }, 'Hide')),
+        h('div', { style: 'margin-top:.6rem' }, hiddenList),
+        sectionHead('Notifications'), h('div', { class: 'card' },
+          switchRow('Likes on my posts', 'In-app notification', c.notifications.like, (v) => upd({ notifications: { like: v } })),
+          switchRow('Comments on my posts', 'In-app notification', c.notifications.comment, (v) => upd({ notifications: { comment: v } })),
+          switchRow('New followers', 'In-app notification', c.notifications.follow, (v) => upd({ notifications: { follow: v } }))),
+        sectionHead('Reset personalization'), h('div', { class: 'card' },
+          h('p', { class: 'small muted', style: 'margin-top:0' }, 'Start over, your way. Nothing is reset unless you confirm.'),
+          reset('controls', 'Reset controls (sources, post types, hidden topics, notification choices)', 'Reset your Feed Control settings, hidden topics, notification choices and Becka dismissals? Your follows stay.'),
+          reset('interests', 'Clear my interests', 'Clear all your picked interests? Your follows stay.'),
+          reset('all', 'Reset everything, including everything I follow', 'This clears your interests, controls AND everything you follow. Your feed will be empty. Continue?')));
+    };
+    await paint();
+  } catch (e) { view.replaceChildren(errBox(e)); }
+}
+
+// ===== Notifications =====
+async function notificationsPage() {
+  const view = h('div', {}, loading());
+  shell(view, 'profile');
+  try {
+    const { notifications } = await api('/notifications');
+    const text = (n) => ({ like: 'liked your post', comment: 'commented on your post', follow: 'started following you' }[n.type]);
+    view.replaceChildren(h('h1', {}, 'Notifications'), h('p', { class: 'small' }, h('a', { href: '#/control' }, 'Choose which notifications you get →')),
+      notifications.length ? h('div', { class: 'list' }, notifications.map((n) => h('div', { class: 'item', style: n.read ? '' : 'border-color:var(--gold);background:#f7edc4' },
+        h('div', { class: 'avatar' }, initial(n.actor.displayName)),
+        h('div', { class: 'grow' }, h('a', { class: 't', href: '#/u/' + n.actor.username }, n.actor.displayName), ' ' + text(n), n.snippet && h('div', { class: 's' }, '“' + n.snippet + '”'), h('div', { class: 's' }, timeAgo(n.createdAt)))
+        , n.postId && h('a', { class: 'btn small ghost', href: '#/post/' + n.postId }, 'View'))))
+        : h('div', { class: 'empty' }, h('h3', {}, 'Nothing yet'), h('p', {}, 'You’ll see likes, comments and new followers here.')));
+    await api('/notifications/read', { method: 'POST' });
+    F.me.unread = 0; $('#bell-badge')?.classList.add('hidden');
+  } catch (e) { view.replaceChildren(errBox(e)); }
+}
+
+function aboutPage() {
+  const body = [h('h1', {}, 'About Feedessa'), h('p', { class: 'tagline' }, 'Your Interests. Your Feed. Nothing Else.'),
+    h('p', {}, 'Feedessa is a personal feed built only from what you choose to follow. There is no algorithm deciding what you see, no trending pile, and no fake activity. Your feed is newest-first, from creators, publishers, subjects, communities and categories you follow — and nothing else.'),
+    h('div', { class: 'card' }, h('b', {}, 'Our promises'), h('ul', {}, h('li', {}, 'Nothing enters your feed unless you follow its source.'), h('li', {}, 'Every control — interests, hidden topics, sources, notifications — is yours and reversible.'), h('li', {}, 'Becka, your helper, only proposes. She changes nothing without your tap.'), h('li', {}, 'Everything you capture feeds the feed — only for people who follow you, the subject or the category.'), h('li', {}, 'Photo locations are stripped from uploads; coordinates are only saved if you choose.'))),
+    h('p', { class: 'center muted small', style: 'margin-top:1.4rem' }, h('span', { class: 'eona' }, eonaFace(), 'Powered by Eona OS'))];
+  if (F.me && F.me.onboarded) shell(h('div', {}, body), 'profile'); else mount(h('div', { class: 'shell' }, h('header', { class: 'topbar' }, h('a', { class: 'brand', href: '#/' }, brandMark(), h('span', { class: 'brand-name' }, 'Feedessa'))), h('main', {}, body, h('a', { class: 'btn', href: '#/' }, 'Back'))));
+}

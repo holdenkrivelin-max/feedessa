@@ -1,0 +1,174 @@
+// Auth, "me" (interests / profile), Feed Control, notification prefs and the notifications inbox.
+const bcrypt = require('bcryptjs');
+const { db, nowIso, bad, wrap, publicUser, feedPrefs, notifPrefs, intParam } = require('../lib');
+
+const USERNAME_RE = /^[A-Za-z0-9_]{3,20}$/;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+const hits = new Map();
+function limit(max, windowMs) {
+  return (req, res, next) => {
+    const k = req.ip + '|' + req.path;
+    const now = Date.now();
+    const arr = (hits.get(k) || []).filter((t) => now - t < windowMs);
+    if (arr.length >= max) return bad(res, 'Too many attempts. Please wait a minute and try again.', 429);
+    arr.push(now);
+    hits.set(k, arr);
+    next();
+  };
+}
+setInterval(() => { const now = Date.now(); for (const [k, v] of hits) if (!v.some((t) => now - t < 600000)) hits.delete(k); }, 600000).unref();
+
+module.exports = (app) => {
+  const auth = (req, res, next) => (req.user ? next() : bad(res, 'Please sign in.', 401));
+  app.locals.auth = auth;
+  app.locals.limit = limit;
+
+  app.post('/api/auth/signup', limit(10, 60000), wrap(async (req, res) => {
+    const { username, email, password, displayName } = req.body || {};
+    if (typeof username !== 'string' || !USERNAME_RE.test(username)) return bad(res, 'Username must be 3–20 letters, numbers or underscores.');
+    if (typeof email !== 'string' || !EMAIL_RE.test(email.trim()) || email.length > 200) return bad(res, 'Enter a valid email address.');
+    if (typeof password !== 'string' || password.length < 8) return bad(res, 'Password must be at least 8 characters.');
+    if (password.length > 72) return bad(res, 'Password must be 72 characters or fewer.');
+    const dn = (typeof displayName === 'string' && displayName.trim()) || username;
+    if (dn.length > 50) return bad(res, 'Display name is too long (50 max).');
+    if (await db.get('SELECT 1 AS x FROM users WHERE lower(username) = lower(?)', [username])) return bad(res, 'That username is taken.', 409);
+    if (await db.get('SELECT 1 AS x FROM users WHERE lower(email) = lower(?)', [email.trim()])) return bad(res, 'An account with that email already exists.', 409);
+    const hash = await bcrypt.hash(password, 11);
+    let id;
+    try {
+      id = await db.insert('INSERT INTO users (username, email, password_hash, display_name) VALUES (?,?,?,?)', [username, email.trim(), hash, dn]);
+    } catch (e) {
+      if (e.code === '23505') return bad(res, 'That username or email is already registered.', 409);
+      throw e;
+    }
+    await app.locals.startSession(res, id);
+    res.json({ user: publicUser(await db.get('SELECT * FROM users WHERE id = ?', [id])), onboarded: false });
+  }));
+
+  const DUMMY_HASH = bcrypt.hashSync('not-a-real-password', 11);
+  app.post('/api/auth/signin', limit(10, 60000), limit(30, 600000), wrap(async (req, res) => {
+    const { identifier, password } = req.body || {};
+    if (typeof identifier !== 'string' || typeof password !== 'string' || !identifier || !password) return bad(res, 'Enter your username or email and password.');
+    const id = identifier.trim();
+    const u = await db.get('SELECT * FROM users WHERE lower(username) = lower(?) OR lower(email) = lower(?)', [id, id]);
+    const ok = await bcrypt.compare(password.slice(0, 200), u ? u.password_hash : DUMMY_HASH);
+    if (!u || !ok) return bad(res, 'Incorrect username/email or password.', 401);
+    await app.locals.startSession(res, u.id);
+    res.json({ user: publicUser(u), onboarded: !!u.onboarded });
+  }));
+
+  app.post('/api/auth/signout', wrap(async (req, res) => { await app.locals.endSession(req, res); res.json({ ok: true }); }));
+
+  // ---------- me ----------
+  const catRows = () => db.all("SELECT id, slug, name FROM interests WHERE kind='category' ORDER BY id");
+  async function mePayload(u) {
+    const counts = Object.fromEntries((await db.all('SELECT target_type AS t, COUNT(*) AS n FROM follows WHERE user_id = ? GROUP BY target_type', [u.id])).map((r) => [r.t, r.n]));
+    return {
+      user: publicUser(u),
+      onboarded: !!u.onboarded,
+      interests: await db.all('SELECT i.id, i.slug, i.name FROM user_interests ui JOIN interests i ON i.id = ui.interest_id WHERE ui.user_id = ? ORDER BY i.id', [u.id]),
+      postsIn: await db.all('SELECT i.id, i.slug, i.name FROM creator_categories cc JOIN interests i ON i.id = cc.interest_id WHERE cc.user_id = ? ORDER BY i.id', [u.id]),
+      followCounts: Object.entries(counts).map(([type, n]) => ({ type, n })),
+      unread: (await db.get('SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND read_at IS NULL', [u.id])).n,
+      followers: (await db.get("SELECT COUNT(*) AS n FROM follows WHERE target_type='user' AND target_id = ?", [u.id])).n,
+    };
+  }
+  app.get('/api/me', auth, wrap(async (req, res) => res.json(await mePayload(req.user))));
+
+  const validCats = async (arr) => {
+    if (!Array.isArray(arr)) return null;
+    const valid = new Set((await catRows()).map((c) => c.id));
+    const out = [...new Set(arr.map(Number))];
+    return out.every((id) => valid.has(id)) ? out : null;
+  };
+  app.put('/api/me', auth, wrap(async (req, res) => {
+    const { displayName, bio, interests, postsIn, onboarded, accountType } = req.body || {};
+    const uid = req.user.id;
+    try {
+      const ints = interests !== undefined ? await validCats(interests) : undefined;
+      const posts = postsIn !== undefined ? await validCats(postsIn) : undefined;
+      if (interests !== undefined && !ints) throw new Error('Unknown interest category.');
+      if (postsIn !== undefined && !posts) throw new Error('Unknown category.');
+      if (displayName !== undefined && (typeof displayName !== 'string' || !displayName.trim() || displayName.length > 50)) throw new Error('Display name must be 1–50 characters.');
+      if (bio !== undefined && (typeof bio !== 'string' || bio.length > 280)) throw new Error('Bio must be 280 characters or fewer.');
+      if (accountType !== undefined && !['person', 'publisher'].includes(accountType)) throw new Error('Invalid account type.');
+      await db.tx(async (t) => {
+        if (displayName !== undefined) await t.run('UPDATE users SET display_name = ? WHERE id = ?', [displayName.trim(), uid]);
+        if (bio !== undefined) await t.run('UPDATE users SET bio = ? WHERE id = ?', [bio.trim(), uid]);
+        if (accountType !== undefined) await t.run('UPDATE users SET account_type = ? WHERE id = ?', [accountType, uid]);
+        if (ints) { await t.run('DELETE FROM user_interests WHERE user_id = ?', [uid]); for (const id of ints) await t.run('INSERT INTO user_interests (user_id, interest_id) VALUES (?,?)', [uid, id]); }
+        if (posts) { await t.run('DELETE FROM creator_categories WHERE user_id = ?', [uid]); for (const id of posts) await t.run('INSERT INTO creator_categories (user_id, interest_id) VALUES (?,?)', [uid, id]); }
+        if (onboarded !== undefined) await t.run('UPDATE users SET onboarded = ? WHERE id = ?', [!!onboarded, uid]);
+      });
+    } catch (e) { if (e.code) throw e; return bad(res, e.message); }
+    res.json(await mePayload(await db.get('SELECT * FROM users WHERE id = ?', [uid])));
+  }));
+
+  // ---------- Feed Control (every control is owned and visible) ----------
+  async function controlPayload(uid) {
+    const p = await feedPrefs(uid);
+    const n = await notifPrefs(uid);
+    const hidden = await db.all(`SELECT h.target_type AS type, h.target_id AS id,
+        (SELECT name FROM interests WHERE id = h.target_id) AS name,
+        (SELECT c.name FROM interests s JOIN interests c ON c.id = s.parent_id WHERE s.id = h.target_id AND h.target_type='subject') AS "categoryName"
+      FROM hidden_topics h WHERE h.user_id = ? ORDER BY h.created_at DESC`, [uid]);
+    return {
+      interests: await db.all('SELECT i.id, i.slug, i.name FROM user_interests ui JOIN interests i ON i.id = ui.interest_id WHERE ui.user_id = ? ORDER BY i.id', [uid]),
+      categories: await catRows(),
+      hidden,
+      types: { text: p.show_text, image: p.show_image, video: p.show_video, link: p.show_link },
+      sources: { own: p.src_own, users: p.src_users, subjects: p.src_subjects, communities: p.src_communities, categories: p.src_categories },
+      notifications: { like: n.on_like, comment: n.on_comment, follow: n.on_follow },
+    };
+  }
+  app.get('/api/control', auth, wrap(async (req, res) => res.json(await controlPayload(req.user.id))));
+  app.put('/api/control', auth, wrap(async (req, res) => {
+    const { types, sources, notifications } = req.body || {};
+    const uid = req.user.id;
+    await feedPrefs(uid); await notifPrefs(uid);
+    const sets = [];
+    const add = (table, obj, allowed) => { if (obj && typeof obj === 'object') for (const [k, col] of Object.entries(allowed)) if (k in obj) sets.push([table, col, !!obj[k]]); };
+    add('feed_prefs', types, { text: 'show_text', image: 'show_image', video: 'show_video', link: 'show_link' });
+    add('feed_prefs', sources, { own: 'src_own', users: 'src_users', subjects: 'src_subjects', communities: 'src_communities', categories: 'src_categories' });
+    add('notification_prefs', notifications, { like: 'on_like', comment: 'on_comment', follow: 'on_follow' });
+    await db.tx(async (t) => { for (const [table, col, v] of sets) await t.run(`UPDATE ${table} SET ${col} = ? WHERE user_id = ?`, [v, uid]); }); // table/col come from the fixed allow-lists above
+    res.json(await controlPayload(uid));
+  }));
+  app.post('/api/control/hide', auth, wrap(async (req, res) => {
+    const { type, id } = req.body || {};
+    if (!['subject', 'category'].includes(type) || !Number.isInteger(id)) return bad(res, 'Invalid topic.');
+    if (!(await db.get('SELECT 1 AS x FROM interests WHERE id = ? AND kind = ?', [id, type]))) return bad(res, 'That topic does not exist.', 404);
+    await db.run('INSERT OR IGNORE INTO hidden_topics (user_id, target_type, target_id) VALUES (?,?,?)', [req.user.id, type, id]);
+    res.json(await controlPayload(req.user.id));
+  }));
+  app.delete('/api/control/hide', auth, wrap(async (req, res) => {
+    const { type, id } = req.body || {};
+    await db.run('DELETE FROM hidden_topics WHERE user_id=? AND target_type=? AND target_id=?', [req.user.id, String(type), intParam(id)]);
+    res.json(await controlPayload(req.user.id));
+  }));
+  // Reset personalization. scope: 'controls' (prefs+hidden topics+dismissed Becka tips) | 'interests' | 'all' (also all follows)
+  app.post('/api/control/reset', auth, wrap(async (req, res) => {
+    const scope = req.body?.scope;
+    const uid = req.user.id;
+    if (!['controls', 'interests', 'all'].includes(scope)) return bad(res, 'Choose what to reset.');
+    await db.tx(async (t) => {
+      if (scope === 'controls' || scope === 'all') for (const tb of ['hidden_topics', 'feed_prefs', 'notification_prefs', 'becka_dismissals']) await t.run(`DELETE FROM ${tb} WHERE user_id = ?`, [uid]);
+      if (scope === 'interests' || scope === 'all') await t.run('DELETE FROM user_interests WHERE user_id = ?', [uid]);
+      if (scope === 'all') await t.run('DELETE FROM follows WHERE user_id = ?', [uid]);
+    });
+    res.json({ ok: true, ...(await controlPayload(uid)) });
+  }));
+
+  // ---------- notifications ----------
+  app.get('/api/notifications', auth, wrap(async (req, res) => {
+    const rows = await db.all(`SELECT n.id, n.type, n.post_id, n.created_at, n.read_at, u.username, u.display_name,
+        (SELECT substr(body,1,80) FROM posts WHERE id = n.post_id) AS snippet
+      FROM notifications n JOIN users u ON u.id = n.actor_id WHERE n.user_id = ? ORDER BY n.id DESC LIMIT 50`, [req.user.id]);
+    res.json({ notifications: rows.map((r) => ({ id: r.id, type: r.type, postId: r.post_id, createdAt: r.created_at, read: !!r.read_at, actor: { username: r.username, displayName: r.display_name }, snippet: r.snippet })) });
+  }));
+  app.post('/api/notifications/read', auth, wrap(async (req, res) => {
+    await db.run('UPDATE notifications SET read_at = ? WHERE user_id = ? AND read_at IS NULL', [nowIso(), req.user.id]);
+    res.json({ ok: true });
+  }));
+};
