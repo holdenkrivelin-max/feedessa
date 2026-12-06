@@ -61,7 +61,7 @@
 .ff-ptag .grow{display:flex;flex-direction:column;min-width:0}
 .ff-ptag b{overflow-wrap:anywhere}
 .ff-placepost{margin:.2rem 0 .4rem;color:var(--muted)}
-.post .actions .ff-more{margin-left:auto;font-size:1.2rem;line-height:1;min-width:36px}
+.post .actions .ff-more{margin-left:auto}
 
 /* tag sheet / scanner */
 .ff-tagsheet input,.ff-tagsheet textarea{width:100%;box-sizing:border-box}

@@ -21,7 +21,8 @@ function fullLogo() {
 function eonaFooter() {
   return h('footer', { class: 'footer' },
     h('div', {}, h('span', { class: 'eona' }, eonaFace(), 'Powered by Eona OS')),
-    h('div', { style: 'margin-top:.3rem' }, h('a', { href: '#/about' }, 'About Feedessa'), ' · ', h('a', { href: '#/tour' }, 'Tour')));
+    h('div', { class: 'copyright' }, `© ${new Date().getFullYear()} Viresa Labs. All rights reserved.`),
+    h('div', { style: 'margin-top:.3rem' }, h('a', { href: '#/about' }, 'About Feedessa'), ' · ', h('a', { href: '#/tour' }, 'Tour'), ' · ', h('a', { href: '/conduct' }, 'Code of Conduct'), ' · ', h('a', { href: '/safety' }, 'Safety')));
 }
 
 // Layout for signed-in, onboarded screens. Capture button lives in the bottom bar on every one of them.
@@ -210,7 +211,11 @@ function postCard(p, { onRemove, nested = false } = {}) {
   const a = p.author;
   card.append(h('div', { class: 'head' },
     h('div', { class: 'avatar' + (a.accountType === 'publisher' ? ' pub' : '') }, initial(a.displayName)),
-    h('div', { class: 'grow' }, h('a', { href: '#/u/' + a.username }, a.displayName), h('div', { class: 'small muted' }, '@' + a.username + (a.accountType === 'publisher' ? ' · Publisher' : '') + ' · ' + timeAgo(p.createdAt) + (p.isCapture ? ' · Capture' : '')))));
+    h('div', { class: 'grow' }, h('a', { href: '#/u/' + a.username }, a.displayName), h('div', { class: 'small muted' }, '@' + a.username + (a.accountType === 'publisher' ? ' · Publisher' : '') + ' · ' + timeAgo(p.createdAt) + (p.isCapture ? ' · Capture' : ''))),
+    !p.own && typeof moreButton === 'function' ? moreButton('Post options', () => [
+      { label: 'Report post', danger: true, run: () => openReport({ type: 'post', id: p.id, user: a, name: a.displayName }) },
+      ...userMenuItems(a, { onChange: () => { if (a.relationship && (a.relationship.muted || a.relationship.blocked)) card.remove(); } }).slice(1),
+    ]) : null));
   if (p.why && p.why.length) card.append(h('div', { class: 'why' }, 'Why you see this: ' + p.why.join(' · ')));
   if (p.placePost) card.append(h('div', { class: 'ff-placepost small' }, h('span', { class: 'chip accent' }, p.placePost.kind === 'offer' ? 'Offer' : 'Update'), ' from ', p.center ? h('a', { href: '#/center/' + p.center.id }, p.center.name) : 'a place you follow'));
   if (p.body) card.append(h('div', { class: 'body' }, p.body));
@@ -258,7 +263,7 @@ function postCard(p, { onRemove, nested = false } = {}) {
   });
   const shareBtn = h('button', { type: 'button', 'aria-label': 'Share' }, icon('share'), h('span', {}, 'Share'));
   shareBtn.addEventListener('click', () => sharePost(p));
-  const moreBtn = h('button', { type: 'button', class: 'ff-more', 'aria-label': 'More: Feed the Feed and other options', title: 'More' }, '⋯');
+  const moreBtn = h('button', { type: 'button', class: 'ff-more', 'aria-label': 'Feed the Feed: everything related to this post', title: 'Feed the Feed' }, h('span', { 'aria-hidden': 'true' }, '✦'), h('span', {}, 'Related'));
   moreBtn.addEventListener('click', () => postMenu(p));
   const acts = h('div', { class: 'actions' }, likeBtn, cBtn, saveBtn, shareBtn, moreBtn);
   if (p.own) acts.append(h('button', { 'aria-label': 'Delete post', onclick: async () => {
@@ -316,6 +321,10 @@ function commentEl(c, p, cBtn) {
   if (c.own) el.append(h('button', { class: 'link small', onclick: async () => {
     try { await api('/comments/' + c.id, { method: 'DELETE' }); el.remove(); p.comments = Math.max(0, p.comments - 1); cBtn.lastChild.textContent = String(p.comments); } catch (e) { toast(e.message); }
   } }, 'delete'));
+  else if (c.id && c.author && c.author.id && typeof moreButton === 'function') el.append(moreButton('Comment options', () => [
+    { label: 'Report comment', danger: true, run: () => openReport({ type: 'comment', id: c.id, user: c.author, name: c.author.displayName }) },
+    ...userMenuItems(c.author, { onChange: () => { if (c.author.relationship && (c.author.relationship.muted || c.author.relationship.blocked)) el.remove(); } }).slice(1),
+  ]));
   return el;
 }
 

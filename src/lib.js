@@ -111,6 +111,8 @@ const POST_SELECT = `
       UNION SELECT c2.parent_id FROM centers c1 JOIN centers c2 ON c2.id = c1.parent_id WHERE c1.id = p.center_id AND c2.parent_id IS NOT NULL
     ))) AS via_center
   FROM posts p JOIN users u ON u.id = p.user_id
+    -- safety: banned accounts' posts disappear; people who blocked each other never see each other's posts
+    AND (p.user_id = @me OR (u.standing <> 'banned' AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id = @me AND b.blocked_id = p.user_id) OR (b.blocker_id = p.user_id AND b.blocked_id = @me))))
   JOIN interests c ON c.id = p.category_id
   LEFT JOIN interests s ON s.id = p.subject_id
   LEFT JOIN communities co ON co.id = p.community_id
@@ -131,7 +133,9 @@ function feedIdsSql(mode = 'prefs') {
       AND (p.user_id = @me OR NOT EXISTS (SELECT 1 FROM hidden_topics h WHERE h.user_id=@me AND (
         (h.target_type='subject' AND h.target_id = p.subject_id) OR (h.target_type='category' AND h.target_id = p.category_id))))` : '';
   const g = (flag) => (P ? `@${flag}` : 'true');
-  const RANGE = 'p.id < @before AND p.id > @after';
+  // Muted people never reach the home feed (blocks and bans are enforced in POST_SELECT as well).
+  const RANGE = `p.id < @before AND p.id > @after AND (p.user_id = @me OR NOT EXISTS (SELECT 1 FROM user_mutes m WHERE m.user_id = @me AND m.muted_id = p.user_id))`;
+  // aud: a place's own updates/offers (audience='place') only travel through the place branch.
   const lat = (col, from, flag, extra = '', aud = 'AND p.audience IS NULL') => `(SELECT q.id FROM ${from}, LATERAL (SELECT p.id FROM posts p WHERE p.${col} = src.id ${aud} AND ${RANGE} ${FILT} ORDER BY p.id DESC LIMIT @lim) q WHERE ${g(flag)} ${extra})`;
   return `WITH fl AS (SELECT target_type, target_id FROM follows WHERE user_id = @me),
   cen AS (

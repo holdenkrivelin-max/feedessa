@@ -55,7 +55,7 @@ async function photo(name, c1, c2, label, withGps = false) {
   const signUp = async (page, u) => {
     await page.goto('/'); await page.waitForSelector('.landing');
     await page.getByRole('tab', { name: 'Create account' }).click();
-    await page.fill('#username', u); await page.fill('#displayName', u[0].toUpperCase() + u.slice(1)); await page.fill('#email', u + '@example.test'); await page.fill('#password', 'password123');
+    await page.fill('#username', u); await page.fill('#displayName', u[0].toUpperCase() + u.slice(1)); await page.fill('#email', u + '@example.test'); await page.fill('#password', 'password123'); await page.check('#agree-conduct');
     await page.getByRole('button', { name: 'Create my account' }).click();
     await page.waitForSelector('text=Welcome,');
   };
@@ -79,7 +79,7 @@ async function photo(name, c1, c2, label, withGps = false) {
     await pB.goto('/'); await pB.waitForSelector('.landing'); await shot(pB, 'landing-signin');
     await pB.getByRole('tab', { name: 'Create account' }).click(); await shot(pB, 'landing-signup');
     // bad sign-in shows an error
-    await pB.getByRole('tab', { name: 'Sign in' }).click(); await pB.fill('#identifier', 'nobody'); await pB.fill('#password', 'wrongpass1'); await pB.getByRole('button', { name: 'Sign in' }).click();
+    await pB.getByRole('tab', { name: 'Sign in', exact: true }).click(); await pB.fill('#identifier', 'nobody'); await pB.fill('#password', 'wrongpass1'); await pB.getByRole('button', { name: 'Sign in', exact: true }).click();
     await pB.waitForSelector('.err'); log('bad credentials show an error');
 
     // ---------- showcase: landing story, interactive preview, guided tour (signed out) ----------

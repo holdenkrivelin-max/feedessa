@@ -6,12 +6,12 @@
   "scripts": {
     "start": "node src/server.js",
     "reset-db": "node tools/reset-db.js --yes",
-    "test": "node test/api.test.js && node test/social.test.js && node test/scale.test.js && node test/sweep.test.js && node test/sources.test.js && node test/daily.test.js && node test/ftf.test.js",
+    "test": "node test/api.test.js && node test/social.test.js && node test/scale.test.js && node test/sweep.test.js && node test/sources.test.js && node test/daily.test.js && node test/safety.test.js && node test/ftf.test.js",
     "test:sources": "node test/sources.test.js",
-    "test:daily": "node test/daily.test.js",
+    "test:daily": "node test/daily.test.js && node test/safety.test.js",
     "test:ftf": "node test/ftf.test.js",
     "test:social": "node test/social.test.js",
-    "e2e": "node test/e2e.js && node test/e2e-social.js && node test/e2e-daily.js && node test/e2e-ftf.js",
+    "e2e": "node test/e2e.js && node test/e2e-social.js && node test/e2e-daily.js && node test/e2e-safety.js && node test/e2e-ftf.js",
     "e2e:daily": "node test/e2e-daily.js",
     "e2e:ftf": "node test/e2e-ftf.js",
     "e2e:social": "node test/e2e-social.js",
@@ -22,11 +22,15 @@
     "test:scale": "node test/scale.test.js",
     "test:sweep": "node test/sweep.test.js && node test/ftf.test.js",
     "loadtest": "node tools/loadtest.js",
-    "explain": "node tools/explain-feed.js"
+    "explain": "node tools/explain-feed.js",
+    "test:safety": "node test/safety.test.js",
+    "e2e:safety": "node test/e2e-safety.js"
   },
   "license": "UNLICENSED",
   "private": true,
   "dependencies": {
+    "@simplewebauthn/browser": "^14.0.0",
+    "@simplewebauthn/server": "^14.1.0",
     "bcryptjs": "^3.0.3",
     "compression": "^1.8.2",
     "cookie-parser": "^1.4.7",

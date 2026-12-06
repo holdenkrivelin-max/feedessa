@@ -469,7 +469,7 @@ function postMenu(p) {
     h('button', { class: 'btn block', type: 'button', onclick: () => { close(); openFtf({ post: p.id }); } }, 'Feed the Feed — everything related'),
     p.productTag && h('a', { class: 'btn block ghost', href: '#/tag/' + p.productTag.id, onclick: close }, 'Open product tag'),
     p.link && h('button', { class: 'btn block ghost', type: 'button', onclick: () => { close(); openFtf({ link: p.link }); } }, 'Feed the Feed from this link'),
-    !p.own && h('button', { class: 'btn block ghost', type: 'button', onclick: () => { close(); const reason = prompt('What’s wrong with this post?'); if (reason && reason.trim()) api('/reports', { method: 'POST', body: { userId: p.author.id, postId: p.id, reason: `Post #${p.id}: ${reason.trim()}`.slice(0, 500) } }).then(() => toast('Reported — thank you')).catch((e) => toast(e.message)); } }, 'Report')));
+    !p.own && h('button', { class: 'btn block ghost', type: 'button', onclick: () => { close(); if (typeof openReport === 'function') openReport({ type: 'post', id: p.id, user: p.author, name: p.author.displayName }); else { const reason = prompt('What’s wrong with this post?'); if (reason && reason.trim()) api('/reports', { method: 'POST', body: { targetType: 'post', targetId: p.id, category: 'other', details: reason.trim().slice(0, 1000) } }).then(() => toast('Reported — thank you')).catch((e) => toast(e.message)); } } }, p.productTag ? 'Report this tag' : 'Report')));
 }
 function productTagBlock(p) {
   const t = p.productTag;

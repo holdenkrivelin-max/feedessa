@@ -42,7 +42,7 @@ const CAMERA = () => {
   const stub = await startStub();
   const pgs = devpg.start(TMP + '/pg', await devpg.freePort(54500, 55900)); await pgs.ensureDb();
   fs.mkdirSync(TMP + '/tmpup');
-  const srv = spawn('node', ['src/server.js'], { cwd: path.join(__dirname, '..'), env: { ...process.env, PORT, DATABASE_URL: pgs.url, DATA_DIR: TMP + '/data', UPLOAD_DIR: TMP + '/uploads', UPLOAD_TMP_DIR: TMP + '/tmpup', SESSION_SECRET: 'e2e-secret-e2e-secret', SUPABASE_URL: '', ...stubEnv(stub.base), RATE_LIMIT_DISABLED: '1' }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const srv = spawn('node', ['src/server.js'], { cwd: path.join(__dirname, '..'), env: { ...process.env, PORT, DATABASE_URL: pgs.url, DATA_DIR: TMP + '/data', UPLOAD_DIR: TMP + '/uploads', UPLOAD_TMP_DIR: TMP + '/tmpup', SESSION_SECRET: 'e2e-secret-e2e-secret', SUPABASE_URL: '', ...stubEnv(stub.base), SOURCES_FETCH_DISABLED: '1', RATE_LIMIT_DISABLED: '1' }, stdio: ['ignore', 'pipe', 'pipe'] });
   let slog = ''; srv.stdout.on('data', (d) => (slog += d)); srv.stderr.on('data', (d) => (slog += d));
   let up = false;
   for (let i = 0; i < 300 && !up; i++) { try { up = (await fetch(BASE + '/healthz')).ok; } catch { /* wait */ } if (!up) await new Promise((r) => setTimeout(r, 150)); }
@@ -68,7 +68,7 @@ const CAMERA = () => {
   }, [method, url, body]);
   const person = async (username, displayName) => {
     const page = await newPage(); await page.goto('/#/about');
-    const r = await call(page, 'POST', '/api/auth/signup', { username, displayName, email: username + '@example.test', password: 'password123' });
+    const r = await call(page, 'POST', '/api/auth/signup', { acceptConduct: true, username, displayName, email: username + '@example.test', password: 'password123' });
     await call(page, 'PUT', '/api/me', { onboarded: true }); page.user = r.user; return page;
   };
   try {

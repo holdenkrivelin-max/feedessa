@@ -117,11 +117,11 @@ async function api() {
   fs.mkdirSync(TMP + '/tmpup', { recursive: true });
   const PORT = 3700 + Math.floor(Math.random() * 400); const BASE = `http://127.0.0.1:${PORT}`;
   const env = { ...process.env, PORT, DATABASE_URL: pg.url, DATA_DIR: TMP + '/data', UPLOAD_DIR: TMP + '/uploads', UPLOAD_TMP_DIR: TMP + '/tmpup', SESSION_SECRET: 'test-secret-test-secret', SUPABASE_URL: '', SUPABASE_SERVICE_ROLE_KEY: '', SUPABASE_BUCKET: '',
-    ...stubEnv(stub.base), ADMIN_USERNAMES: 'ftfadmin', RATE_LIMIT_DISABLED: '1' };
+    ...stubEnv(stub.base), SOURCES_FETCH_DISABLED: '1', ADMIN_USERNAMES: 'ftfadmin', RATE_LIMIT_DISABLED: '1' };
   const srv = spawn('node', ['src/server.js'], { cwd: path.join(__dirname, '..'), env, stdio: ['ignore', 'pipe', 'pipe'] });
   let log = ''; srv.stdout.on('data', (d) => (log += d)); srv.stderr.on('data', (d) => (log += d));
   for (let i = 0; i < 120; i++) { try { if ((await fetch(BASE + '/healthz')).ok) break; } catch { /* */ } await new Promise((r) => setTimeout(r, 150)); }
-  const mk = async (username) => { const c = new Client(BASE); const r = await c.post('/api/auth/signup', { username, email: username + '@example.test', password: 'password123', displayName: username.toUpperCase() }); assert.equal(r.status, 200, JSON.stringify(r.body)); await c.put('/api/me', { onboarded: true }); c.user = r.body.user; return c; };
+  const mk = async (username) => { const c = new Client(BASE); const r = await c.post('/api/auth/signup', { acceptConduct: true, username, email: username + '@example.test', password: 'password123', displayName: username.toUpperCase() }); assert.equal(r.status, 200, JSON.stringify(r.body)); await c.put('/api/me', { onboarded: true }); c.user = r.body.user; return c; };
   try {
     const A = await mk('ftfalice'), B = await mk('ftfbob'), C = await mk('ftfcara'), ADM = await mk('ftfadmin'); const anon = new Client(BASE);
     console.log('API: product lookup');
@@ -207,7 +207,7 @@ async function api() {
       assert.ok(g.people.list.some((u) => u.username === 'ftfalice') && g.people.list.some((u) => u.username === 'ftfbob') && g.people.why);
       assert.ok(!g.posts.list.some((p) => p.id === espresso.id), 'the item itself is excluded'); assert.ok(g.posts.list.length >= 1 && g.posts.why);
       const ids = g.posts.list.map((p) => p.id); assert.deepEqual(ids, ids.slice().sort((a, b) => b - a), 'newest first');
-      assert.ok(Array.isArray(g.places.places)); assert.equal(g.sources.available, false); assert.ok(g.sources.note);
+      assert.ok(Array.isArray(g.places.places)); assert.equal(g.sources.available, true); assert.ok(g.sources.list.length >= 1 && g.sources.list.every((x) => x.topics.includes('food/coffee') || x.categories.includes('food')), JSON.stringify(g.sources.list.map((x) => x.name))); assert.ok(g.sources.why); assert.ok(g.sources.list.every((x) => x.following === false));
       assert.deepEqual((await C.get('/api/following')).body, before, 'opening FtF follows nothing');
     });
     await t('FtF for a topic, free text and a product; empty input is refused', async () => {

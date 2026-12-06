@@ -55,7 +55,7 @@ function mountLanding(panel, ctl) {
       h('section', { class: 'lp-sec', id: 'join' }, h('div', { class: 'lp-wrap lp-join' },
         h('div', { class: 'lp-head rv' }, h('span', { class: 'kicker' }, 'Ready when you are'), h('h2', {}, 'Start your feed.'), h('p', { class: 'lp-intro' }, 'Free to join. It takes under a minute to pick your interests, and you can take the tour any time from your profile.'), h('a', { class: 'btn ghost-l', href: '#/tour' }, 'Or take the tour first')),
         h('div', { class: 'lp-formcard rv' }, panel)))),
-    h('footer', { class: 'lp-foot' }, h('div', { class: 'lp-wrap' }, h('p', {}, h('span', { class: 'eona' }, eonaFace(), 'Powered by Eona OS')), h('p', { class: 'lp-flinks' }, h('a', { href: '#/about' }, 'About Feedessa'), h('a', { href: '#/tour' }, 'Take the tour')))));
+    h('footer', { class: 'lp-foot' }, h('div', { class: 'lp-wrap' }, h('p', {}, h('span', { class: 'eona' }, eonaFace(), 'Powered by Eona OS')), h('p', { class: 'lp-flinks' }, h('a', { href: '#/about' }, 'About Feedessa'), h('a', { href: '#/tour' }, 'Take the tour'), h('a', { href: '/conduct' }, 'Code of Conduct'), h('a', { href: '/safety' }, 'Safety')), h('p', { class: 'copyright' }, `© ${new Date().getFullYear()} Viresa Labs. All rights reserved.`))));
   mount(root);
   revealOnScroll(root);
   if (ctl && ctl.join) setTimeout(() => toJoin(ctl.join), 80);

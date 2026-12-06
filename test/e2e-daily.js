@@ -46,7 +46,7 @@ const ISO = (expr) => `to_char((${expr}) AT TIME ZONE 'utc','YYYY-MM-DD"T"HH24:M
   }, [method, url, body]);
   const person = async (username, displayName) => {
     const page = await newPage(); await page.goto('/#/about');
-    const r = await call(page, 'POST', '/api/auth/signup', { username, displayName, email: username + '@example.test', password: 'password123' });
+    const r = await call(page, 'POST', '/api/auth/signup', { acceptConduct: true, username, displayName, email: username + '@example.test', password: 'password123' });
     await call(page, 'PUT', '/api/me', { onboarded: true }); page.user = r.user; return page;
   };
   const postAs = (page, body, category = 'food') => page.evaluate(async ([b, c]) => {

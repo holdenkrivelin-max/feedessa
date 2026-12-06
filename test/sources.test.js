@@ -34,7 +34,7 @@ class Client {
 }
 async function user(name, interests) {
   const c = new Client();
-  const r = await c.post('/api/auth/signup', { username: name, email: name + '@example.invalid', password: 'password-' + name });
+  const r = await c.post('/api/auth/signup', { acceptConduct: true, username: name, email: name + '@example.invalid', password: 'password-' + name });
   assert.equal(r.status, 200, name + ' signup ' + r.text);
   c.id = r.body.user.id;
   const cats = (await c.get('/api/categories')).body.categories;

@@ -31,7 +31,7 @@ class Client {
 }
 async function user(name) {
   const c = new Client();
-  const r = await c.post('/api/auth/signup', { username: name, email: name + '@example.invalid', password: 'password-' + name });
+  const r = await c.post('/api/auth/signup', { acceptConduct: true, username: name, email: name + '@example.invalid', password: 'password-' + name });
   assert.equal(r.status, 200, name + ' signup ' + r.text);
   c.id = r.body.user.id;
   return c;
@@ -238,7 +238,7 @@ async function user(name) {
       assert.ok(rs.every((r) => r.status < 500), rs.map((r) => r.status + ' ' + (r.body && r.body.error || '')).join(' | '));
     });
     await t('parallel signups with the same username -> one account', async () => {
-      const rs = await Promise.all(Array.from({ length: 6 }, (_, i) => new Client().post('/api/auth/signup', { username: 'sweep_dupe', email: `dupe${i}@example.invalid`, password: 'password123' })));
+      const rs = await Promise.all(Array.from({ length: 6 }, (_, i) => new Client().post('/api/auth/signup', { acceptConduct: true, username: 'sweep_dupe', email: `dupe${i}@example.invalid`, password: 'password123' })));
       assert.equal(rs.filter((r) => r.status === 200).length, 1, rs.map((r) => r.status).join(','));
       assert.ok(rs.every((r) => r.status === 200 || r.status === 409), rs.map((r) => r.status + ' ' + r.text.slice(0, 60)).join(' | '));
     });

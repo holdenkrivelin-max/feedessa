@@ -26,8 +26,10 @@ const { page, publicOrigin, esc } = require('../permalink');
 
 const NOTE = 'Only suggestions. Nothing enters your feed unless you tap Follow.';
 const nearbyAlert = (pid) => { try { require('../daily/nearby').onNewPost(pid); } catch { /* daily alerts not installed */ } };
-const ADMINS = () => (process.env.ADMIN_USERNAMES || 'hkrivelin_19').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
-const isAdmin = (u) => !!u && ADMINS().includes(String(u.username).toLowerCase());
+// Admins = Trust & Safety's admin role (the owner account gets it in migration 050). ADMIN_USERNAMES can add more (tests).
+const ADMINS = () => String(process.env.ADMIN_USERNAMES || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+const isAdmin = (u) => !!u && (u.role === 'admin' || ADMINS().includes(String(u.username).toLowerCase()));
+const auditLog = async (...a) => { try { const sec = require('../safety/security'); if (sec.audit) await sec.audit(...a); } catch (e) { log.warn('ftf.audit_failed', { err: e.message }); } };
 const num = (v) => (v === undefined || v === '' || v === null ? NaN : Number(v));
 const okCoord = (lat, lng) => Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
 const clean = (s, n) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -358,7 +360,7 @@ module.exports = (app) => {
         <p class="permalink-cta"><a class="btn accent block" href="/#/auth">Open in Feedessa</a></p>
         <p class="center small"><a href="/#/auth">Get your own digital tag</a> · <a href="/#/tour">How Feedessa works</a></p>
         <p class="center small muted">Product data: ${esc(products.DB_LABEL[p.source] || '')} (open database). Locations are never shown exactly.</p>
-        <p class="center small muted">© ${new Date().getFullYear()} Viresa Labs. All rights reserved.</p>`,
+`,
     })(req, res);
   }));
   app.get('/product/:key', wrap(async (req, res) => {
@@ -375,7 +377,7 @@ module.exports = (app) => {
         ${qrBlock(`/qr/product/${encodeURIComponent(p.slug)}.svg`, 'Scan to open this product')}
         <p class="permalink-cta"><a class="btn accent block" href="/#/auth">Open in Feedessa</a></p>
         <p class="center small"><a href="/#/auth">Get your own digital tag</a></p>
-        <p class="center small muted">© ${new Date().getFullYear()} Viresa Labs. All rights reserved.</p>`,
+`,
     })(req, res);
   }));
   app.get('/u/:username', wrap(async (req, res) => {
@@ -393,7 +395,7 @@ module.exports = (app) => {
         ${qrBlock(`/qr/u/${encodeURIComponent(u.username)}.svg`, `Scan to open @${u.username}`)}
         <p class="permalink-cta"><a class="btn accent block" href="/#/auth">Follow on Feedessa</a></p>
         <p class="center small"><a href="/#/auth">Get your own digital tag</a></p>
-        <p class="center small muted">© ${new Date().getFullYear()} Viresa Labs. All rights reserved.</p>`,
+`,
     })(req, res);
   }));
   app.get('/ff', wrap(async (req, res) => {
@@ -409,7 +411,7 @@ module.exports = (app) => {
       body: `<p class="kicker">Feed the Feed</p><h1>${esc(title.replace(/ — Feed the Feed on Feedessa$/, '').replace(/ on Feedessa$/, ''))}</h1><p class="tagline">Your Interests. Your Feed.</p>
         <div class="card permalink-card"><p class="muted" style="margin:0">Someone shared a Feed the Feed page: everything related to one item — topics, real sources, people and places — each one followable. Nothing is ever followed for you.</p></div>
         <p class="permalink-cta"><a class="btn accent block" href="/#/auth">Open in Feedessa</a></p>
-        <p class="center small muted">© ${new Date().getFullYear()} Viresa Labs. All rights reserved.</p>`,
+`,
     })(req, res);
   }));
 
@@ -511,9 +513,10 @@ module.exports = (app) => {
         await t.run("UPDATE place_claims SET status = 'rejected', decided_by = ?, decided_at = now() WHERE center_id = ? AND status = 'pending' AND id <> ?", [req.user.id, cl.center_id, cl.id]);
       }
       await t.run('UPDATE place_claims SET status = ?, decided_by = ?, decided_at = now() WHERE id = ?', [decision, req.user.id, cl.id]);
-      return { ok: true };
+      return { ok: true, userId: cl.user_id, centerId: cl.center_id };
     });
     if (out.err) return bad(res, out.err, 409);
+    await auditLog(req.user.id, 'place_claim_' + decision, out.userId, `claim ${intParam(req.params.id)}; center ${out.centerId}`);
     res.json({ ok: true, status: decision });
   }));
   // Owner can release a place (or admin can revoke).

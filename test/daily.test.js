@@ -34,7 +34,7 @@ const ok = (r, msg) => { assert.ok(r.status >= 200 && r.status < 300, (msg || ''
 const code = (r, c, msg) => assert.equal(r.status, c, (msg || '') + ' ' + (r.text || ''));
 async function user(name) {
   const c = new Client();
-  const r = await c.post('/api/auth/signup', { username: name, email: name + '@example.invalid', password: 'password-' + name });
+  const r = await c.post('/api/auth/signup', { acceptConduct: true, username: name, email: name + '@example.invalid', password: 'password-' + name });
   assert.equal(r.status, 200, name + ' signup ' + r.text);
   c.id = r.body.user.id;
   await c.put('/api/me', { onboarded: true, interests: [3] }); // food first

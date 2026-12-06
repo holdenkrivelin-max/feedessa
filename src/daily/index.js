@@ -9,6 +9,8 @@
 //   GET  /api/daily/week, POST/DELETE /api/daily/week/share, GET /api/daily/week/image
 //   GET  /w/:token, /w/:token.png  public week-in-review permalink (only what the person chose to share)
 const { db, bad, wrap, intParam, notifPrefs } = require('../lib');
+const guard = require('../safety/guard');
+const conduct = require('../safety/conduct');
 const log = require('../log');
 const core = require('./core');
 const { touchVisit, buildBrief, MAX_LOOKBACK_DAYS } = require('./brief');
@@ -76,7 +78,8 @@ module.exports = (app) => {
       FROM prompt_answers a JOIN users u ON u.id = a.user_id
       WHERE a.category_id = @cat AND a.day = CAST(@day AS date)
         AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id = @me AND b.blocked_id = a.user_id) OR (b.blocker_id = a.user_id AND b.blocked_id = @me))
-        AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.prompt_answer_id = a.id AND r.reporter_id = @me)
+        AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.reporter_id = @me AND (r.prompt_answer_id = a.id OR (r.target_type = 'answer' AND r.target_id = a.id)))
+        AND (a.user_id = @me OR (u.standing <> 'banned' AND NOT EXISTS (SELECT 1 FROM user_mutes m WHERE m.user_id = @me AND m.muted_id = a.user_id)))
       ORDER BY a.id DESC LIMIT 200`, { me, cat: cat.id, day });
     const shape = (r) => ({ id: r.id, body: r.body, createdAt: r.created_at, user: userShape(r), own: r.user_id === me, followed: !!r.followed });
     return {
@@ -101,9 +104,11 @@ module.exports = (app) => {
     if (body.length > 500) return bad(res, 'Keep it under 500 characters.');
     const prompt = await todayPrompt(cat);
     if (req.body.key !== undefined && req.body.key !== prompt.key) return bad(res, 'That prompt has ended. Here is today’s.', 409);
+    try { await guard.checkContent(req.user, { kind: 'answer', text: body }); } catch (e) { return guard.answer(res, e); } // scams, spam floods (Code of Conduct)
     // One answer per person per topic per day; answering again edits it.
     await db.run(`INSERT INTO prompt_answers (category_id, day, prompt_key, user_id, body) VALUES (@cat, CAST(@day AS date), @key, @me, @body)
       ON CONFLICT (user_id, category_id, day) DO UPDATE SET body = EXCLUDED.body`, { cat: cat.id, day: prompt.day, key: prompt.key, me, body });
+    await guard.record(req.user, { kind: 'answer', text: body });
     res.json({ ok: true, prompt, ...(await answersFor(cat, prompt.day, me)) });
   }));
   app.delete('/api/prompts/answers/:id', auth, wrap(async (req, res) => {
@@ -117,8 +122,10 @@ module.exports = (app) => {
     if (!a) return bad(res, 'Answer not found.', 404);
     if (a.user_id === me) return bad(res, 'You can delete your own answer instead.');
     const reason = cleanAnswer(req.body.reason).slice(0, 500) || 'Reported from a daily prompt';
-    if (await db.get('SELECT 1 AS x FROM reports WHERE reporter_id = ? AND prompt_answer_id = ?', [me, a.id])) return res.json({ ok: true, already: true });
-    await db.run('INSERT INTO reports (reporter_id, target_user_id, message_body, reason, prompt_answer_id) VALUES (?,?,?,?,?)', [me, a.user_id, a.body.slice(0, 2000), reason, a.id]);
+    if (await db.get("SELECT 1 AS x FROM reports WHERE reporter_id = ? AND (prompt_answer_id = ? OR (target_type = 'answer' AND target_id = ?))", [me, a.id, a.id])) return res.json({ ok: true, already: true });
+    // Same shape as /api/reports so it lands in the moderation queue (target + Code of Conduct category).
+    const category = conduct.REASON_KEYS.includes(req.body.category) ? req.body.category : 'other';
+    await db.run('INSERT INTO reports (reporter_id, target_user_id, message_body, reason, prompt_answer_id, target_type, target_id, category, details) VALUES (?,?,?,?,?,?,?,?,?)', [me, a.user_id, a.body.slice(0, 2000), reason, a.id, 'answer', a.id, category, reason]);
     res.json({ ok: true });
   }));
 

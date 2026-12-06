@@ -80,10 +80,7 @@ function withCaughtUp(render, b) {
 function answerItem(a, { onChange } = {}) {
   const menu = a.own
     ? h('button', { class: 'link small', type: 'button', onclick: async () => { if (!confirm('Delete your answer?')) return; try { await api('/prompts/answers/' + a.id, { method: 'DELETE' }); toast('Answer deleted'); onChange && onChange(); } catch (e) { toast(e.message); } } }, 'Delete')
-    : h('button', { class: 'link small muted', type: 'button', 'aria-label': `Report ${a.user.displayName}'s answer`, onclick: async () => {
-      const reason = prompt('What’s wrong with this answer? (optional)'); if (reason === null) return;
-      try { await api(`/prompts/answers/${a.id}/report`, { method: 'POST', body: { reason } }); toast('Reported. It’s hidden for you.'); onChange && onChange(); } catch (e) { toast(e.message); }
-    } }, 'Report');
+    : h('button', { class: 'link small muted', type: 'button', 'aria-label': `Report ${a.user.displayName}'s answer`, onclick: () => openReport({ type: 'answer', id: a.id, user: a.user, name: a.user.displayName, onDone: () => { onChange && onChange(); } }) }, 'Report');
   return h('div', { class: 'answer' + (a.own ? ' own' : '') },
     h('div', { class: 'avatar sm' + (a.user.accountType === 'publisher' ? ' pub' : '') }, initial(a.user.displayName)),
     h('div', { class: 'grow' },

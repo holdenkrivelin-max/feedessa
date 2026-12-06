@@ -4,6 +4,7 @@ const { db, bad, wrap, cleanName, notify, intParam, MAX_ID, VISIBLE_SQL, PREFS_S
 const { processUpload, variantName, VARIANTS } = require('../media');
 const { z, validate, id: idSchema, before: beforeSchema, encodeCursor, decodeCursor } = require('../validate');
 const jobs = require('../jobs');
+const guard = require('../safety/guard');
 const sources = require('../sources');
 
 const PAGE = 20;
@@ -118,6 +119,7 @@ module.exports = (app) => {
       link = url.toString();
     }
     if (!body && !f && !link) return fail('Write something, or add a photo, video or link.');
+    try { await guard.checkContent(req.user, { kind: 'post', text: body, link }); } catch (e) { rmTmp(f); return guard.answer(res, e); }
     let tags;
     try { tags = await resolveTags(req.body, req.user.id); } catch (e) { return fail(e.message); }
     if (f) {
@@ -134,6 +136,7 @@ module.exports = (app) => {
       });
     } catch (e) { if (f) await storage.remove(f.filename); throw e; } // don't orphan the stored file
     if (f) await enqueueVariants(id, f.filename, f.mimetype);
+    await guard.record(req.user, { kind: 'post', text: body, link });
     if (tags.centerId) require('../daily/nearby').onNewPost(id); // opt-in "near you" alerts (only posts tied to a place)
     res.json({ post: await shapePost(await getPost(id, req.user.id), req.user.id) });
   }));
@@ -199,16 +202,23 @@ module.exports = (app) => {
     const p = await readable(req, res); if (!p) return;
     const after = req.valid.query.after || 0;
     const LIM = 100;
-    const rows = await db.all('SELECT c.id, c.body, c.created_at, c.user_id, u.username, u.display_name FROM comments c JOIN users u ON u.id = c.user_id WHERE c.post_id = ? AND c.id > ? ORDER BY c.id ASC LIMIT ?', [p.id, after, LIM + 1]);
+    const rows = await db.all(`SELECT c.id, c.body, c.created_at, c.user_id, u.username, u.display_name FROM comments c JOIN users u ON u.id = c.user_id
+      WHERE c.post_id = ? AND c.id > ? AND u.standing <> 'banned'
+        AND NOT EXISTS (SELECT 1 FROM user_mutes m WHERE m.user_id = ? AND m.muted_id = c.user_id)
+        AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id = ? AND b.blocked_id = c.user_id) OR (b.blocker_id = c.user_id AND b.blocked_id = ?))
+      ORDER BY c.id ASC LIMIT ?`, [p.id, after, req.user.id, req.user.id, req.user.id, LIM + 1]);
     const page = rows.slice(0, LIM);
-    res.json({ comments: page.map((c) => ({ id: c.id, body: c.body, createdAt: c.created_at, own: c.user_id === req.user.id, author: { username: c.username, displayName: c.display_name } })), next: rows.length > LIM ? page[page.length - 1].id : null });
+    res.json({ comments: page.map((c) => ({ id: c.id, body: c.body, createdAt: c.created_at, own: c.user_id === req.user.id, author: { id: c.user_id, username: c.username, displayName: c.display_name } })), next: rows.length > LIM ? page[page.length - 1].id : null });
   }));
   const commentBody = z.object({ body: z.string({ error: 'Write a comment first.' }).trim().min(1, 'Write a comment first.').max(1000, 'Comments are limited to 1000 characters.') });
   app.post('/api/posts/:id/comments', auth, idParams, app.locals.limit(Number(process.env.COMMENT_RATE_PER_MIN) || 30, 60000), validate({ body: commentBody }), wrap(async (req, res) => {
     const p = await readable(req, res); if (!p) return;
     const body = req.body.body;
+    if (await db.get('SELECT 1 AS x FROM blocks WHERE (blocker_id = ? AND blocked_id = ?) OR (blocker_id = ? AND blocked_id = ?)', [p.user_id, req.user.id, req.user.id, p.user_id])) return bad(res, "You can't comment on this person's posts.", 403);
+    try { await guard.checkContent(req.user, { kind: 'comment', text: body }); } catch (e) { return guard.answer(res, e); }
     const id = await db.insert('INSERT INTO comments (post_id, user_id, body) VALUES (?,?,?)', [p.id, req.user.id, body]);
     await notify(p.user_id, 'comment', req.user.id, p.id);
+    await guard.record(req.user, { kind: 'comment', text: body });
     const c = await db.get('SELECT created_at FROM comments WHERE id = ?', [id]);
     res.json({ comment: { id, body, createdAt: c.created_at, own: true, author: { username: req.user.username, displayName: req.user.display_name } } });
   }));

@@ -6,6 +6,7 @@
 const { db, nowIso, bad, wrap, intParam, MAX_ID, uploadOne, rmTmp, storage, IMAGE_TYPES } = require('../lib');
 const { processUpload } = require('../media');
 const rt = require('./realtime');
+const guard = require('../safety/guard');
 
 const REACTIONS = ['heart', 'like', 'dislike', 'haha', 'emphasis', 'question'];
 const MAX_BODY = 2000;
@@ -180,6 +181,7 @@ module.exports = (app) => {
     }
     if (!(await followsUser(me, other.id))) return bad(res, `Follow @${other.username} to message them.`, 403);
     const theyFollow = await followsUser(other.id, me);
+    if (!theyFollow) { try { await guard.checkDmRequest(req.user); } catch (e) { return guard.answer(res, e); } }
     conv = await db.tx(async (t) => {
       const id = await t.insert("INSERT INTO conversations (kind, dm_key, created_by) VALUES ('dm', ?, ?) ON CONFLICT (dm_key) WHERE dm_key IS NOT NULL DO NOTHING", [key, me]);
       if (!id) return null;
@@ -188,6 +190,7 @@ module.exports = (app) => {
       return t.get('SELECT * FROM conversations WHERE id = ?', [id]);
     });
     if (!conv) conv = await db.get('SELECT * FROM conversations WHERE dm_key = ?', [key]); // created concurrently
+    else if (!theyFollow) await guard.recordDmRequest(req.user);
     res.json({ conversation: await convPayload(conv, me) });
   }));
 
@@ -251,6 +254,7 @@ module.exports = (app) => {
     const body = typeof req.body?.body === 'string' ? req.body.body.trim() : '';
     if (body.length > MAX_BODY) return fail(`Messages are limited to ${MAX_BODY} characters.`);
     if (!body && !f) return fail('Write a message or add a photo.');
+    try { await guard.checkContent(req.user, { kind: 'message', text: body }); } catch (e) { rmTmp(f); return guard.answer(res, e); }
     let replyTo = null;
     if (req.body?.replyTo) {
       const r = await db.get('SELECT id FROM messages WHERE id = ? AND conversation_id = ? AND id > ? AND kind <> \'system\'', [intParam(req.body.replyTo), conv.id, mem.cleared_before_id]);
@@ -267,6 +271,7 @@ module.exports = (app) => {
       return mid;
     });
     rt.clearTyping(conv.id, me);
+    await guard.record(req.user, { kind: 'message', text: body });
     const members = await db.all("SELECT user_id FROM conversation_members WHERE conversation_id = ? AND status IN ('active','request') AND user_id <> ?", [conv.id, me]);
     const recipients = [];
     for (const m of members) if (!(await iBlock(m.user_id, me))) recipients.push(m.user_id);
@@ -525,27 +530,6 @@ module.exports = (app) => {
     await db.run('DELETE FROM blocks WHERE blocker_id = ? AND blocked_id = ?', [req.user.id, intParam(req.params.uid)]);
     res.json({ blocked: false });
   }));
-  app.post('/api/reports', auth, limit(10, 60000), wrap(async (req, res) => {
-    const me = req.user.id;
-    const b = req.body || {};
-    const reason = cleanText(b.reason, 500);
-    if (!reason) return bad(res, 'Tell us what is wrong.');
-    let targetUser = intParam(b.userId) || null; let convId = null; let msgId = null; let snapshot = null;
-    if (b.messageId) {
-      const m = await db.get('SELECT m.* FROM messages m JOIN conversation_members cm ON cm.conversation_id = m.conversation_id AND cm.user_id = ? AND cm.status <> \'left\' WHERE m.id = ?', [me, intParam(b.messageId)]);
-      if (!m) return bad(res, 'Message not found.', 404);
-      msgId = m.id; convId = m.conversation_id; targetUser = m.user_id; snapshot = (m.body || '').slice(0, 2000) + (m.media_path ? ` [media ${m.media_path}]` : '');
-    } else if (b.conversationId) {
-      const cm = await db.get("SELECT 1 AS x FROM conversation_members WHERE conversation_id = ? AND user_id = ? AND status <> 'left'", [intParam(b.conversationId), me]);
-      if (!cm) return bad(res, 'Conversation not found.', 404);
-      convId = intParam(b.conversationId);
-    }
-    if (targetUser === me) return bad(res, "You can't report yourself.");
-    if (targetUser && !(await db.get('SELECT 1 AS x FROM users WHERE id = ?', [targetUser]))) return bad(res, 'No such person.', 404);
-    if (!targetUser && !convId) return bad(res, 'Say who or what you are reporting.');
-    await db.run('INSERT INTO reports (reporter_id, target_user_id, conversation_id, message_id, message_body, reason) VALUES (?,?,?,?,?,?)', [me, targetUser, convId, msgId, snapshot, reason]);
-    if (b.block && targetUser) await db.run('INSERT OR IGNORE INTO blocks (blocker_id, blocked_id) VALUES (?,?)', [me, targetUser]);
-    res.json({ ok: true, blocked: !!(b.block && targetUser) });
-  }));
+  // Reports are handled by src/safety/moderation.js (POST /api/reports), which accepts this file's old shape too.
 };
 module.exports.REACTIONS = REACTIONS;

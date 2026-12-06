@@ -30,7 +30,7 @@ function itemCard(it, { onRemove } = {}) {
     h('div', { class: 'grow' }, h('a', { href: '#/source/' + s.id }, s.name),
       h('div', { class: 'small muted' }, s.kindLabel + ' · ' + domainOf(it.url) + ' · ', h('time', { datetime: it.publishedAt, title: new Date(it.publishedAt).toLocaleString() }, timeAgo(it.publishedAt))))));
   if (it.why && it.why.length) card.append(h('div', { class: 'why' }, 'Why you see this: ' + it.why.join(' · ')));
-  const body = h('a', { class: 'src-link', href: it.url, target: '_blank', rel: 'noopener noreferrer nofollow' },
+  const body = h('a', { class: 'src-link', href: it.url, target: '_blank', rel: 'noopener noreferrer nofollow', 'data-trusted': '1' },
     it.image ? h('img', { class: 'src-thumb', src: it.image, alt: '', loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer', onerror: (e) => e.target.remove() }) : null,
     h('div', { class: 'src-text' }, h('h3', { class: 'src-title' }, it.title), it.excerpt ? h('p', { class: 'src-excerpt' }, it.excerpt) : null,
       h('span', { class: 'src-out' }, 'Read on ' + domainOf(it.url) + ' ↗')));
@@ -48,7 +48,8 @@ function itemCard(it, { onRemove } = {}) {
   });
   const shareBtn = h('button', { type: 'button', 'aria-label': 'Share' }, icon('share'), h('span', {}, 'Share'));
   shareBtn.addEventListener('click', () => shareLink({ url: it.url, title: it.title, text: `${it.title} — ${s.name} (found on Feedessa)` }));
-  card.append(h('div', { class: 'actions' }, h('a', { class: 'src-open', href: it.url, target: '_blank', rel: 'noopener noreferrer nofollow', 'aria-label': 'Open original' }, '↗', h('span', {}, 'Open')), saveBtn, shareBtn));
+  card.append(h('div', { class: 'actions' }, h('a', { class: 'src-open', href: it.url, target: '_blank', rel: 'noopener noreferrer nofollow', 'data-trusted': '1', 'aria-label': 'Open original' }, '↗', h('span', {}, 'Open')), saveBtn, shareBtn,
+    typeof moreButton === 'function' ? moreButton('Item options', () => [{ label: 'Report this item', danger: true, run: () => openReport({ type: 'source_item', id: it.id, name: s.name }) }]) : null));
   return card;
 }
 
