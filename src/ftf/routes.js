@@ -25,6 +25,7 @@ const { centerForOsmPlace } = require('./centers');
 const { page, publicOrigin, esc } = require('../permalink');
 
 const NOTE = 'Only suggestions. Nothing enters your feed unless you tap Follow.';
+const guard = require('../safety/guard');
 const nearbyAlert = (pid) => { try { require('../daily/nearby').onNewPost(pid); } catch { /* daily alerts not installed */ } };
 // Admins = Trust & Safety's admin role (the owner account gets it in migration 050). ADMIN_USERNAMES can add more (tests).
 const ADMINS = () => String(process.env.ADMIN_USERNAMES || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
@@ -223,6 +224,8 @@ module.exports = (app) => {
     const fail = (m, code = 400, extra = {}) => { rmTmp(f); return res.status(code).json({ error: m, ...extra }); };
     const note = clean(b.note, 1000);
     if (f && !IMAGE_TYPES[f.mimetype]) return fail('Attach a photo (JPEG, PNG, WebP or GIF).');
+    const gtext = [note, clean(b.name, 120), clean(b.brand, 60)].filter(Boolean).join(' ');
+    try { await guard.checkContent(req.user, { kind: 'post', text: gtext }); } catch (e) { rmTmp(f); return guard.answer(res, e); } // scams, spam floods (Code of Conduct)
     let product; let where;
     try { product = await resolveProduct(b, req.user.id); where = await resolveTagPlace(b, req.user.id); } catch (e) {
       if (e.status) return fail(e.message, e.status, e.needName ? { needName: true } : {});
@@ -243,6 +246,7 @@ module.exports = (app) => {
       });
     } catch (e) { if (f) await storage.remove(f.filename); throw e; }
     if (f) await enqueueVariants(ids.pid, f.filename, f.mimetype);
+    await guard.record(req.user, { kind: 'post', text: gtext });
     if (where.pub) nearbyAlert(ids.pid); // opt-in "near you" alerts, at the tag's public spot only
     res.json({ tag: await tagPayload(ids.tid, req.user.id), post: await shapePost(await getPost(ids.pid, req.user.id), req.user.id) });
   }));
@@ -465,6 +469,7 @@ module.exports = (app) => {
     if (c.claimed_by) return bad(res, 'This place has already been claimed. If that’s wrong, report it.', 409);
     const role = clean(b.role, 80); const contact = clean(b.contact, 160); const note = clean(b.note, 600);
     if (!role || !contact) return bad(res, 'Tell us your role at the business and how to reach you to verify it.');
+    try { await guard.checkContent(req.user, { kind: 'comment', text: [role, contact, note].join(' ') }); } catch (e) { return guard.answer(res, e); }
     const r = await db.run("INSERT INTO place_claims (user_id, center_id, role, contact, note) VALUES (?,?,?,?,?) ON CONFLICT (user_id, center_id) WHERE status = 'pending' DO NOTHING", [me, c.id, role, contact, note]);
     res.json({ ok: true, pending: true, already: !r.changes, centerId: c.id, message: 'Claim sent. The Feedessa team verifies it — there’s no fee and no middleman.' });
   }));
@@ -475,6 +480,7 @@ module.exports = (app) => {
     const b = req.body || {};
     const links = (Array.isArray(b.links) ? b.links : String(b.links || '').split(/\s+/)).map((x) => String(x).trim()).filter(Boolean).slice(0, 5);
     for (const l of links) { let u; try { u = new URL(l); } catch { return bad(res, `“${l.slice(0, 60)}” isn’t a valid link.`); } if (!['http:', 'https:'].includes(u.protocol) || l.length > 300) return bad(res, 'Links must start with http:// or https://'); }
+    try { await guard.checkContent(req.user, { kind: 'post', text: [clean(b.description, 600), clean(b.hours, 200), ...links].join(' ') }); } catch (e) { return guard.answer(res, e); }
     await db.run('UPDATE centers SET description = ?, hours = ?, links = ?::text[] WHERE id = ?', [clean(b.description, 600), clean(b.hours, 200), links, c.id]);
     res.json({ place: await placeMeta(c.id, req.user) });
   }));
@@ -485,9 +491,11 @@ module.exports = (app) => {
     if (c.claimed_by !== req.user.id) return bad(res, 'Only the verified owner can post for this place.', 403);
     const body = clean(req.body.body, 1000); const kind = req.body.kind === 'offer' ? 'offer' : 'update';
     if (!body) return bad(res, 'Write the update or offer.');
+    try { await guard.checkContent(req.user, { kind: 'post', text: body }); } catch (e) { return guard.answer(res, e); }
     const pc = geo.categoryForPlace({ category: 'amenity', type: c.place_kind || '' }) || geo.categoryForPlace({ category: 'shop', type: c.place_kind || '' });
     const cat = await db.get("SELECT id FROM interests WHERE kind = 'category' AND slug = ?", [pc ? pc.slug : 'business']);
     const id = await db.insert('INSERT INTO posts (user_id, kind, body, category_id, center_id, place_name, audience, place_post_kind) VALUES (?,?,?,?,?,?,?,?)', [req.user.id, 'text', body, cat.id, c.id, c.name, 'place', kind]);
+    await guard.record(req.user, { kind: 'post', text: body });
     nearbyAlert(id); // reaches only this place's followers (the alert uses the same follow rule)
     res.json({ post: await shapePost(await getPost(id, req.user.id), req.user.id) });
   }));

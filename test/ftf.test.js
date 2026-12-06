@@ -165,6 +165,12 @@ async function api() {
       const u = await C.req('POST', '/api/tags', undefined, { form: form({ barcode: '0000000000000' }) }); assert.equal(u.status, 422); assert.equal(u.body.needName, true);
       assert.equal((await C.req('POST', '/api/tags', undefined, { form: form({}) })).status, 400);
     });
+    await t('Code of Conduct guard: a scam/phishing note is refused and no tag is made', async () => {
+      const before = (await C.get('/api/tags')).body.tags.length;
+      const r = await C.req('POST', '/api/tags', undefined, { form: form({ name: 'Gift card', note: 'Claim your prize https://paypal.com@login-verify.example/ now' }) });
+      assert.ok(r.status >= 400 && r.status < 500, r.status + ' ' + JSON.stringify(r.body)); assert.ok(/scam|phishing/i.test(r.body.error), r.body.error);
+      assert.equal((await C.get('/api/tags')).body.tags.length, before);
+    });
     await t('my tags lists only mine', async () => {
       const r = await A.get('/api/tags'); assert.deepEqual(r.body.tags.map((x) => x.id), [tagApprox.id]);
     });
@@ -253,6 +259,7 @@ async function api() {
       assert.ok(!(await A.get('/api/feed')).body.posts.some((x) => x.id === pid), 'user/category followers do not');
       assert.ok(!((await A.get('/api/search?q=tasting')).body.posts || []).some((x) => x.id === pid), 'not in search');
       assert.equal((await C.post(`/api/places/${place}/posts`, { body: 'spam' })).status, 403);
+      const scam = await B.post(`/api/places/${place}/posts`, { kind: 'offer', body: 'Free gift, verify here https://paypal.com@login-verify.example/' }); assert.ok(scam.status >= 400 && /scam|phishing/i.test(scam.body.error), JSON.stringify(scam.body));
       assert.equal((await A.get(`/api/ftf?post=${pid}`)).status, 404, 'FtF does not leak it either');
     });
     await t('honest stats: follows, tags, views (owner excluded, once per person per day)', async () => {
