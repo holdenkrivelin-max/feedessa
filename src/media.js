@@ -14,12 +14,15 @@ async function readExif(file, mime) {
   return {};
 }
 
-// Strip all metadata (EXIF GPS etc.) so uploads never leak location; auto-rotate per EXIF orientation.
+// Strip all metadata (EXIF GPS etc.) so uploads never leak location; auto-rotate per EXIF orientation;
+// cap the stored original at MAX_IMAGE_EDGE px (default 2560) so a 48 MP phone photo isn't served raw.
+const MAX_EDGE = Number(process.env.MAX_IMAGE_EDGE) || 2560;
 async function sanitizeImage(file, mime) {
   if (!/^image\/(jpeg|png|webp)$/.test(mime)) return; // gif left as-is
   const tmp = file + '.tmp';
   try {
-    await sharp(file, { failOn: 'error', limitInputPixels: 80e6 }).rotate().toFile(tmp);
+    await sharp(file, { failOn: 'error', limitInputPixels: 80e6 }).rotate()
+      .resize(MAX_EDGE, MAX_EDGE, { fit: 'inside', withoutEnlargement: true }).toFile(tmp);
     fs.renameSync(tmp, file);
   } catch (e) {
     fs.rmSync(tmp, { force: true });
@@ -64,4 +67,25 @@ async function processUpload(file) {
   }
   return { exif, abs };
 }
-module.exports = { processUpload, readExif };
+// Modern-format variants, generated off the request path by the `media.variants` job:
+//   <name>_t.webp  480px thumbnail (feed on small screens, nested related items)
+//   <name>_d.webp  1280px display size
+//   <name>_d.avif  1280px display size, AVIF (smallest; used first by browsers that support it)
+// No metadata is copied (sharp drops EXIF unless asked), so GPS can never leak through a variant.
+const VARIANTS = [
+  { key: 'thumb', suffix: '_t.webp', width: 480, fmt: 'webp', opts: { quality: 72, effort: 4 }, mime: 'image/webp' },
+  { key: 'display', suffix: '_d.webp', width: 1280, fmt: 'webp', opts: { quality: 78, effort: 4 }, mime: 'image/webp' },
+  { key: 'avif', suffix: '_d.avif', width: 1280, fmt: 'avif', opts: { quality: 50, effort: 3 }, mime: 'image/avif' },
+];
+async function makeVariants(input) {
+  const base = sharp(input, { failOn: 'error', limitInputPixels: 80e6 }).rotate();
+  const meta = await base.metadata();
+  const out = [];
+  for (const v of VARIANTS) {
+    const buf = await base.clone().resize(v.width, v.width, { fit: 'inside', withoutEnlargement: true })[v.fmt](v.opts).toBuffer({ resolveWithObject: true });
+    out.push({ ...v, buffer: buf.data, w: buf.info.width, h: buf.info.height });
+  }
+  return { variants: out, width: meta.autoOrient ? meta.autoOrient.width : meta.width, height: meta.autoOrient ? meta.autoOrient.height : meta.height };
+}
+const variantName = (name, suffix) => name.replace(/\.[a-z0-9]+$/, '') + suffix;
+module.exports = { processUpload, readExif, makeVariants, variantName, VARIANTS };
