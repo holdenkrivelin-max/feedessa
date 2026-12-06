@@ -10,10 +10,12 @@ const { db } = require('./db');
 const { serialized, UA, BASE, DISABLED } = require('./geo');
 
 // One or more Overpass endpoints (comma-separated), tried in order. If all fail, Beck falls back to Nominatim search.
-const OVERPASS = (process.env.OVERPASS_URL || 'https://overpass-api.de/api/interpreter,https://maps.mail.ru/osm/tools/overpass/api/interpreter').split(',').map((x) => x.trim()).filter(Boolean);
+// overpass-api.de often refuses shared-cloud egress (ECONNREFUSED from Render). The French public instance is tried first.
+const OVERPASS = (process.env.OVERPASS_URL || 'https://overpass.openstreetmap.fr/api/interpreter,https://overpass-api.de/api/interpreter,https://maps.mail.ru/osm/tools/overpass/api/interpreter').split(',').map((x) => x.trim()).filter(Boolean);
 // Photon (komoot, OSM data, no key) is the second geocoder: used when Nominatim refuses or fails (it blocks some
 // shared cloud IP ranges). PHOTON_URL='' turns it off.
 const PHOTON = (process.env.PHOTON_URL ?? 'https://photon.komoot.io').replace(/\/+$/, '');
+const METEO = (process.env.GEOCODE_FALLBACK_URL ?? 'https://geocoding-api.open-meteo.com').replace(/\/+$/, '');
 let nomDownUntil = 0; // Nominatim refused us (403/429/509/629...): skip it for a while instead of hammering it
 const nomRefused = (e) => { if (/osm (403|418|429|5\d\d|6\d\d)/.test(e.message)) nomDownUntil = Date.now() + 10 * 60e3; };
 const OSM_TYPE = { N: 'node', W: 'way', R: 'relation' };
@@ -76,9 +78,19 @@ async function geocode(q) {
         ? { name: String(pr.name || query).slice(0, 80), display: [pr.name, pr.state, pr.country].filter(Boolean).join(', ').slice(0, 200), lat: +(+c[1]).toFixed(5), lng: +(+c[0]).toFixed(5) }
         : null;
     } catch (e2) {
-      negative.set(key, Date.now() + 2 * 60e3);
       log.warn('places.photon_failed', { err: e2.message });
-      throw Object.assign(new Error('Place search is unavailable right now.'), { unavailable: true });
+      try {
+        if (!METEO) throw new Error('meteo off');
+        const j = await fetchJson(`${METEO}/v1/search?${new URLSearchParams({ name: query, count: '1', language: 'en', format: 'json' })}`, {}, 6000);
+        const r = Array.isArray(j && j.results) ? j.results[0] : null;
+        out = r && Number.isFinite(+r.latitude) && Number.isFinite(+r.longitude)
+          ? { name: String(r.name || query).slice(0, 80), display: [r.name, r.admin1, r.country].filter(Boolean).join(', ').slice(0, 200), lat: +(+r.latitude).toFixed(5), lng: +(+r.longitude).toFixed(5) }
+          : null;
+      } catch (e3) {
+        negative.set(key, Date.now() + 2 * 60e3);
+        log.warn('places.geocode_fallback_failed', { err: e3.message });
+        throw Object.assign(new Error('Place search is unavailable right now.'), { unavailable: true });
+      }
     }
   }
   await store(key, out); // misses are cached too, so a typo is not re-asked every time
@@ -218,4 +230,34 @@ const pick = (t) => Object.fromEntries(Object.entries(t).filter(([k]) => KEEP.ha
 
 const placeByRef = async (ref) => (/^osm:(node|way|relation)\/\d{1,15}$/.test(String(ref)) ? (await cached('osmplace:' + ref, 365 * 864e5)) || null : null);
 
-module.exports = { geocode, nearby, placeByRef, filterQL, haversine, searchWords };
+async function reverseNearby(lat, lng) {
+  if (DISABLED || !Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  const key = `ovrev:${(+lat).toFixed(4)},${(+lng).toFixed(4)}`;
+  const hit = await cached(key, SEARCH_TTL);
+  if (hit !== undefined) return hit;
+  const clat = (+lat).toFixed(5), clng = (+lng).toFixed(5);
+  const body = `[out:json][timeout:8];nwr["name"](around:150,${clat},${clng});out center tags 12;`;
+  const live = OVERPASS.filter((url) => (down.get(url) || 0) <= Date.now());
+  let els = null;
+  if (live.length) {
+    try {
+      els = await Promise.any(live.map(async (url) => {
+        try {
+          const j = await fetchJson(url, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'data=' + encodeURIComponent(body) }, 8000);
+          if (!Array.isArray(j.elements)) throw new Error('overpass: no elements');
+          return j.elements;
+        } catch (e) { down.set(url, Date.now() + 5 * 60e3); throw e; }
+      }));
+    } catch (e) { log.warn('places.overpass_reverse_failed', { err: e.message }); }
+  }
+  let best = null, bestD = Infinity;
+  for (const el of els || []) {
+    const p = shapeEl(el, lat, lng);
+    if (p && p.distance < bestD) { best = p; bestD = p.distance; }
+  }
+  const out = best ? { name: best.name, locality: best.locality || '', category: best.kind || '', type: best.kind || '', display: [best.name, best.address, best.locality].filter(Boolean).join(', ').slice(0, 250) } : null;
+  await store(key, out);
+  return out;
+}
+
+module.exports = { geocode, nearby, placeByRef, filterQL, haversine, searchWords, reverseNearby };

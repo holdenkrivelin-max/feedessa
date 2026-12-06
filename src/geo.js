@@ -59,8 +59,13 @@ async function reverse(lat, lng) {
     catch (e) { failed = true; if (/geocoder (403|418|429|5\d\d|6\d\d)/.test(e.message)) nomDownUntil = Date.now() + 10 * 60e3; log.warn('geo.nominatim_reverse_failed', { err: e.message }); }
   } else failed = true;
   if (!place && failed && PHOTON) {
-    try { place = shapePhoton(await get(`${PHOTON}/reverse?${new URLSearchParams({ lat: String(lat), lon: String(lng), lang: 'en', limit: '1' })}`, false)); failed = false; }
+    try { place = shapePhoton(await get(`${PHOTON}/reverse?${new URLSearchParams({ lat: String(lat), lon: String(lng), lang: 'en', limit: '1' })}`, false)); if (place) failed = false; }
     catch (e) { log.warn('geo.photon_reverse_failed', { err: e.message }); }
+  }
+  // When both public geocoders are blocked (typical on some cloud IPs), ask Overpass for the nearest named object.
+  if (!place && failed) {
+    try { place = await require('./places').reverseNearby(lat, lng); if (place) failed = false; }
+    catch (e) { log.warn('geo.overpass_reverse_failed', { err: e.message }); }
   }
   if (!place) { negative.set(key, Date.now() + (failed ? 2 : 5) * 60e3); return null; }
   try {

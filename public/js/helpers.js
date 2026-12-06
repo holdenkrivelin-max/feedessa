@@ -181,9 +181,30 @@ async function beckPane(pane, opts, show) {
       const gone = (c) => c.remove();
       r.places.forEach((s) => placeCards.append(proposalCard(s, { who: 'beck', onGone: gone, onAsk })));
     };
+    const geocodeClient = async (q) => {
+      try {
+        const j = await (await fetch('https://geocoding-api.open-meteo.com/v1/search?' + new URLSearchParams({ name: q, count: '1', language: 'en', format: 'json' }))).json();
+        const r = j.results && j.results[0];
+        if (r && Number.isFinite(+r.latitude)) return { lat: r.latitude, lng: r.longitude, label: r.name || q };
+      } catch { /* try Photon */ }
+      try {
+        const j = await (await fetch('https://photon.komoot.io/api/?' + new URLSearchParams({ q, limit: '1', lang: 'en' }))).json();
+        const f = j.features && j.features[0]; const c = f && f.geometry && f.geometry.coordinates;
+        if (c && Number.isFinite(+c[0])) return { lat: c[1], lng: c[0], label: (f.properties && f.properties.name) || q };
+      } catch { /* leave it to the server error */ }
+      return null;
+    };
     const loadPlaces = async (q, label) => {
       status.replaceChildren(h('span', { class: 'spin' }), ' Checking the map…'); placeCards.replaceChildren();
-      try { const r = await api('/beck/places?' + new URLSearchParams(q).toString()); renderPlaces(r, label); } catch (e) { status.textContent = e.message; }
+      try {
+        let r = await api('/beck/places?' + new URLSearchParams(q).toString());
+        // Server geocoders can be blocked from the host; the browser often can still name the city.
+        if ((r.unavailable || r.needLocation) && q.city && !q.lat) {
+          const g = await geocodeClient(q.city);
+          if (g) r = await api('/beck/places?' + new URLSearchParams({ lat: String(g.lat), lng: String(g.lng), label: g.label, ...(q.topic ? { topic: q.topic } : {}) }).toString());
+        }
+        renderPlaces(r, label);
+      } catch (e) { status.textContent = e.message; }
     };
     const locBtn = hxBtn('📍 Near me', 'ghost', () => {
       if (!navigator.geolocation) return toast('This device can’t share its location.');

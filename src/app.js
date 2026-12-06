@@ -69,7 +69,7 @@ function buildApp() {
         'media-src': ["'self'", 'blob:', ...media],
         'style-src': ["'self'", "'unsafe-inline'"],
         'script-src': ["'self'"],
-        'connect-src': ["'self'", ...media],
+        'connect-src': ["'self'", 'https://photon.komoot.io', 'https://geocoding-api.open-meteo.com', ...media],
         'worker-src': ["'self'"],
         'manifest-src': ["'self'"],
         'frame-ancestors': ["'none'"],

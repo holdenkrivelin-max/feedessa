@@ -540,6 +540,33 @@ async function signup(c, username) {
         assert.equal(d2.place.resolved, true); assert.deepEqual(hits, { nom: 1, photon: 2 });
       } finally { s6.kill(); mock.close(); }
     });
+    await t('capture location: when Nominatim and Photon both fail, Overpass names the nearest place', async () => {
+      const hits = { nom: 0, photon: 0, overpass: 0 };
+      const mock = http.createServer((req, res) => {
+        const chunks = []; req.on('data', (c) => chunks.push(c)); req.on('end', () => {
+          if (req.url.startsWith('/reverse')) { hits.nom++; res.writeHead(629); return res.end('Bandwidth limit exceeded'); }
+          if (req.url.startsWith('/photon/reverse')) { hits.photon++; res.writeHead(503); return res.end(); }
+          if (req.url.startsWith('/interpreter')) {
+            hits.overpass++;
+            res.writeHead(200, { 'content-type': 'application/json' });
+            return res.end(JSON.stringify({ elements: [{ type: 'node', id: 77, lat: 41.0001, lon: -74.0001, tags: { name: 'Overpass Cafe', amenity: 'cafe', 'addr:city': 'Hoboken' } }] }));
+          }
+          res.writeHead(404); res.end();
+        });
+      });
+      await new Promise((r) => mock.listen(0, '127.0.0.1', r)); const mp = mock.address().port; const P = await devpg.freePort(45001, 46000);
+      const s7 = await spawnServer(P, { GEOCODER_DISABLED: '', NOMINATIM_URL: `http://127.0.0.1:${mp}`, PHOTON_URL: `http://127.0.0.1:${mp}/photon`, OVERPASS_URL: `http://127.0.0.1:${mp}/interpreter`, GEOCODER_CONTACT: 'test@example.test' });
+      try {
+        let cookie = '';
+        const call = async (m, u, b, form) => { const h = {}; if (cookie) h.cookie = cookie; if (b) h['content-type'] = 'application/json'; const r = await fetch(`http://127.0.0.1:${P}${u}`, { method: m, headers: h, body: form || (b ? JSON.stringify(b) : undefined) }); const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0]; return { status: r.status, body: await r.json() }; };
+        await call('POST', '/api/auth/signup', { username: 'geofb2', email: 'geofb2@example.test', password: 'password123' });
+        const d = (await call('POST', '/api/captures', null, postForm({ lat: '41.0000', lng: '-74.0000' }, png))).body.draft;
+        assert.equal(d.place.name, 'Overpass Cafe', JSON.stringify(d.place)); assert.equal(d.place.locality, 'Hoboken'); assert.equal(d.place.resolved, true);
+        assert.equal(hits.overpass, 1); assert.equal(hits.photon, 1);
+        const d2 = (await call('POST', '/api/captures/' + d.id + '/locate', { lat: 41.0000, lng: -74.0000 })).body;
+        assert.equal(d2.place.name, 'Overpass Cafe'); assert.equal(hits.overpass, 1);
+      } finally { s7.kill(); mock.close(); }
+    });
     await t('Ask Becka optional AI expands terms, then matches only real records', async () => {
       let hits = 0;
       const mock = http.createServer((req, res) => {
@@ -571,11 +598,17 @@ async function signup(c, username) {
       } finally { s3.kill(); mock.close(); }
     });
     await t('Beck places: OpenStreetMap lookups (mocked) with contact User-Agent, cached; Follow only on tap; Not now respected; Overpass outage falls back to Nominatim; full outage is honest', async () => {
-      const hits = { search: 0, near: 0, overpass: 0 }; let overpassDown = false; let nominatimDown = false; let photonDown = false; const uas = new Set(); hits.photon = 0;
+      const hits = { search: 0, near: 0, overpass: 0, meteo: 0 }; let overpassDown = false; let nominatimDown = false; let photonDown = false; let meteoDown = false; const uas = new Set(); hits.photon = 0;
       const mock = http.createServer((req, res) => {
         const chunks = []; req.on('data', (c) => chunks.push(c)); req.on('end', () => {
           uas.add(req.headers['user-agent']);
           const json = (code, j) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(j)); };
+          if (req.url.startsWith('/v1/search')) {
+            hits.meteo = (hits.meteo || 0) + 1; if (meteoDown) { res.writeHead(503); return res.end(); }
+            const u = new URL(req.url, 'http://x'); const q = u.searchParams.get('name') || '';
+            if (/nowhere/i.test(q)) return json(200, { results: [] });
+            return json(200, { results: [{ name: q.split(',')[0], latitude: 12.0, longitude: 12.0, country: 'Testland', admin1: 'Test' }] });
+          }
           if (req.url.startsWith('/interpreter')) {
             hits.overpass++; if (overpassDown) { res.writeHead(504); return res.end('busy'); }
             const q = decodeURIComponent(Buffer.concat(chunks).toString().replace(/^data=/, ''));
@@ -605,7 +638,7 @@ async function signup(c, username) {
         });
       });
       await new Promise((r) => mock.listen(0, '127.0.0.1', r)); const mp = mock.address().port; const P = await devpg.freePort(43000, 44000);
-      const s4 = await spawnServer(P, { GEOCODER_DISABLED: '', NOMINATIM_URL: `http://127.0.0.1:${mp}`, OVERPASS_URL: `http://127.0.0.1:${mp}/interpreter`, PHOTON_URL: `http://127.0.0.1:${mp}/photon`, GEOCODER_CONTACT: 'beck-test@example.test' });
+      const s4 = await spawnServer(P, { GEOCODER_DISABLED: '', NOMINATIM_URL: `http://127.0.0.1:${mp}`, OVERPASS_URL: `http://127.0.0.1:${mp}/interpreter`, PHOTON_URL: `http://127.0.0.1:${mp}/photon`, GEOCODE_FALLBACK_URL: `http://127.0.0.1:${mp}`, GEOCODER_CONTACT: 'beck-test@example.test' });
       try {
         let cookie = '';
         const call = async (m, u, b) => { const h = {}; if (cookie) h.cookie = cookie; if (b) h['content-type'] = 'application/json'; const r = await fetch(`http://127.0.0.1:${P}${u}`, { method: m, headers: h, body: b ? JSON.stringify(b) : undefined }); const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0]; return { status: r.status, body: await r.json() }; };
@@ -657,11 +690,17 @@ async function signup(c, username) {
         assert.equal(hits.near, nearBefore, 'Nominatim not used when Photon answers'); assert.ok(hits.photon > photonBefore);
         // Nominatim refuses (some cloud IPs get blocked) → Photon geocodes the city and finds places (roads filtered out)
         nominatimDown = true;
+        const meteoBefore = hits.meteo;
         const ph = (await call('GET', '/api/beck/places?city=Photonville&topic=food/pizza')).body;
         assert.ok(ph.places.some((p) => p.place.name === 'Photon Pizzeria' && p.place.ref === 'osm:node/4242'), JSON.stringify(ph)); assert.ok(!ph.places.some((p) => p.place.name === 'Photon Road'));
         assert.equal((await call('POST', '/api/beck/follow-place', { ref: 'osm:node/4242' })).status, 200, 'a Photon place is followable');
-        // everything down, new area → honest "unavailable", never invented
+        // Photon also down → Open-Meteo geocodes the city name
         photonDown = true;
+        const mt = (await call('GET', '/api/beck/places?city=Meteorville&topic=food/pizza')).body;
+        assert.ok(mt.places.some((p) => p.place.name === 'Photon Pizzeria'), JSON.stringify(mt));
+        assert.ok(hits.meteo > meteoBefore, 'Open-Meteo used after Nominatim and Photon fail');
+        // everything down, new area → honest "unavailable", never invented
+        meteoDown = true;
         const down = (await call('GET', '/api/beck/places?lat=10.5&lng=10.5&topic=food/pizza')).body;
         assert.equal(down.unavailable, true); assert.equal(down.places.length, 0);
         assert.ok(!/Error|ECONN/.test(down.message || ''));

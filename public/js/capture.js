@@ -1,5 +1,20 @@
 'use strict';
 // ---- Capture (Stage 4) sheet ----
+// If the server couldn't name the spot (Nominatim/Photon blocked from the host), try Photon in the browser.
+async function resolvePlaceClient(place) {
+  if (!place || place.resolved || !Number.isFinite(+place.lat) || !Number.isFinite(+place.lng)) return place;
+  try {
+    const r = await fetch('https://photon.komoot.io/reverse?' + new URLSearchParams({ lat: String(place.lat), lon: String(place.lng), lang: 'en', limit: '1' }));
+    if (!r.ok) return place;
+    const j = await r.json();
+    const pr = (j.features && j.features[0] && j.features[0].properties) || {};
+    const street = [pr.housenumber, pr.street].filter(Boolean).join(' ');
+    const name = pr.name || street || pr.district || pr.city || '';
+    if (!name) return place;
+    return { ...place, name: String(name).slice(0, 120), locality: String(pr.city || pr.town || pr.village || pr.district || pr.county || '').slice(0, 80), category: pr.osm_key || place.category || '', type: pr.osm_value || place.type || '', resolved: true };
+  } catch { return place; }
+}
+
 
 function openCapture() {
   let draft = null; let working = false; let m;
@@ -32,7 +47,7 @@ function openCapture() {
         if (pos) { fd.set('lat', pos.coords.latitude); fd.set('lng', pos.coords.longitude); }
       }
     } catch { /* ignore */ }
-    try { const r = await api('/captures', { method: 'POST', form: fd }); draft = r.draft; working = false; review(prev); }
+    try { const r = await api('/captures', { method: 'POST', form: fd }); draft = r.draft; if (draft.place && !draft.place.resolved) draft.place = await resolvePlaceClient(draft.place); working = false; review(prev); }
     catch (e) { working = false; body.replaceChildren(errBox(e), h('button', { class: 'btn block', onclick: chooser }, 'Choose another')); }
   }
 
@@ -100,7 +115,7 @@ function openCapture() {
       if (!navigator.geolocation) return toast('This device can’t share its location.');
       e.target.disabled = true;
       navigator.geolocation.getCurrentPosition(async (pos) => {
-        try { const r = await api(`/captures/${draft.id}/locate`, { method: 'POST', body: { lat: pos.coords.latitude, lng: pos.coords.longitude, note: note.value } }); draft.place = r.place; place.value = r.place.name || ''; drawPlaceSrc(); await applySuggestions(r.suggestions); } catch (er) { toast(er.message); }
+        try { const r = await api(`/captures/${draft.id}/locate`, { method: 'POST', body: { lat: pos.coords.latitude, lng: pos.coords.longitude, note: note.value } }); draft.place = r.place && !r.place.resolved ? await resolvePlaceClient(r.place) : r.place; place.value = (draft.place && draft.place.name) || ''; drawPlaceSrc(); await applySuggestions(r.suggestions); } catch (er) { toast(er.message); }
         e.target.disabled = false;
       }, () => { toast('Location not shared.'); e.target.disabled = false; }, { timeout: 8000 });
     } }, '📍 Use my location');
