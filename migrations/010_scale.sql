@@ -91,8 +91,11 @@ BEGIN
 END $$;
 
 -- ---------- indexes for hot paths ----------
+-- Home feed, followed-creator branch: newest N per creator as an index-only scan (the Feed Control filter
+-- columns ride along in INCLUDE, so no heap visits). Replaces the plain (user_id, id DESC) index.
+CREATE INDEX IF NOT EXISTS idx_posts_user_feed ON posts (user_id, id DESC) INCLUDE (kind, subject_id, category_id);
+DROP INDEX IF EXISTS idx_posts_user;
 CREATE INDEX IF NOT EXISTS idx_saved_user_keyset ON saved_posts (user_id, created_at DESC, post_id DESC);
-CREATE INDEX IF NOT EXISTS idx_likes_post_user ON likes (post_id, user_id);
 CREATE INDEX IF NOT EXISTS idx_comments_user ON comments (user_id, id DESC);
 CREATE INDEX IF NOT EXISTS idx_notifications_unread ON notifications (user_id) WHERE read_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_notifications_dedupe ON notifications (user_id, type, actor_id, post_id);
@@ -101,13 +104,10 @@ CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions (expires_at);
 CREATE INDEX IF NOT EXISTS idx_capture_drafts_created ON capture_drafts (created_at);
 CREATE INDEX IF NOT EXISTS idx_capture_drafts_user ON capture_drafts (user_id);
 CREATE INDEX IF NOT EXISTS idx_search_queries_recent ON search_queries (user_id, last_at DESC);
-CREATE INDEX IF NOT EXISTS idx_hidden_topics_target ON hidden_topics (user_id, target_type, target_id);
-CREATE INDEX IF NOT EXISTS idx_posts_kind_id ON posts (kind, id DESC);
 CREATE INDEX IF NOT EXISTS idx_interests_parent ON interests (parent_id) WHERE kind = 'subject';
 CREATE INDEX IF NOT EXISTS idx_communities_category ON communities (category_id);
 CREATE INDEX IF NOT EXISTS idx_notifications_actor ON notifications (actor_id);
 CREATE INDEX IF NOT EXISTS idx_notifications_post ON notifications (post_id);
-CREATE INDEX IF NOT EXISTS idx_posts_community_fk ON posts (community_id) WHERE community_id IS NOT NULL;
 
 -- Centers: one row per (parent, slug) so concurrent captures of the same attraction join one thread.
 DO $$
