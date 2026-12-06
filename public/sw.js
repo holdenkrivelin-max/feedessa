@@ -68,3 +68,19 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(fetch(req).catch(() => offlineJson()));
   }
 });
+
+// ---- optional Web Push ("near you" alerts). Only ever shows what the server sent: a title, a line, a link. ----
+self.addEventListener('push', (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch { d = { title: 'Feedessa', body: e.data ? e.data.text() : '' }; }
+  const url = typeof d.url === 'string' && d.url.startsWith('/') ? d.url : '/';
+  e.waitUntil(self.registration.showNotification(d.title || 'Feedessa', { body: d.body || '', tag: d.tag || undefined, icon: '/brand/icon-192.png', badge: '/brand/favicon-32.png', data: { url } }));
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const url = (e.notification.data && e.notification.data.url) || '/';
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+    for (const c of list) { if (new URL(c.url).origin === self.location.origin && 'focus' in c) { c.navigate(url).catch(() => {}); return c.focus(); } }
+    return self.clients.openWindow(url);
+  }));
+});

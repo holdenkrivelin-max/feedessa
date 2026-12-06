@@ -34,8 +34,10 @@ async function categoryPage(params) {
   const view = h('div', {}, loading());
   shell(view, 'discover');
   try {
+    const promptP = typeof promptCard === 'function' ? api('/prompts/' + params.slug).catch(() => null) : null;
     const d = await api('/categories/' + params.slug);
     const blocks = await categoryBlocks(params.slug);
+    const prompt = promptP ? await promptP : null;
     view.replaceChildren(
       h('p', { class: 'small' }, h('a', { href: '#/discover' }, '← Discover')),
       h('h1', {}, d.category.name),
@@ -43,11 +45,13 @@ async function categoryPage(params) {
       await beckCategoryBlock(params.slug, d.category.name),
       helperStrip({ context: 'category', category: params.slug, categoryName: d.category.name }),
       typeof topicSocialBar === 'function' ? topicSocialBar(d.category) : null,
+      prompt ? h('div', { id: 'topic-prompt' }, promptCard(params.slug, { compact: !params.query.prompt, focus: !!params.query.prompt, preload: prompt })) : null,
       blocks,
       sectionHead('Recent posts here', h('span', { class: 'small muted' }, 'newest first · not in your feed unless you follow')));
     const list = h('div'); view.append(list);
     if (!d.posts.length) list.append(richEmpty({ compact: true, art: 'feed', title: 'No posts here yet', body: 'Be the first to post in this category — or follow it above and its posts will show up in your feed as soon as anyone writes one.', actions: [{ label: 'Write a post', href: '#/compose' }] }));
     d.posts.forEach((p) => list.append(postCard(p)));
+    if (params.query.prompt) setTimeout(() => document.getElementById('topic-prompt')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 120);
     view.append(h('p', { class: 'small' }, h('a', { href: '#/control' }, d.category.hidden ? 'This category is hidden in your Feed Control.' : 'Hide this category from your feed →')));
   } catch (e) { view.replaceChildren(errBox(e)); }
 }
@@ -141,7 +145,7 @@ async function profilePage(params) {
         h('div', { class: 'grow' }, h('h1', { style: 'margin:0' }, me.user.displayName), h('div', { class: 'muted' }, '@' + me.user.username + (me.user.accountType === 'publisher' ? ' · Publisher' : '')))),
       me.user.bio && h('p', {}, me.user.bio),
       h('div', { class: 'row card', style: 'margin:.8rem 0' }, h('div', { class: 'stat' }, h('b', {}, String(d.stats.posts)), h('span', {}, 'posts')), h('div', { class: 'stat' }, h('b', {}, String(d.stats.captures)), h('span', {}, 'captures')), h('div', { class: 'stat' }, h('b', {}, String(me.followers)), h('span', {}, 'followers')), h('div', { class: 'stat' }, h('b', {}, String(Object.values(me.followCounts.reduce((a, c) => ({ ...a, [c.type]: c.n }), {})).reduce((a, b) => a + b, 0))), h('span', {}, 'following'))),
-      h('div', { class: 'row wrap' }, h('button', { class: 'btn small', onclick: () => editProfile() }, 'Edit profile'), h('a', { class: 'btn small ghost', href: '#/control' }, 'Feed Control'), h('a', { class: 'btn small ghost', href: '#/following' }, 'Manage following'), h('a', { class: 'btn small ghost', href: '#/tour' }, 'Take the tour'),
+      h('div', { class: 'row wrap' }, h('button', { class: 'btn small', onclick: () => editProfile() }, 'Edit profile'), h('a', { class: 'btn small ghost', href: '#/control' }, 'Feed Control'), h('a', { class: 'btn small ghost', href: '#/following' }, 'Manage following'), h('a', { class: 'btn small ghost', href: '#/week' }, 'Week in review'), h('a', { class: 'btn small ghost', href: '#/tour' }, 'Take the tour'),
         h('button', { class: 'btn small danger', onclick: async () => { try { await api('/auth/signout', { method: 'POST' }); } catch { /* signed out anyway */ } F.me = null; clearPrivateCaches(); go('#/auth'); } }, 'Sign out')),
       tabs, content);
     content.style.marginTop = '.8rem';
@@ -248,7 +252,9 @@ async function controlPage() {
   const view = h('div', {}, loading());
   shell(view, 'profile');
   try {
+    const nearP = typeof nearbyControl === 'function' ? api('/daily/nearby').catch(() => null) : null;
     let c = await api('/control');
+    const near = nearP ? await nearP : null;
     const paint = async () => {
       const upd = async (patch) => { try { c = await api('/control', { method: 'PUT', body: patch }); toast('Saved'); } catch (e) { toast(e.message); paint(); } };
       const interestSet = new Set(c.interests.map((i) => i.id));
@@ -294,6 +300,7 @@ async function controlPage() {
           switchRow('Likes on my posts', 'In-app notification', c.notifications.like, (v) => upd({ notifications: { like: v } })),
           switchRow('Comments on my posts', 'In-app notification', c.notifications.comment, (v) => upd({ notifications: { comment: v } })),
           switchRow('New followers', 'In-app notification', c.notifications.follow, (v) => upd({ notifications: { follow: v } }))),
+        near ? h('div', { style: 'margin-top:.6rem' }, nearbyControl(near)) : null,
         sectionHead('Reset personalization'), h('div', { class: 'card' },
           h('p', { class: 'small muted', style: 'margin-top:0' }, 'Start over, your way. Nothing is reset unless you confirm.'),
           reset('controls', 'Reset controls (sources, post types, hidden topics, notification choices)', 'Reset your Feed Control settings, hidden topics, notification choices and Becka dismissals? Your follows stay.'),
@@ -310,13 +317,13 @@ async function notificationsPage() {
   shell(view, 'profile');
   try {
     const { notifications } = await api('/notifications');
-    const text = (n) => ({ like: 'liked your post', comment: 'commented on your post', follow: 'started following you' }[n.type]);
+    const text = (n) => ({ like: 'liked your post', comment: 'commented on your post', follow: 'started following you', nearby: 'posted near you' }[n.type] || '');
     view.replaceChildren(h('h1', {}, 'Notifications'), h('p', { class: 'small' }, h('a', { href: '#/control' }, 'Choose which notifications you get →')),
       notifications.length ? h('div', { class: 'list' }, notifications.map((n) => h('div', { class: 'item', style: n.read ? '' : 'border-color:var(--accent);background:var(--plum-tint)' },
         h('div', { class: 'avatar' }, initial(n.actor.displayName)),
-        h('div', { class: 'grow' }, h('a', { class: 't', href: '#/u/' + n.actor.username }, n.actor.displayName), ' ' + text(n), n.snippet && h('div', { class: 's' }, '“' + n.snippet + '”'), h('div', { class: 's' }, timeAgo(n.createdAt)))
+        h('div', { class: 'grow' }, h('a', { class: 't', href: '#/u/' + n.actor.username }, n.actor.displayName), ' ' + text(n), n.detail && h('div', { class: 's' }, n.detail), n.snippet && h('div', { class: 's' }, '“' + n.snippet + '”'), h('div', { class: 's' }, timeAgo(n.createdAt)))
         , n.postId && h('a', { class: 'btn small ghost', href: '#/post/' + n.postId }, 'View'))))
-        : richEmpty({ art: 'bell', title: 'Nothing yet', body: 'You’ll see likes, comments and new followers here — only the kinds you switch on in Feed Control. No nudges, no “you might like”.', actions: [{ label: 'Choose notifications', href: '#/control', kind: 'ghost' }] }));
+        : richEmpty({ art: 'bell', title: 'Nothing yet', body: 'You’ll see likes, comments, new followers and (if you turn it on) posts near you here — only the kinds you switch on in Feed Control. No nudges, no “you might like”.', actions: [{ label: 'Choose notifications', href: '#/control', kind: 'ghost' }] }));
     await api('/notifications/read', { method: 'POST' });
     F.me.unread = 0; $('#bell-badge')?.classList.add('hidden');
   } catch (e) { view.replaceChildren(errBox(e)); }

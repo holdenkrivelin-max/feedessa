@@ -6,9 +6,11 @@
   "scripts": {
     "start": "node src/server.js",
     "reset-db": "node tools/reset-db.js --yes",
-    "test": "node test/api.test.js && node test/social.test.js && node test/scale.test.js && node test/sweep.test.js",
+    "test": "node test/api.test.js && node test/social.test.js && node test/scale.test.js && node test/sweep.test.js && node test/daily.test.js",
+    "test:daily": "node test/daily.test.js",
     "test:social": "node test/social.test.js",
-    "e2e": "node test/e2e.js && node test/e2e-social.js",
+    "e2e": "node test/e2e.js && node test/e2e-social.js && node test/e2e-daily.js",
+    "e2e:daily": "node test/e2e-daily.js",
     "e2e:social": "node test/e2e-social.js",
     "dev-db": "node tools/dev-postgres.js start",
     "worker": "node src/worker.js",
@@ -31,6 +33,7 @@
     "multer": "^2.5.0",
     "pg": "^8.23.1",
     "sharp": "^0.35.6",
+    "web-push": "^3.6.7",
     "zod": "^4.6.7"
   },
   "engines": {

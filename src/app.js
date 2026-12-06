@@ -174,6 +174,7 @@ function buildApp() {
   require('./routes/becka')(app);
   require('./routes/beck')(app);
   require('./permalink')(app);
+  require('./daily')(app);
   require('./social')(app);
   require('./media-jobs');
 

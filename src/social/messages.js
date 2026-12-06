@@ -128,6 +128,9 @@ module.exports = (app) => {
     const byConv = new Map();
     for (const o of others) { if (!byConv.has(o.conversation_id)) byConv.set(o.conversation_id, []); byConv.get(o.conversation_id).push(o); }
     const blockedSet = new Set((await db.all('SELECT blocked_id FROM blocks WHERE blocker_id = ?', [me])).map((r) => r.blocked_id));
+    // Chat streaks (members messaging on consecutive days, in your time zone). Never fails the inbox.
+    const daily = require('../daily/core');
+    const streaks = ids.length && box === 'active' ? await daily.userTz(me).then((tz) => daily.conversationStreaks(me, tz, ids)).catch(() => new Map()) : new Map();
     res.json({
       counts: await unreadCounts(me),
       conversations: rows.map((r) => {
@@ -135,7 +138,7 @@ module.exports = (app) => {
         const title = r.kind === 'dm' ? (os[0] ? os[0].display_name : 'Conversation') : (r.name || os.slice(0, 3).map((m) => m.display_name.split(' ')[0]).join(', ') || 'Group');
         return {
           id: r.id, kind: r.kind, title, emoji: r.emoji, photo: r.photo_path ? '/uploads/' + r.photo_path : null, muted: r.muted, status: r.status,
-          isPublic: r.is_public, memberCount: r.member_count, unread: r.unread,
+          isPublic: r.is_public, memberCount: r.member_count, unread: r.unread, streak: streaks.has(r.id) ? streaks.get(r.id).days : 0,
           other: r.kind === 'dm' && os[0] ? { ...userShape(os[0]), blocked: blockedSet.has(os[0].id) } : null,
           last: r.lm_id ? { id: r.lm_id, kind: r.lm_kind, text: r.lm_kind === 'system' ? r.lm_body : msgPreview({ kind: r.lm_kind, body: r.lm_body }), own: r.lm_user === me, sender: r.lm_name, at: r.lm_at } : null,
         };

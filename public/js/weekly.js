@@ -26,7 +26,9 @@ async function predictPage(params) {
   const view = h('div', {}, loading());
   shell(view, 'messages');
   const draw = async () => {
+    const dailyP = typeof dailyStandingsCard === 'function' ? api('/predictions/daily').catch((e) => ({ error: e })) : null;
     const p = await api('/predictions');
+    const daily = dailyP ? await dailyP : null;
     const max = Math.max(1, ...p.topics.map((t) => t.score));
     const winners = new Set(p.lastResult ? p.lastResult.winners : []);
     const rows = p.topics.map((t) => h('div', { class: 'ptopic' + (params.query.topic === t.slug ? ' focus' : ''), id: 'pt-' + t.slug },
@@ -38,6 +40,7 @@ async function predictPage(params) {
       h('h1', {}, 'What’s In'), weeklyTabs('predict'),
       h('div', { class: 'pointscard' }, h('div', {}, h('small', {}, 'Your points'), h('b', { 'data-testid': 'balance' }, String(p.balance))),
         h('p', {}, `+${p.allowance} free every Monday. Points are just for fun: no real money, and they can’t be bought, sold or cashed out.`)),
+      daily ? dailyStandingsCard(daily) : null,
       h('div', { class: 'card', style: 'margin:.7rem 0' },
         h('h3', {}, p.week.targetIsNext ? `Picks for next week (starts ${weekLabel(p.week.target)})` : `Picks for this week (${weekLabel(p.week.target)})`),
         h('p', { class: 'small' }, p.week.targetIsNext ? `This week’s picks locked Thursday. You’re predicting next week now. Picks lock ${etTime(p.week.picksLockAt)}.` : `Picks lock ${etTime(p.week.picksLockAt)}. The week resolves ${etTime(p.week.endsAt)}.`),

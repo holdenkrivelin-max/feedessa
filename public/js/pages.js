@@ -91,7 +91,10 @@ async function feedPage() {
   const view = h('div', {}, skeletonPosts(3));
   shell(view, 'home');
   try {
+    // The daily brief loads alongside the first page; the feed never waits on it or fails because of it.
+    const briefP = typeof fetchBrief === 'function' ? fetchBrief().catch(() => null) : Promise.resolve(null);
     const first = await api('/feed');
+    const brief = await briefP;
     if (!view.isConnected) return;
     const fc = first.followCounts || {};
     const totalFollows = Object.values(fc).reduce((a, b) => a + b, 0);
@@ -118,11 +121,11 @@ async function feedPage() {
     const offs = [onLive('post', check), onLive('tick', check)];
     const gone = new MutationObserver(() => { if (!pill.isConnected) { offs.forEach((f) => f()); gone.disconnect(); } });
     gone.observe(document.getElementById('app'), { childList: true });
-    view.replaceChildren(pill, installCard(), summary, helperStrip({ context: 'feed' }));
+    view.replaceChildren(pill, installCard(), brief ? briefCard(brief) : null, summary, helperStrip({ context: 'feed' }));
     const empty = await emptyFeed(totalFollows, first.filteredOut);
     // reuse the first page, then page onward
     let firstUsed = false;
-    await pagedList(view, async (before) => { if (!firstUsed) { firstUsed = true; return first; } return api('/feed?before=' + before); }, (p) => postCard(p), empty);
+    await pagedList(view, async (before) => { if (!firstUsed) { firstUsed = true; return first; } return api('/feed?before=' + before); }, withCaughtUp((p) => postCard(p), brief), empty);
   } catch (e) { view.replaceChildren(errBox(e)); }
 }
 async function emptyFeed(totalFollows, filtered) {

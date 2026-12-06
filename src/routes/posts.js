@@ -106,6 +106,7 @@ module.exports = (app) => {
       });
     } catch (e) { if (f) await storage.remove(f.filename); throw e; } // don't orphan the stored file
     if (f) await enqueueVariants(id, f.filename, f.mimetype);
+    if (tags.centerId) require('../daily/nearby').onNewPost(id); // opt-in "near you" alerts (only posts tied to a place)
     res.json({ post: await shapePost(await getPost(id, req.user.id), req.user.id) });
   }));
 

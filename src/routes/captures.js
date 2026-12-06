@@ -144,6 +144,7 @@ module.exports = (app) => {
     });
     if (!id) return bad(res, 'Capture not found (it may have expired). Please capture again.', 404);
     if (/^image\/(jpeg|png|webp)$/.test(d.media_type)) await jobs.enqueue('media.variants', { postId: id, name: d.media_path }, { dedupeKey: 'variants:' + d.media_path });
+    if (place || tags.centerId) require('../daily/nearby').onNewPost(id); // opt-in "near you" alerts
     res.json({ post: await shapePost(await getPost(id, req.user.id), req.user.id) });
   }));
 

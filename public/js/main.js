@@ -33,6 +33,7 @@ route('/predict', needAuth(predictPage));
 route('/polls', needAuth(pollsPage));
 route('/poll/:slug/archive', needAuth(pollArchivePage));
 route('/poll/:slug', needAuth(pollPage));
+route('/week', needAuth(weekReviewPage));
 route('/about', async () => { if (!F.me) await peekMe(); aboutPage(); });
 
 (async function boot() {

@@ -19,7 +19,7 @@ function publicOrigin(req) {
   return `${proto}://${host}`;
 }
 
-function page({ status = 200, title, description, canonical, image, body }) {
+function page({ status = 200, title, description, canonical, image, body, large = false }) {
   return (req, res) => {
     const origin = publicOrigin(req);
     const url = canonical || `${origin}${req.path}`;
@@ -43,8 +43,8 @@ function page({ status = 200, title, description, canonical, image, body }) {
   <meta property="og:title" content="${esc(title)}">
   <meta property="og:description" content="${esc(desc)}">
   <meta property="og:url" content="${esc(url)}">
-  <meta property="og:image" content="${esc(img)}">
-  <meta name="twitter:card" content="summary">
+  <meta property="og:image" content="${esc(img)}">${large ? '\n  <meta property="og:image:width" content="1200">\n  <meta property="og:image:height" content="630">' : ''}
+  <meta name="twitter:card" content="${large ? 'summary_large_image' : 'summary'}">
   <meta name="twitter:title" content="${esc(title)}">
   <meta name="twitter:description" content="${esc(desc)}">
   <meta name="twitter:image" content="${esc(img)}">
@@ -53,6 +53,7 @@ function page({ status = 200, title, description, canonical, image, body }) {
   <link rel="stylesheet" href="/css/app.css">
   <link rel="stylesheet" href="/css/showcase.css">
   <link rel="stylesheet" href="/css/theme.css">
+  <link rel="stylesheet" href="/css/daily.css">
 </head>
 <body>
   <div class="shell permalink-page">
@@ -118,3 +119,6 @@ module.exports = (app) => {
     })(req, res);
   }));
 };
+module.exports.page = page;
+module.exports.publicOrigin = publicOrigin;
+module.exports.esc = esc;
