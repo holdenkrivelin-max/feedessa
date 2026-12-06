@@ -90,4 +90,4 @@ async function suggest({ userId, note = '', place = null, vision = null }) {
   }
   return out;
 }
-module.exports = { suggest };
+module.exports = { suggest, KEYWORDS };

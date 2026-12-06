@@ -30,12 +30,14 @@ const probes = new Map();
 const enabled = () => (process.env.REALTIME || 'on').toLowerCase() !== 'off';
 
 async function loadFollows(uid) {
-  const f = { user: new Set(), subject: new Set(), community: new Set(), category: new Set(), center: new Set() };
+  const f = { user: new Set(), subject: new Set(), community: new Set(), category: new Set(), center: new Set(), product: new Set() };
   for (const r of await db.all('SELECT target_type AS t, target_id AS id FROM follows WHERE user_id = ?', [uid])) if (f[r.t]) f[r.t].add(r.id);
   return f;
 }
 function sees(uid, f, ev) {
   if (ev.u === uid) return true;
+  if (ev.au === 'place') return Array.isArray(ev.ce) && ev.ce.some((x) => f.center.has(x)); // place updates: place followers only
+  if (ev.pr && f.product.has(ev.pr)) return true;
   if (f.user.has(ev.u) || (ev.s && f.subject.has(ev.s)) || (ev.co && f.community.has(ev.co)) || f.category.has(ev.c)) return true;
   return Array.isArray(ev.ce) && ev.ce.some((x) => f.center.has(x));
 }

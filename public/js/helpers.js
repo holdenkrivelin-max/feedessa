@@ -317,7 +317,7 @@ async function topicPage(params) {
         h('div', { class: 'hx-kicker' }, helperAvatar('beck', 26), 'Beck explains'),
         h('h1', {}, t.name),
         h('p', { class: 'hx-about' }, t.about),
-        h('div', { class: 'hx-actions' }, fb, t.placeable && hxBtn('Places for this', 'ghost', () => openHelper('beck', { topic: t.key, topicName: t.name })), hxBtn('Ask Beck', 'ghost', () => openHelper('beck', { ask: t.name }))),
+        h('div', { class: 'hx-actions' }, fb, t.placeable && hxBtn('Places for this', 'ghost', () => openHelper('beck', { topic: t.key, topicName: t.name })), hxBtn('Ask Beck', 'ghost', () => openHelper('beck', { ask: t.name })), hxBtn('Feed the Feed', 'ghost', () => openFtf({ topic: t.key }))),
         h('p', { class: 'hx-mute' }, d.subject ? `${plural(d.subject.followers, 'person', 'people')} follow this on Feedessa · ${plural(d.subject.posts, 'post')}` : 'Nobody on Feedessa follows this yet — you could be first. Following it brings posts tagged with it into your feed.')),
       h('section', { class: 'hx-card flat' }, h('h3', { class: 'hx-h' }, 'What to look for'),
         h('ul', {}, d.lookFor.sources.map((s) => h('li', {}, s[0].toUpperCase() + s.slice(1)))),

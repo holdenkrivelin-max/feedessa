@@ -118,3 +118,4 @@ module.exports = (app) => {
     })(req, res);
   }));
 };
+module.exports.page = page; module.exports.publicOrigin = publicOrigin; module.exports.esc = esc;

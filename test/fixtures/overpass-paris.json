@@ -1,0 +1,11 @@
+{
+ "_note": "Overpass-shaped rows for tests. Names, ids and coordinates are real OSM places seen near central Paris; the last row is a test-only branded shop used to check that only places with no brand/operator tag are marked Independent.",
+ "elements": [
+  { "type": "node", "id": 4850698226, "lat": 48.8514, "lon": 2.33513, "tags": { "name": "Chapon", "shop": "chocolate" } },
+  { "type": "node", "id": 7134548985, "lat": 48.8559076, "lon": 2.3678832, "tags": { "name": "Chocolaterie Josephine Vannier", "shop": "chocolate" } },
+  { "type": "node", "id": 4454451610, "lat": 48.86777, "lon": 2.33328, "tags": { "name": "Cédric et la chocolaterie", "shop": "chocolate", "opening_hours": "Tu-Sa 10:00-19:00" } },
+  { "type": "node", "id": 11638559549, "lat": 48.87099, "lon": 2.3631, "tags": { "name": "La chocolaterie", "shop": "chocolate" } },
+  { "type": "node", "id": 11861635369, "lat": 48.85839, "lon": 2.37631, "tags": { "name": "Dayou Pastry Shop", "shop": "bakery" } },
+  { "type": "node", "id": 900000000001, "lat": 48.8570, "lon": 2.3530, "tags": { "name": "Test Chain Market", "shop": "supermarket", "brand": "Test Chain", "brand:wikidata": "Q0" } }
+ ]
+}

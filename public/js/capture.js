@@ -28,6 +28,7 @@ function openCapture() {
     h('p', { class: 'muted' }, 'Everything you take a picture of feeds the feed. Capture it, add a line if you like, and post — only people who follow you, the subject or the category will see it.'),
     h('button', { class: 'btn accent block', onclick: () => cameraIn.click() }, '📷  Take a photo or video'),
     h('button', { class: 'btn ghost block', style: 'margin-top:.6rem', onclick: () => uploadIn.click() }, 'Upload from my library'),
+    h('button', { class: 'btn ghost block', style: 'margin-top:.6rem', onclick: () => { m.close(); openTagProduct(); } }, '▦  Tag a product (scan a barcode)'),
     h('p', { class: 'small muted' }, 'Location is read from the photo’s own GPS if it has one, or from your device only if you allow it. Location data is stripped from the saved file.'),
     cameraIn, uploadIn);
 
@@ -123,7 +124,7 @@ function openCapture() {
     post.addEventListener('click', async () => {
       err.replaceChildren(); post.disabled = true; post.textContent = 'Posting…';
       try {
-        await api(`/captures/${draft.id}/publish`, { method: 'POST', body: {
+        const published = await api(`/captures/${draft.id}/publish`, { method: 'POST', body: {
           note: note.value, category: cat.value, subject: subSel.value || null, community: comSel.value || null,
           place: place.value.trim() ? { name: place.value, includeLocation: coords.checked } : null, center: center.value(),
         } });
@@ -137,7 +138,8 @@ function openCapture() {
           h('div', { class: 'hx-strip' },
             h('button', { class: 'hx-strip-b', type: 'button', onclick: () => { m.close(); openHelper('beck', { ...(at || {}), category: catSlug, topicName: subName || catName, ask: at ? '' : (subName || place.value.trim() || catName) }); } }, helperAvatar('beck', 34), h('span', {}, h('b', {}, 'Beck'), h('small', {}, at ? 'Places like this nearby' : 'Explore this topic'))),
             h('button', { class: 'hx-strip-b', type: 'button', onclick: () => { m.close(); openHelper('becka', { ask: subName || catName.split(' and ')[0] }); } }, helperAvatar('becka', 34), h('span', {}, h('b', {}, 'Becka'), h('small', {}, 'Who posts about this')))),
-          h('button', { class: 'btn ghost block', style: 'margin-top:.8rem', onclick: () => m.close() }, 'Done')));
+          published && published.post && h('button', { class: 'btn accent block', style: 'margin-top:.8rem', onclick: () => { m.close(); openFtf({ post: published.post.id }); } }, 'Feed the Feed — open everything related'),
+          h('button', { class: 'btn ghost block', style: 'margin-top:.6rem', onclick: () => m.close() }, 'Done')));
       } catch (e) { err.replaceChildren(errBox(e)); post.disabled = false; post.textContent = 'Post'; }
     });
     body.replaceChildren(prev,

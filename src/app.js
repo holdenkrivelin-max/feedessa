@@ -16,6 +16,7 @@ const realtime = require('./realtime');
 const jobs = require('./jobs');
 const assets = require('./assets');
 const { limiter } = require('./ratelimit');
+const { IMAGE_HOSTS: PRODUCT_IMAGE_HOSTS } = require('./ftf/products');
 
 // Session secret: SESSION_SECRET env (required in production - the filesystem is ephemeral there).
 function loadSecret() {
@@ -65,7 +66,7 @@ function buildApp() {
       useDefaults: false,
       directives: {
         'default-src': ["'self'"],
-        'img-src': ["'self'", 'data:', 'blob:', ...media],
+        'img-src': ["'self'", 'data:', 'blob:', ...media, ...PRODUCT_IMAGE_HOSTS], // open product databases' photos
         'media-src': ["'self'", 'blob:', ...media],
         'style-src': ["'self'", "'unsafe-inline'"],
         'script-src': ["'self'"],
@@ -174,6 +175,7 @@ function buildApp() {
   require('./routes/becka')(app);
   require('./routes/beck')(app);
   require('./permalink')(app);
+  require('./ftf/routes')(app);
   require('./social')(app);
   require('./media-jobs');
 

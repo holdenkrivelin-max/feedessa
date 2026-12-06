@@ -212,9 +212,11 @@ function postCard(p, { onRemove, nested = false } = {}) {
     h('div', { class: 'avatar' + (a.accountType === 'publisher' ? ' pub' : '') }, initial(a.displayName)),
     h('div', { class: 'grow' }, h('a', { href: '#/u/' + a.username }, a.displayName), h('div', { class: 'small muted' }, '@' + a.username + (a.accountType === 'publisher' ? ' · Publisher' : '') + ' · ' + timeAgo(p.createdAt) + (p.isCapture ? ' · Capture' : '')))));
   if (p.why && p.why.length) card.append(h('div', { class: 'why' }, 'Why you see this: ' + p.why.join(' · ')));
+  if (p.placePost) card.append(h('div', { class: 'ff-placepost small' }, h('span', { class: 'chip accent' }, p.placePost.kind === 'offer' ? 'Offer' : 'Update'), ' from ', p.center ? h('a', { href: '#/center/' + p.center.id }, p.center.name) : 'a place you follow'));
   if (p.body) card.append(h('div', { class: 'body' }, p.body));
   if (p.link) card.append(h('a', { class: 'linkcard', href: p.link, target: '_blank', rel: 'noopener noreferrer nofollow' }, h('b', {}, domainOf(p.link)), h('span', {}, p.link.length > 90 ? p.link.slice(0, 90) + '…' : p.link)));
   const m = mediaEl(p, { nested }); if (m) card.append(m);
+  if (p.productTag && typeof productTagBlock === 'function') card.append(productTagBlock(p));
   const tags = h('div', { class: 'tags' }, h('a', { class: 'chip accent', href: '#/cat/' + p.category.slug }, p.category.name));
   if (p.subject) tags.append(h('span', { class: 'chip' }, '# ' + p.subject.name));
   if (p.community) tags.append(h('a', { class: 'chip', href: '#/c/' + p.community.id }, '◎ ' + p.community.name));
@@ -256,7 +258,9 @@ function postCard(p, { onRemove, nested = false } = {}) {
   });
   const shareBtn = h('button', { type: 'button', 'aria-label': 'Share' }, icon('share'), h('span', {}, 'Share'));
   shareBtn.addEventListener('click', () => sharePost(p));
-  const acts = h('div', { class: 'actions' }, likeBtn, cBtn, saveBtn, shareBtn);
+  const moreBtn = h('button', { type: 'button', class: 'ff-more', 'aria-label': 'More: Feed the Feed and other options', title: 'More' }, '⋯');
+  moreBtn.addEventListener('click', () => postMenu(p));
+  const acts = h('div', { class: 'actions' }, likeBtn, cBtn, saveBtn, shareBtn, moreBtn);
   if (p.own) acts.append(h('button', { 'aria-label': 'Delete post', onclick: async () => {
     if (!confirm('Delete this post? This cannot be undone.')) return;
     try { await api('/posts/' + p.id, { method: 'DELETE' }); card.remove(); toast('Post deleted'); if (onRemove) onRemove(p); } catch (e) { toast(e.message); }

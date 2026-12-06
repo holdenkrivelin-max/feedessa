@@ -141,7 +141,7 @@ async function profilePage(params) {
         h('div', { class: 'grow' }, h('h1', { style: 'margin:0' }, me.user.displayName), h('div', { class: 'muted' }, '@' + me.user.username + (me.user.accountType === 'publisher' ? ' · Publisher' : '')))),
       me.user.bio && h('p', {}, me.user.bio),
       h('div', { class: 'row card', style: 'margin:.8rem 0' }, h('div', { class: 'stat' }, h('b', {}, String(d.stats.posts)), h('span', {}, 'posts')), h('div', { class: 'stat' }, h('b', {}, String(d.stats.captures)), h('span', {}, 'captures')), h('div', { class: 'stat' }, h('b', {}, String(me.followers)), h('span', {}, 'followers')), h('div', { class: 'stat' }, h('b', {}, String(Object.values(me.followCounts.reduce((a, c) => ({ ...a, [c.type]: c.n }), {})).reduce((a, b) => a + b, 0))), h('span', {}, 'following'))),
-      h('div', { class: 'row wrap' }, h('button', { class: 'btn small', onclick: () => editProfile() }, 'Edit profile'), h('a', { class: 'btn small ghost', href: '#/control' }, 'Feed Control'), h('a', { class: 'btn small ghost', href: '#/following' }, 'Manage following'), h('a', { class: 'btn small ghost', href: '#/tour' }, 'Take the tour'),
+      h('div', { class: 'row wrap' }, h('button', { class: 'btn small', onclick: () => editProfile() }, 'Edit profile'), h('a', { class: 'btn small ghost', href: '#/control' }, 'Feed Control'), h('a', { class: 'btn small ghost', href: '#/tags' }, 'Digital tags'), h('button', { class: 'btn small ghost', type: 'button', onclick: () => showQr('My digital tag', `/qr/u/${encodeURIComponent(me.user.username)}.svg`, `/u/${encodeURIComponent(me.user.username)}`, 'Scan to open your Feedessa profile.') }, 'My QR'), me.isAdmin && h('a', { class: 'btn small ghost', href: '#/admin/claims' }, 'Place claims'), h('a', { class: 'btn small ghost', href: '#/following' }, 'Manage following'), h('a', { class: 'btn small ghost', href: '#/tour' }, 'Take the tour'),
         h('button', { class: 'btn small danger', onclick: async () => { try { await api('/auth/signout', { method: 'POST' }); } catch { /* signed out anyway */ } F.me = null; clearPrivateCaches(); go('#/auth'); } }, 'Sign out')),
       tabs, content);
     content.style.marginTop = '.8rem';
@@ -226,13 +226,14 @@ async function centerPage(params) {
   const view = h('div', {}, loading());
   shell(view, 'home');
   try {
-    const d = await api('/centers/' + params.id);
+    const [d, panel] = await Promise.all([api('/centers/' + params.id), placePanel(params.id)]);
     const crumbs = d.center.chain.map((c, i) => (i === d.center.chain.length - 1 ? h('b', {}, c.name) : h('a', { href: '#/center/' + c.id }, c.name)));
     const sep = []; crumbs.forEach((c, i) => { if (i) sep.push(' › '); sep.push(c); });
     view.replaceChildren(h('p', { class: 'small' }, h('a', { href: '#/' }, '← Home')),
       h('div', { class: 'small muted' }, 'Expanding thread'), h('h1', {}, d.center.chain[d.center.chain.length - 1].name),
       d.center.chain.length > 1 && h('p', { class: 'muted' }, 'Part of ', sep.slice(0, -2)),
       h('div', { class: 'row', style: 'margin:.6rem 0' }, followBtn('center', d.center.id, !!d.center.following, { label: 'Follow this place' })),
+      panel,
       h('p', { class: 'small muted' }, 'Following a place or attraction puts its posts in your feed — only after you tap Follow.'),
       h('div', { class: 'card small' }, h('b', {}, plural(d.total, 'capture/post')), ' around this center from you and the sources you follow. Every new capture of it widens this thread.',
         d.notFollowed > 0 && h('div', { class: 'muted', style: 'margin-top:.3rem' }, `${plural(d.notFollowed, 'more item')} here come from people, subjects or categories you don’t follow, so they stay out of your thread.`)),

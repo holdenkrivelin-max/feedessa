@@ -46,13 +46,16 @@ async function notify(userId, type, actorId, postId = null) {
 
 // ---------- visibility (the follow rule) ----------
 // A post reaches a viewer's home feed / expansion threads ONLY through: their own posts, a followed
-// creator/publisher, a followed subject, a followed community, or a followed whole category.
+// creator/publisher, a followed subject, a followed community, a followed whole category, a followed product
+// (Digital Tag), or a followed place. A claimed place's own updates/offers (audience='place') reach ONLY that
+// place's followers.
 const VISIBLE_SQL = `(
   p.user_id = @me
-  OR EXISTS (SELECT 1 FROM follows f WHERE f.user_id=@me AND f.target_type='user' AND f.target_id = p.user_id)
-  OR (p.subject_id IS NOT NULL AND EXISTS (SELECT 1 FROM follows f WHERE f.user_id=@me AND f.target_type='subject' AND f.target_id = p.subject_id))
-  OR (p.community_id IS NOT NULL AND EXISTS (SELECT 1 FROM follows f WHERE f.user_id=@me AND f.target_type='community' AND f.target_id = p.community_id))
-  OR EXISTS (SELECT 1 FROM follows f WHERE f.user_id=@me AND f.target_type='category' AND f.target_id = p.category_id)
+  OR (p.product_id IS NOT NULL AND p.audience IS NULL AND EXISTS (SELECT 1 FROM follows f WHERE f.user_id=@me AND f.target_type='product' AND f.target_id = p.product_id))
+  OR (p.audience IS NULL AND EXISTS (SELECT 1 FROM follows f WHERE f.user_id=@me AND f.target_type='user' AND f.target_id = p.user_id))
+  OR (p.audience IS NULL AND p.subject_id IS NOT NULL AND EXISTS (SELECT 1 FROM follows f WHERE f.user_id=@me AND f.target_type='subject' AND f.target_id = p.subject_id))
+  OR (p.audience IS NULL AND p.community_id IS NOT NULL AND EXISTS (SELECT 1 FROM follows f WHERE f.user_id=@me AND f.target_type='community' AND f.target_id = p.community_id))
+  OR (p.audience IS NULL AND EXISTS (SELECT 1 FROM follows f WHERE f.user_id=@me AND f.target_type='category' AND f.target_id = p.category_id))
   OR (p.center_id IS NOT NULL AND EXISTS (
     SELECT 1 FROM follows f WHERE f.user_id=@me AND f.target_type='center' AND f.target_id IN (
       SELECT p.center_id
@@ -65,10 +68,11 @@ const VISIBLE_SQL = `(
 const PREFS_SQL = `(
   (
     (p.user_id = @me AND @src_own)
-    OR (@src_users AND EXISTS (SELECT 1 FROM follows f WHERE f.user_id=@me AND f.target_type='user' AND f.target_id = p.user_id))
-    OR (@src_subjects AND p.subject_id IS NOT NULL AND EXISTS (SELECT 1 FROM follows f WHERE f.user_id=@me AND f.target_type='subject' AND f.target_id = p.subject_id))
-    OR (@src_communities AND p.community_id IS NOT NULL AND EXISTS (SELECT 1 FROM follows f WHERE f.user_id=@me AND f.target_type='community' AND f.target_id = p.community_id))
-    OR (@src_categories AND EXISTS (SELECT 1 FROM follows f WHERE f.user_id=@me AND f.target_type='category' AND f.target_id = p.category_id))
+    OR (@src_users AND p.audience IS NULL AND EXISTS (SELECT 1 FROM follows f WHERE f.user_id=@me AND f.target_type='user' AND f.target_id = p.user_id))
+    OR (@src_subjects AND p.audience IS NULL AND p.subject_id IS NOT NULL AND EXISTS (SELECT 1 FROM follows f WHERE f.user_id=@me AND f.target_type='subject' AND f.target_id = p.subject_id))
+    OR (@src_subjects AND p.audience IS NULL AND p.product_id IS NOT NULL AND EXISTS (SELECT 1 FROM follows f WHERE f.user_id=@me AND f.target_type='product' AND f.target_id = p.product_id))
+    OR (@src_communities AND p.audience IS NULL AND p.community_id IS NOT NULL AND EXISTS (SELECT 1 FROM follows f WHERE f.user_id=@me AND f.target_type='community' AND f.target_id = p.community_id))
+    OR (@src_categories AND p.audience IS NULL AND EXISTS (SELECT 1 FROM follows f WHERE f.user_id=@me AND f.target_type='category' AND f.target_id = p.category_id))
     OR (@src_centers AND (p.center_id IS NOT NULL AND EXISTS (
     SELECT 1 FROM follows f WHERE f.user_id=@me AND f.target_type='center' AND f.target_id IN (
       SELECT p.center_id
@@ -88,7 +92,7 @@ async function prefParams(uid) {
 
 // Explicit column list (never p.*: keeps the search tsvector and future wide columns off the wire).
 const POST_COLS = `p.id, p.user_id, p.kind, p.body, p.media_path, p.media_type, p.media_variants, p.link_url, p.category_id, p.subject_id,
-  p.community_id, p.is_capture, p.place_name, p.place_lat, p.place_lng, p.place_type, p.center_id, p.created_at, p.like_count, p.comment_count`;
+  p.community_id, p.is_capture, p.place_name, p.place_lat, p.place_lng, p.place_type, p.center_id, p.created_at, p.like_count, p.comment_count, p.product_id, p.audience, p.place_post_kind`;
 const POST_SELECT = `
   SELECT ${POST_COLS}, u.username, u.display_name, u.account_type,
     c.name AS category_name, c.slug AS category_slug, s.name AS subject_name, co.name AS community_name,
@@ -96,10 +100,12 @@ const POST_SELECT = `
     EXISTS(SELECT 1 FROM likes l WHERE l.user_id = @me AND l.post_id = p.id) AS liked,
     EXISTS(SELECT 1 FROM saved_posts sp WHERE sp.user_id = @me AND sp.post_id = p.id) AS saved,
     (p.user_id = @me) AS own,
-    EXISTS(SELECT 1 FROM follows f WHERE f.user_id=@me AND f.target_type='user' AND f.target_id = p.user_id) AS via_user,
-    (p.subject_id IS NOT NULL AND EXISTS(SELECT 1 FROM follows f WHERE f.user_id=@me AND f.target_type='subject' AND f.target_id = p.subject_id)) AS via_subject,
-    (p.community_id IS NOT NULL AND EXISTS(SELECT 1 FROM follows f WHERE f.user_id=@me AND f.target_type='community' AND f.target_id = p.community_id)) AS via_community,
-    EXISTS(SELECT 1 FROM follows f WHERE f.user_id=@me AND f.target_type='category' AND f.target_id = p.category_id) AS via_category,
+    (p.audience IS NULL AND EXISTS(SELECT 1 FROM follows f WHERE f.user_id=@me AND f.target_type='user' AND f.target_id = p.user_id)) AS via_user,
+    (p.product_id IS NOT NULL AND p.audience IS NULL AND EXISTS(SELECT 1 FROM follows f WHERE f.user_id=@me AND f.target_type='product' AND f.target_id = p.product_id)) AS via_product,
+    pr.name AS product_name, pr.brand AS product_brand, pr.image_url AS product_image, pr.barcode AS product_barcode, pr.slug AS product_slug, pt.id AS tag_id, pt.precision AS tag_precision,
+    (p.audience IS NULL AND p.subject_id IS NOT NULL AND EXISTS(SELECT 1 FROM follows f WHERE f.user_id=@me AND f.target_type='subject' AND f.target_id = p.subject_id)) AS via_subject,
+    (p.audience IS NULL AND p.community_id IS NOT NULL AND EXISTS(SELECT 1 FROM follows f WHERE f.user_id=@me AND f.target_type='community' AND f.target_id = p.community_id)) AS via_community,
+    (p.audience IS NULL AND EXISTS(SELECT 1 FROM follows f WHERE f.user_id=@me AND f.target_type='category' AND f.target_id = p.category_id)) AS via_category,
     (p.center_id IS NOT NULL AND EXISTS (SELECT 1 FROM follows f WHERE f.user_id=@me AND f.target_type='center' AND f.target_id IN (
       SELECT p.center_id UNION SELECT parent_id FROM centers WHERE id = p.center_id AND parent_id IS NOT NULL
       UNION SELECT c2.parent_id FROM centers c1 JOIN centers c2 ON c2.id = c1.parent_id WHERE c1.id = p.center_id AND c2.parent_id IS NOT NULL
@@ -108,7 +114,9 @@ const POST_SELECT = `
   JOIN interests c ON c.id = p.category_id
   LEFT JOIN interests s ON s.id = p.subject_id
   LEFT JOIN communities co ON co.id = p.community_id
-  LEFT JOIN centers ce ON ce.id = p.center_id`;
+  LEFT JOIN centers ce ON ce.id = p.center_id
+  LEFT JOIN products pr ON pr.id = p.product_id
+  LEFT JOIN product_tags pt ON pt.post_id = p.id`;
 
 // ---------- the home feed query (fan-out on read, bounded) ----------
 // Instead of scanning every post and testing the follow rule row by row, take the newest `lim` post ids
@@ -124,7 +132,7 @@ function feedIdsSql(mode = 'prefs') {
         (h.target_type='subject' AND h.target_id = p.subject_id) OR (h.target_type='category' AND h.target_id = p.category_id))))` : '';
   const g = (flag) => (P ? `@${flag}` : 'true');
   const RANGE = 'p.id < @before AND p.id > @after';
-  const lat = (col, from, flag, extra = '') => `(SELECT q.id FROM ${from}, LATERAL (SELECT p.id FROM posts p WHERE p.${col} = src.id AND ${RANGE} ${FILT} ORDER BY p.id DESC LIMIT @lim) q WHERE ${g(flag)} ${extra})`;
+  const lat = (col, from, flag, extra = '', aud = 'AND p.audience IS NULL') => `(SELECT q.id FROM ${from}, LATERAL (SELECT p.id FROM posts p WHERE p.${col} = src.id ${aud} AND ${RANGE} ${FILT} ORDER BY p.id DESC LIMIT @lim) q WHERE ${g(flag)} ${extra})`;
   return `WITH fl AS (SELECT target_type, target_id FROM follows WHERE user_id = @me),
   cen AS (
     SELECT target_id AS id FROM fl WHERE target_type = 'center'
@@ -137,7 +145,8 @@ function feedIdsSql(mode = 'prefs') {
     UNION ALL ${lat('subject_id', "(SELECT target_id AS id FROM fl WHERE target_type = 'subject') src", 'src_subjects')}
     UNION ALL ${lat('community_id', "(SELECT target_id AS id FROM fl WHERE target_type = 'community') src", 'src_communities')}
     UNION ALL ${lat('category_id', "(SELECT target_id AS id FROM fl WHERE target_type = 'category') src", 'src_categories')}
-    UNION ALL ${lat('center_id', 'cen src', 'src_centers')}
+    UNION ALL ${lat('product_id', "(SELECT target_id AS id FROM fl WHERE target_type = 'product') src", 'src_subjects')}
+    UNION ALL ${lat('center_id', 'cen src', 'src_centers', '', '')}
   ),
   top AS (SELECT DISTINCT id FROM cand ORDER BY id DESC LIMIT @lim)`;
 }
@@ -158,7 +167,7 @@ function searchIdsSql(trgm) {
     ${trgm ? `UNION ALL (SELECT p.id FROM posts p WHERE p.body LIKE @like ESCAPE '\\' AND ${R} ORDER BY p.id DESC LIMIT @lim)
     UNION ALL (SELECT p.id FROM posts p WHERE p.place_name LIKE @like ESCAPE '\\' AND ${R} ORDER BY p.id DESC LIMIT @lim)` : ''}
   ),
-  top AS (SELECT DISTINCT id FROM cand ORDER BY id DESC LIMIT @lim)`;
+  top AS (SELECT DISTINCT c.id FROM cand c JOIN posts p ON p.id = c.id WHERE p.audience IS NULL ORDER BY c.id DESC LIMIT @lim)`;
 }
 
 // ---------- centers ----------
@@ -218,7 +227,7 @@ async function relatedCountsByRoot(roots, me) {
 }
 
 // ---------- post shaping (batched: a page of N posts costs a constant number of queries) ----------
-const isVisibleRow = (r) => !!(r.own || r.via_user || r.via_subject || r.via_community || r.via_category || r.via_center);
+const isVisibleRow = (r) => !!(r.own || r.via_user || r.via_product || r.via_subject || r.via_community || r.via_category || r.via_center);
 function mediaOf(r, signedMap) {
   if (!r.media_path) return null;
   const m = { url: '/uploads/' + r.media_path, type: r.media_type };
@@ -242,7 +251,8 @@ function shapeOne(r, chains, related, signedMap) {
   if (r.via_subject) why.push(`You follow the subject “${r.subject_name}”`);
   if (r.via_community) why.push(`You follow the community “${r.community_name}”`);
   if (r.via_category) why.push(`You follow the whole category “${r.category_name}”`);
-  if (r.via_center && !r.via_user && !r.own) why.push(`You follow the place or attraction “${r.center_name}”`);
+  if (r.via_product) why.push(`You follow the product “${r.product_name}”`);
+  if (r.via_center && !r.via_user && !r.own) why.push(r.audience === 'place' ? `You follow “${r.center_name}” — places only reach their own followers` : `You follow the place or attraction “${r.center_name}”`);
   const post = {
     id: r.id, kind: r.kind, body: r.body, link: r.link_url, isCapture: !!r.is_capture,
     media: mediaOf(r, signedMap),
@@ -254,6 +264,8 @@ function shapeOne(r, chains, related, signedMap) {
     center: null,
     createdAt: r.created_at, likes: r.like_count, liked: !!r.liked, saved: !!r.saved, comments: r.comment_count, own: !!r.own,
     why,
+    productTag: r.tag_id ? { id: r.tag_id, productId: r.product_id, name: r.product_name, brand: r.product_brand, image: r.product_image, barcode: r.product_barcode, slug: r.product_slug, precision: r.tag_precision } : null,
+    placePost: r.audience === 'place' ? { kind: r.place_post_kind || 'update' } : null,
   };
   if (r.center_id) {
     const chain = chains.get(r.center_id) || [{ id: r.center_id, name: r.center_name }];

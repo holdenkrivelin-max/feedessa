@@ -120,6 +120,9 @@ function shapeEl(el, lat, lng) {
     address: addr ? addr.slice(0, 120) : null, locality: (t['addr:city'] || '').slice(0, 60) || null,
     website: /^https?:\/\//.test(t.website || '') ? t.website.slice(0, 200) : null,
     notable: !!(t.wikidata || t.wikipedia), lat: +plat.toFixed(5), lng: +plng.toFixed(5),
+    // Independent only when the OSM element itself carries no brand/operator tags (never guessed).
+    brand: t.brand ? String(t.brand).slice(0, 60) : null, independent: t._t ? !(t.brand || t['brand:wikidata'] || t.operator || t['operator:wikidata']) : null,
+    hours: t.opening_hours ? String(t.opening_hours).slice(0, 120) : null,
     distance: Math.round(haversine(lat, lng, plat, plng)),
   };
 }
@@ -130,7 +133,7 @@ function haversine(a, b, c, d) {
 }
 
 // Named places matching any of `filters` within `radius` metres. Results are cached per ~1 km cell.
-async function nearby({ lat, lng, filters, radius = 2500, limit = 12 }) {
+async function nearby({ lat, lng, filters, radius = 2500, limit = 12, fair = false }) {
   if (DISABLED) throw Object.assign(new Error('Place lookups are turned off on this server.'), { unavailable: true });
   if (!Number.isFinite(lat) || !Number.isFinite(lng) || !filters || !filters.length) return [];
   const clat = +lat.toFixed(2); const clng = +lng.toFixed(2); // query from the cell centre: cache-friendly and coarse
@@ -165,7 +168,8 @@ async function nearby({ lat, lng, filters, radius = 2500, limit = 12 }) {
     if (!p || seen.has(p.ref) || seen.has(p.name.toLowerCase())) continue;
     seen.add(p.ref); seen.add(p.name.toLowerCase()); out.push(p);
   }
-  out.sort((a, b) => (b.notable - a.notable) || (!!b.website - !!a.website) || a.distance - b.distance);
+  // fair: distance only (no boost for notable/website places); the caller rotates within distance bands.
+  out.sort(fair ? (a, b) => a.distance - b.distance : (a, b) => (b.notable - a.notable) || (!!b.website - !!a.website) || a.distance - b.distance);
   const top = out.filter((p) => p.distance <= radius * 1.5).slice(0, limit).sort((a, b) => a.distance - b.distance);
   for (const p of top) await store('osmplace:' + p.ref, p); // so a Follow tap can be checked against what Beck really showed
   return top;
@@ -220,13 +224,18 @@ async function viaNominatim({ lat, lng, filters, radius }) {
     }
     return rows;
   }));
-  for (const rows of found) if (rows) { ok++; els.push(...rows); }
+  // Text search is fuzzy ("chocolate" also finds a student residence called La Chocolaterie): keep only rows whose
+  // own OSM key/value fits one of the filters' primary key (filters we can't check this way are left alone).
+  const prim = filters.map((f) => { const m = f.split('+')[0].match(/^([a-z_]+)(=|~)(.+)$/i); if (!m) return null; try { return { k: m[1], re: m[2] === '=' ? null : new RegExp(m[3], 'i'), v: m[3] }; } catch { return null; } });
+  const fits = (r) => prim.some((f) => !f || (r.tags && r.tags[f.k] !== undefined && (f.re ? f.re.test(r.tags[f.k]) : r.tags[f.k] === f.v)));
+  for (const rows of found) if (rows) { ok++; els.push(...rows.filter(fits)); }
   if (!ok) throw Object.assign(new Error('Place search is unavailable right now.'), { unavailable: true });
   return els;
 }
 
-const KEEP = new Set(['name', 'cuisine', 'website', 'wikidata', 'wikipedia', 'addr:street', 'addr:housenumber', 'addr:city', ...LABEL_KEYS]);
-const pick = (t) => Object.fromEntries(Object.entries(t).filter(([k]) => KEEP.has(k)));
+const KEEP = new Set(['name', 'cuisine', 'website', 'wikidata', 'wikipedia', 'addr:street', 'addr:housenumber', 'addr:city', 'brand', 'brand:wikidata', 'operator', 'operator:wikidata', 'opening_hours', ...LABEL_KEYS]);
+// _t marks a full Overpass tag set, so 'no brand/operator tag' really means none (fallback rows stay unknown).
+const pick = (t) => ({ ...Object.fromEntries(Object.entries(t).filter(([k]) => KEEP.has(k))), _t: 1 });
 
 const placeByRef = async (ref) => (/^osm:(node|way|relation)\/\d{1,15}$/.test(String(ref)) ? (await cached('osmplace:' + ref, 365 * 864e5)) || null : null);
 

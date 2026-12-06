@@ -1,0 +1,95 @@
+/* ===== Feed the Feed + Digital Tag products. Theme variables only (Graphite). ===== */
+.ff-hero{padding:.4rem 0 .6rem}
+.ff-kicker{font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;color:var(--accent-hi);font-weight:650}
+.ff-hero h1{margin:.2rem 0 .1rem;font-size:1.6rem;line-height:1.2;overflow-wrap:anywhere}
+.ff-infer{display:flex;flex-wrap:wrap;gap:.35rem;align-items:center;margin:.5rem 0}
+.ff-actions{gap:.45rem;margin:.6rem 0}
+.ff-sec{margin:1.3rem 0 0;padding-top:1rem;border-top:1px solid var(--line)}
+.ff-h{font-size:1.12rem;margin:0 0 .25rem}
+.ff-h3{font-size:.95rem;margin:1rem 0 .35rem}
+.ff-why{font-size:.86rem;color:var(--muted);margin:.1rem 0 .6rem}
+.ff-why b{color:var(--text);font-weight:600}
+.ff-row{display:flex;gap:.7rem;align-items:center;padding:.6rem .7rem;background:var(--surface);border:1px solid var(--line);border-radius:12px}
+.list .ff-row+.ff-row{margin-top:.45rem}
+.ff-row .grow{min-width:0}
+.ff-row-t{display:block;font-weight:600;color:var(--text);overflow-wrap:anywhere}
+.ff-row-why{font-size:.8rem;color:var(--muted);margin-top:.15rem}
+.ff-empty{padding:.6rem 0}
+.ff-items{margin-top:.7rem;display:grid;gap:.4rem}
+.ff-item{display:flex;flex-direction:column;gap:.1rem;padding:.55rem .7rem;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--text);text-decoration:none}
+.ff-item:hover{border-color:var(--line-strong)}
+.ff-thumb{border-radius:8px;object-fit:cover;background:var(--bg-deep)}
+
+/* where bar */
+.ff-where{display:grid;gap:.4rem;padding:.6rem .7rem;margin:.4rem 0 .7rem;border:1px dashed var(--line-strong);border-radius:12px;background:rgb(var(--surface-rgb) / .6)}
+.ff-where .row{gap:.45rem;align-items:center}
+.ff-where-form{display:flex;gap:.4rem;flex:1;min-width:200px}
+.ff-where-form input{flex:1;min-width:0}
+
+/* places carousel */
+.ff-places-head{align-items:center;gap:.5rem;margin-bottom:.4rem}
+.ff-seg{display:inline-flex;border:1px solid var(--line-strong);border-radius:999px;overflow:hidden;flex:none}
+.ff-seg button{background:transparent;color:var(--muted);border:0;padding:.3rem .7rem;font-size:.8rem;cursor:pointer}
+.ff-seg button.on{background:var(--plum);color:var(--text)}
+.ff-carousel{display:flex;align-items:center;gap:.35rem}
+.ff-track{flex:1;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:.6rem;scrollbar-width:none;overscroll-behavior-x:contain;border-radius:14px}
+.ff-track::-webkit-scrollbar{display:none}
+.ff-pcard{flex:0 0 100%;scroll-snap-align:center;box-sizing:border-box;padding:.9rem 1rem;background:var(--grad-soft);border:1px solid var(--line-strong);border-radius:14px;min-height:12rem;display:flex;flex-direction:column;gap:.3rem}
+.ff-pcard h3{margin:.1rem 0 0;font-size:1.15rem;overflow-wrap:anywhere}
+.ff-pcard-top{display:flex;justify-content:space-between;align-items:center}
+.ff-pcard .row{gap:.4rem;margin-top:auto;padding-top:.4rem}
+.ff-badges:empty{display:none}
+.ff-nav{flex:none;width:34px;height:34px;font-size:1.3rem;line-height:1}
+.ff-order{margin:.6rem 0 .2rem;color:var(--muted)}
+.ff-order summary{cursor:pointer;color:var(--accent-hi)}
+.ff-order p{margin:.4rem 0 0;line-height:1.45}
+@media (max-width:480px){.ff-nav{display:none}}
+
+/* product */
+.ff-prod{display:flex;gap:1rem;align-items:flex-start;padding:.4rem 0}
+.ff-prod h1{margin:.15rem 0;font-size:1.5rem;line-height:1.2;overflow-wrap:anywhere}
+.ff-prod-img{width:120px;height:120px;flex:none;object-fit:contain;background:var(--text);border-radius:14px;border:1px solid var(--line-strong)}
+.ff-prod-ph{display:grid;place-items:center;font-size:2.4rem;background:var(--raised)}
+.ff-tagline{margin:.6rem 0}
+.ff-around{border-top:0;margin-top:.8rem;padding-top:0}
+@media (max-width:420px){.ff-prod-img{width:88px;height:88px}.ff-prod h1{font-size:1.25rem}}
+
+/* product tag inside a post card */
+.ff-ptag{display:flex;gap:.7rem;align-items:center;margin:.5rem 0;padding:.55rem .7rem;border:1px solid var(--line-strong);border-radius:12px;background:var(--plum-tint);color:var(--text);text-decoration:none}
+.ff-ptag img{width:56px;height:56px;object-fit:contain;background:var(--text);border-radius:10px;flex:none}
+.ff-ptag-ph{width:56px;height:56px;display:grid;place-items:center;background:var(--raised);border-radius:10px;font-size:1.5rem;flex:none}
+.ff-ptag .grow{display:flex;flex-direction:column;min-width:0}
+.ff-ptag b{overflow-wrap:anywhere}
+.ff-placepost{margin:.2rem 0 .4rem;color:var(--muted)}
+.post .actions .ff-more{margin-left:auto;font-size:1.2rem;line-height:1;min-width:36px}
+
+/* tag sheet / scanner */
+.ff-tagsheet input,.ff-tagsheet textarea{width:100%;box-sizing:border-box}
+.ff-tagsheet .row input{flex:1}
+.ff-found{display:flex;gap:.7rem;align-items:center;margin:.5rem 0}
+.ff-found img{object-fit:contain;background:var(--text);border-radius:8px}
+.ff-pick{margin:.4rem 0}
+.ff-pick-row{display:flex;gap:.55rem;align-items:center;padding:.45rem .5rem;border:1px solid var(--line);border-radius:10px;margin-top:.35rem;font-weight:400}
+.ff-pick-row input{width:auto}
+.ff-scan-wrap{position:relative;border-radius:14px;overflow:hidden;background:var(--bg-deep);aspect-ratio:4/3}
+.ff-scan-video{width:100%;height:100%;object-fit:cover;display:block}
+.ff-scan-frame{position:absolute;inset:28% 10%;border:2px solid var(--accent-hi);border-radius:12px;box-shadow:0 0 0 999px rgb(var(--bg-deep-rgb) / .45)}
+
+/* QR */
+.ff-qr-sheet{display:grid;gap:.5rem;justify-items:center}
+.ff-qr-box{background:var(--text);padding:12px;border-radius:16px;line-height:0}
+.ff-qr-box img{width:240px;height:240px;image-rendering:pixelated}
+.ff-qr-url{overflow-wrap:anywhere;color:var(--muted)}
+.ftf-qr{margin:1rem auto;text-align:center}
+.ftf-qr img{background:var(--text);padding:10px;border-radius:14px}
+.ftf-pub{display:flex;gap:.9rem;align-items:center}
+.ftf-pub-img{width:96px;height:96px;object-fit:contain;background:var(--text);border-radius:12px}
+
+/* place panel, admin */
+.ff-placepanel{display:grid;gap:.45rem;margin:.4rem 0 .8rem}
+.ff-placepanel:empty{display:none}
+.ff-stats .row{gap:1rem;margin:.4rem 0}
+.ff-owner{display:grid;gap:.35rem}
+.ff-owner textarea,.ff-owner input{width:100%;box-sizing:border-box}
+.ff-claim{display:grid;gap:.3rem;margin:.5rem 0}
+.ff-tiny{font-size:.74rem}

@@ -12,13 +12,14 @@ const tsQuery = (q) => q.split(/\s+/).map((t) => t.replace(/[^\p{L}\p{N}_]/gu, '
 
 module.exports = (app) => {
   const auth = app.locals.auth;
-  const FOLLOW_TYPES = ['user', 'subject', 'category', 'community', 'center'];
+  const FOLLOW_TYPES = ['user', 'subject', 'category', 'community', 'center', 'product'];
   const TARGETS = {
     user: 'SELECT id FROM users WHERE id = ?',
     subject: "SELECT id FROM interests WHERE kind='subject' AND id = ?",
     category: "SELECT id FROM interests WHERE kind='category' AND id = ?",
     community: 'SELECT id FROM communities WHERE id = ?',
     center: 'SELECT id FROM centers WHERE id = ?',
+    product: 'SELECT id FROM products WHERE id = ?',
   };
   const isF = async (me, type, id) => !!(await db.get('SELECT 1 AS x FROM follows WHERE user_id=? AND target_type=? AND target_id=?', [me, type, id]));
   const catBySlug = (slug) => db.get("SELECT id, slug, name FROM interests WHERE kind='category' AND slug = ?", [String(slug || '')]);
@@ -71,7 +72,7 @@ module.exports = (app) => {
     if (!cat) return bad(res, 'No such category.', 404);
     const me = req.user.id;
     const L = await lists(me, cat.id);
-    const posts = await shapeRows(await db.all(`${POST_SELECT} WHERE p.category_id = @cat ORDER BY p.id DESC LIMIT 10`, { me, cat: cat.id }), me);
+    const posts = await shapeRows(await db.all(`${POST_SELECT} WHERE p.category_id = @cat AND p.audience IS NULL ORDER BY p.id DESC LIMIT 10`, { me, cat: cat.id }), me);
     const hidden = !!(await db.get("SELECT 1 AS x FROM hidden_topics WHERE user_id=? AND target_type='category' AND target_id=?", [me, cat.id]));
     res.json({ category: { ...cat, following: await isF(me, 'category', cat.id), hidden }, ...L, posts });
   }));
@@ -120,7 +121,7 @@ module.exports = (app) => {
     const c = await db.get(`SELECT ${COMM_COLS} FROM communities co JOIN interests c ON c.id = co.category_id WHERE co.id = @id`, { me, id: req.params.id });
     if (!c) return bad(res, 'Community not found.', 404);
     const before = req.valid.query.before;
-    const rows = await db.all(`${POST_SELECT} WHERE p.community_id = @cid AND p.id < @before ORDER BY p.id DESC LIMIT 21`, { me, cid: c.id, before });
+    const rows = await db.all(`${POST_SELECT} WHERE p.community_id = @cid AND p.audience IS NULL AND p.id < @before ORDER BY p.id DESC LIMIT 21`, { me, cid: c.id, before });
     const posts = await shapeRows(rows.slice(0, 20), me);
     res.json({ community: commShape(c), posts, next: rows.length > 20 ? posts[posts.length - 1].id : null });
   }));
@@ -137,7 +138,7 @@ module.exports = (app) => {
     if (!u) return bad(res, 'No such user.', 404);
     const before = req.valid.query.before;
     const capOnly = req.query.captures === '1';
-    const rows = await db.all(`${POST_SELECT} WHERE p.user_id = @uid ${capOnly ? 'AND p.is_capture' : ''} AND p.id < @before ORDER BY p.id DESC LIMIT 21`, { me, uid: u.id, before });
+    const rows = await db.all(`${POST_SELECT} WHERE p.user_id = @uid AND (p.audience IS NULL OR p.user_id = @me) ${capOnly ? 'AND p.is_capture' : ''} AND p.id < @before ORDER BY p.id DESC LIMIT 21`, { me, uid: u.id, before });
     const posts = await shapeRows(rows.slice(0, 20), me);
     const stat = async (sql) => (await db.get(sql, [u.id])).n;
     res.json({
@@ -195,7 +196,9 @@ module.exports = (app) => {
       WHERE fw.user_id = @me AND fw.target_type = 'category' ORDER BY fw.created_at DESC, fw.id DESC`, { me })).map((r) => ({ id: r.id, slug: r.slug, name: r.name, since: r.since, lastPostAt: r.lastPostAt, posts: r.postCount }));
     const centers = (await db.all(`SELECT ce.id, ce.name, fw.created_at AS since, ${last('center_id', 'ce.id')} FROM follows fw JOIN centers ce ON ce.id = fw.target_id
       WHERE fw.user_id = @me AND fw.target_type = 'center' ORDER BY fw.created_at DESC, fw.id DESC`, { me })).map((r) => ({ id: r.id, name: r.name, since: r.since, lastPostAt: r.lastPostAt, posts: r.postCount }));
-    res.json({ creators: users.filter((u) => u.accountType === 'person'), publishers: users.filter((u) => u.accountType === 'publisher'), subjects, communities, categories, centers });
+    const products = (await db.all(`SELECT pr.id, pr.name, pr.brand, pr.image_url AS image, pr.slug, fw.created_at AS since, ${last('product_id', 'pr.id')} FROM follows fw JOIN products pr ON pr.id = fw.target_id
+      WHERE fw.user_id = @me AND fw.target_type = 'product' ORDER BY fw.created_at DESC, fw.id DESC`, { me })).map((r) => ({ id: r.id, name: r.name, brand: r.brand, image: r.image, slug: r.slug, since: r.since, lastPostAt: r.lastPostAt, posts: r.postCount }));
+    res.json({ creators: users.filter((u) => u.accountType === 'person'), publishers: users.filter((u) => u.accountType === 'publisher'), subjects, communities, categories, centers, products });
   }));
 
   // ---------- Search ----------

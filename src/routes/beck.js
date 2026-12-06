@@ -9,6 +9,7 @@ const { expandTerms } = require('../helperai');
 const kb = require('../knowledge');
 const places = require('../places');
 const CATEGORIES = require('../categories');
+const { centerForOsmPlace } = require('../ftf/centers');
 
 const NOTE = 'Only suggestions. Nothing enters your feed unless you tap Follow.';
 const num = (v) => (v === undefined || v === '' || v === null ? NaN : Number(v));
@@ -259,21 +260,7 @@ module.exports = (app) => {
     const p = await places.placeByRef(req.body?.ref);
     if (!p) return bad(res, 'Beck can’t find that place any more. Ask him again.', 404);
     const me = req.user.id;
-    let c = await db.get('SELECT id, name FROM centers WHERE osm_ref = ?', [p.ref]);
-    if (!c) {
-      const slug = slugify(p.name);
-      const free = slug && await db.get('SELECT id, name FROM centers WHERE slug = ? AND parent_id IS NULL AND osm_ref IS NULL', [slug]);
-      if (free) { await db.run('UPDATE centers SET osm_ref = ?, lat = ?, lng = ?, place_kind = ? WHERE id = ? AND osm_ref IS NULL', [p.ref, p.lat, p.lng, p.kind, free.id]); c = free; }
-      else if (slug && !(await db.get('SELECT 1 AS x FROM centers WHERE slug = ? AND parent_id IS NULL', [slug]))) {
-        const id = await findOrCreateCenter([p.name], me);
-        await db.run('UPDATE centers SET osm_ref = ?, lat = ?, lng = ?, place_kind = ? WHERE id = ?', [p.ref, p.lat, p.lng, p.kind, id]);
-        c = { id, name: p.name };
-      } else {
-        const id = await db.insert('INSERT INTO centers (name, slug, parent_id, created_by, osm_ref, lat, lng, place_kind) VALUES (?,?,?,?,?,?,?,?)',
-          [p.name.slice(0, 80), `${slug || 'place'}-${p.ref.replace(/\D+/g, '').slice(-8)}`, null, me, p.ref, p.lat, p.lng, p.kind]);
-        c = { id, name: p.name };
-      }
-    }
+    const c = await centerForOsmPlace(p, me);
     await db.run('INSERT OR IGNORE INTO follows (user_id, target_type, target_id) VALUES (?,?,?)', [me, 'center', c.id]);
     res.json({ ok: true, following: true, center: { id: c.id, name: c.name } });
   }));

@@ -72,6 +72,7 @@ module.exports = (app) => {
       followCounts: Object.entries(counts).map(([type, n]) => ({ type, n })),
       unread: (await db.get('SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND read_at IS NULL', [u.id])).n,
       followers: (await db.get("SELECT COUNT(*) AS n FROM follows WHERE target_type='user' AND target_id = ?", [u.id])).n,
+      isAdmin: (process.env.ADMIN_USERNAMES || 'hkrivelin_19').split(',').map((x) => x.trim().toLowerCase()).includes(String(u.username).toLowerCase()) || undefined,
     };
   }
   app.get('/api/me', auth, wrap(async (req, res) => res.json(await mePayload(req.user))));

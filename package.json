@@ -6,16 +6,16 @@
   "scripts": {
     "start": "node src/server.js",
     "reset-db": "node tools/reset-db.js --yes",
-    "test": "node test/api.test.js && node test/social.test.js && node test/scale.test.js && node test/sweep.test.js",
+    "test": "node test/api.test.js && node test/social.test.js && node test/scale.test.js && node test/sweep.test.js && node test/ftf.test.js",
     "test:social": "node test/social.test.js",
-    "e2e": "node test/e2e.js && node test/e2e-social.js",
+    "e2e": "node test/e2e.js && node test/e2e-social.js && node test/e2e-ftf.js",
     "e2e:social": "node test/e2e-social.js",
     "dev-db": "node tools/dev-postgres.js start",
     "worker": "node src/worker.js",
     "migrate": "node tools/migrate.js",
     "test:api": "node test/api.test.js",
     "test:scale": "node test/scale.test.js",
-    "test:sweep": "node test/sweep.test.js",
+    "test:sweep": "node test/sweep.test.js && node test/ftf.test.js",
     "loadtest": "node tools/loadtest.js",
     "explain": "node tools/explain-feed.js"
   },
@@ -30,6 +30,7 @@
     "helmet": "^8.3.0",
     "multer": "^2.5.0",
     "pg": "^8.23.1",
+    "qrcode": "^1.5.4",
     "sharp": "^0.35.6",
     "zod": "^4.6.7"
   },
@@ -37,6 +38,7 @@
     "node": ">=20"
   },
   "devDependencies": {
+    "@zxing/library": "^0.23.0",
     "autocannon": "^8.0.0",
     "embedded-postgres": "^17.5.0-beta.15",
     "playwright-core": "^1.65.2"
