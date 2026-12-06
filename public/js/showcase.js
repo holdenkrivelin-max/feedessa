@@ -40,7 +40,7 @@ function art(name, { label = '', compact = false } = {}) {
   wrap.append(s);
   return wrap;
 }
-// The hero animation: only the gold sources pass the gate. Grey ones stop at it.
+// The hero animation: only the amethyst sources pass the gate. Grey ones stop at it.
 function gateArt() {
   const s = document.createElementNS(SVGNS, 'svg');
   s.setAttribute('viewBox', '0 0 360 290'); s.setAttribute('role', 'img');
@@ -61,12 +61,12 @@ function pvTag(text = 'Preview') { return h('span', { class: 'pv-tag' }, h('i', 
 function pv(children, { note, cls = '' } = {}) {
   return h('div', { class: 'pv ' + cls }, pvTag(), h('div', { class: 'pv-body' }, children), note && h('p', { class: 'pv-note' }, note));
 }
-const THUMBS = { loaf: ['#c9a227', '#7a4a1b'], rain: ['#3b5b6e', '#0b2e1f'], stage: ['#6b2e5b', '#1c1230'], plate: ['#a63a2b', '#e0bb45'], wing: ['#14412d', '#e0bb45'], news: ['#1b2a22', '#55655a'] };
+const THUMBS = { loaf: ['#b48ad6', '#3b1f4f'], rain: ['#3d4a73', '#130d1c'], stage: ['#6b2e5b', '#1c1230'], plate: ['#d98ca8', '#4a2147'], wing: ['#3b1f4f', '#d98ca8'], news: ['#251b33', '#54426a'] };
 function thumb(kind) {
   const [a, b] = THUMBS[kind] || THUMBS.loaf;
   const t = h('div', { class: 'mthumb', 'aria-hidden': 'true', style: `background:linear-gradient(135deg,${a},${b})` });
   const s = document.createElementNS(SVGNS, 'svg'); s.setAttribute('viewBox', '0 0 100 40'); s.setAttribute('preserveAspectRatio', 'xMidYMid slice');
-  s.innerHTML = '<circle cx="78" cy="14" r="9" fill="rgba(245,239,224,.85)"/><path d="M0 40L26 18l16 12 22-20 36 30z" fill="rgba(11,46,31,.45)"/>';
+  s.innerHTML = '<circle cx="78" cy="14" r="9" fill="rgba(236,230,242,.85)"/><path d="M0 40L26 18l16 12 22-20 36 30z" fill="rgba(10,7,16,.45)"/>';
   t.append(s); return t;
 }
 // A mock post. Class is .mpost (never .post) so it can't be mistaken for, or counted as, a real post.
@@ -78,7 +78,7 @@ function mpost({ role, text, tag, why, ago = '', kind = 'loaf', filler = '', ran
   return h('article', { class: 'mpost' + (filler ? ' filler' : '') },
     h('div', { class: 'mhead' }, h('div', { class: 'mav', 'aria-hidden': 'true' }, filler ? '?' : role[0].toUpperCase()), h('div', { class: 'grow' }, h('b', {}, role), h('div', { class: 'small muted' }, (filler ? filler : 'Sample source') + (ago ? ' · ' + ago : ''))), rank && h('span', { class: 'rank' }, rank)),
     h('div', { class: 'mbody' }, text), thumb(kind),
-    h('div', { class: 'mtags' }, h('span', { class: 'chip gold' }, tag)),
+    h('div', { class: 'mtags' }, h('span', { class: 'chip accent' }, tag)),
     why && h('div', { class: 'mwhy' }, why),
     !filler && h('div', { class: 'mact' }, like, save));
 }
@@ -130,7 +130,7 @@ function followDemo({ compact = false } = {}) {
 // ---------- rich empty states ----------
 // opts: art, title, body, steps[], actions[{label,href|onclick,kind}], peek (a Preview node), compact
 function richEmpty({ art: artName, title, body, steps, actions, peek, compact = false }) {
-  const btn = (a) => (a.href ? h('a', { class: 'btn ' + (a.kind || 'gold') + (compact ? ' small' : ''), href: a.href }, a.label) : h('button', { class: 'btn ' + (a.kind || 'gold') + (compact ? ' small' : ''), type: 'button', onclick: a.onclick }, a.label));
+  const btn = (a) => (a.href ? h('a', { class: 'btn ' + (a.kind || 'accent') + (compact ? ' small' : ''), href: a.href }, a.label) : h('button', { class: 'btn ' + (a.kind || 'accent') + (compact ? ' small' : ''), type: 'button', onclick: a.onclick }, a.label));
   return h('section', { class: 'rempty' + (compact ? ' compact' : '') },
     artName && art(artName, { compact }), h('h3', {}, title), body && h('p', { class: 'rbody' }, body),
     steps && h('ol', { class: 'rsteps' }, steps.map((s) => h('li', {}, s))),

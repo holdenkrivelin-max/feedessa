@@ -33,7 +33,7 @@ function authPage(params) {
            f('email', 'Email', 'email', { autocomplete: 'email' }),
            f('password', 'Password', 'password', { autocomplete: 'new-password', minlength: '8' }),
            h('div', { class: 'small muted' }, 'At least 8 characters')],
-      h('button', { class: 'btn gold block', type: 'submit', style: 'margin-top:1.1rem' }, mode === 'signin' ? 'Sign in' : 'Create my account'));
+      h('button', { class: 'btn accent block', type: 'submit', style: 'margin-top:1.1rem' }, mode === 'signin' ? 'Sign in' : 'Create my account'));
     panel.replaceChildren(tabs, form, errSlot);
   }
   draw();
@@ -78,7 +78,7 @@ function createDialog(kind, categorySlug, done) {
   const m = modal(kind === 'subject' ? 'New subject' : 'New community', h('div', {},
     h('p', { class: 'small muted' }, kind === 'subject' ? 'Subjects are topics inside a category that people can follow.' : 'Communities are open spaces inside a category. Following one is how its posts reach your feed.'),
     h('label', { for: 'nm' }, 'Name'), name, kind === 'community' && [h('label', { for: 'ds' }, 'Description (optional)'), desc], err,
-    h('button', { class: 'btn gold block', style: 'margin-top:1rem', onclick: async (e) => {
+    h('button', { class: 'btn accent block', style: 'margin-top:1rem', onclick: async (e) => {
       e.target.disabled = true;
       try { await api(kind === 'subject' ? '/subjects' : '/communities', { method: 'POST', body: { categorySlug, name: name.value, description: desc.value } }); m.close(); toast('Created'); done && done(); } catch (er) { err.replaceChildren(errBox(er)); e.target.disabled = false; }
     } }, 'Create')));
@@ -175,7 +175,7 @@ async function composePage() {
       modeTabs, h('label', { for: 'pb' }, 'Text'), body, attach,
       h('label', { for: 'pc' }, 'Category (required)'), cat, h('label', { for: 'ps' }, 'Subject (optional)'), sub, h('label', { for: 'pco' }, 'Community (optional)'), com,
       centerUi.el, err,
-      h('button', { class: 'btn gold block', type: 'submit', style: 'margin-top:1.1rem' }, 'Post'));
+      h('button', { class: 'btn accent block', type: 'submit', style: 'margin-top:1.1rem' }, 'Post'));
     view.replaceChildren(form);
   } catch (e) { view.replaceChildren(errBox(e)); }
 }
@@ -197,7 +197,7 @@ function centerFields(init, { source } = {}) {
   [att, whole, larger].forEach((f) => suggest(f.el));
   const open = !!(init.attraction || init.whole);
   const el = h('details', { class: 'card', style: 'margin-top:1rem', open },
-    h('summary', { style: 'font-weight:700;color:var(--green);cursor:pointer;min-height:36px' }, 'Main attraction & expansion (optional)', source && h('span', { class: 'src' }, ' · suggested from ' + source)),
+    h('summary', { style: 'font-weight:700;color:var(--text);cursor:pointer;min-height:36px' }, 'Main attraction & expansion (optional)', source && h('span', { class: 'src' }, ' · suggested from ' + source)),
     h('p', { class: 'small muted' }, 'Name the specific thing at the center of this post and the whole it belongs to. Posts with the same center join one growing thread, shown only to people who follow you, the subject or the category.'),
     h('label', { for: att.id }, att.label), att.el, h('label', { for: whole.id }, whole.label), whole.el, h('label', { for: larger.id }, larger.label), larger.el, dl);
   return {

@@ -69,7 +69,7 @@ async function searchPage(params) {
   const q = params.query.q || '';
   const input = h('input', { type: 'search', value: q, placeholder: 'Search interests, topics, creators, content', 'aria-label': 'Search', maxlength: '80', autofocus: !q });
   const out = h('div');
-  view.append(h('h1', {}, 'Search'), h('form', { class: 'row', onsubmit: (e) => { e.preventDefault(); go('#/search?q=' + encodeURIComponent(input.value.trim())); } }, input, h('button', { class: 'btn gold', type: 'submit' }, 'Go')), out);
+  view.append(h('h1', {}, 'Search'), h('form', { class: 'row', onsubmit: (e) => { e.preventDefault(); go('#/search?q=' + encodeURIComponent(input.value.trim())); } }, input, h('button', { class: 'btn accent', type: 'submit' }, 'Go')), out);
   if (!q) return out.append(richEmpty({ art: 'search', title: 'Search for anything you care about', body: 'Search finds interests, topics, creators, communities, places and posts. It never adds anything to your feed — only a Follow tap does. Becka can use your searches to suggest things (you control that in Feed Control).',
     peek: h('div', { class: 'row wrap', style: 'justify-content:center' }, ['street photography', 'ramen', 'jazz', 'sourdough'].map((t) => h('a', { class: 'chip', href: '#/search?q=' + encodeURIComponent(t) }, t))),
     actions: [{ label: 'Browse by interest', href: '#/discover', kind: 'ghost' }] }));
@@ -142,7 +142,7 @@ async function profilePage(params) {
       tabs, content);
     content.style.marginTop = '.8rem';
     if (tab === 'interests') {
-      content.append(h('div', { class: 'row wrap' }, me.interests.length ? me.interests.map((c) => h('a', { class: 'chip gold', href: '#/cat/' + c.slug }, c.name)) : h('span', { class: 'muted' }, 'No interests picked yet — add them in Feed Control.')),
+      content.append(h('div', { class: 'row wrap' }, me.interests.length ? me.interests.map((c) => h('a', { class: 'chip accent', href: '#/cat/' + c.slug }, c.name)) : h('span', { class: 'muted' }, 'No interests picked yet — add them in Feed Control.')),
         h('p', { class: 'small' }, h('a', { href: '#/control' }, 'Add or remove interests in Feed Control →')),
         sectionHead('I post in'), h('div', { class: 'row wrap' }, me.postsIn.length ? me.postsIn.map((c) => h('span', { class: 'chip' }, c.name)) : h('span', { class: 'muted small' }, 'Nothing yet — posting in a category adds it.')));
     } else if (tab === 'following') {
@@ -155,7 +155,7 @@ async function profilePage(params) {
     } else if (tab === 'gallery') {
       const g = await api(`/users/${me.user.username}?captures=1`);
       content.append(h('p', { class: 'small muted' }, 'Everything you capture lands here — your living gallery.'));
-      content.append(g.posts.length ? galleryGrid(g.posts) : richEmpty({ art: 'gallery', title: 'No captures yet', body: 'Tap the gold Capture button on any screen to take or upload a photo or video. Subject, place and category are suggested for you — and you can change them.', peek: peekGallery(), actions: [{ label: 'Capture something', onclick: () => openCapture() }] }));
+      content.append(g.posts.length ? galleryGrid(g.posts) : richEmpty({ art: 'gallery', title: 'No captures yet', body: 'Tap the glowing Capture button on any screen to take or upload a photo or video. Subject, place and category are suggested for you — and you can change them.', peek: peekGallery(), actions: [{ label: 'Capture something', onclick: () => openCapture() }] }));
     } else {
       d.posts.forEach((p) => content.append(postCard(p)));
       if (!d.posts.length) content.append(richEmpty({ art: 'profile', title: 'You haven’t posted yet', body: 'Your posts and captures live here, and reach people who follow you, the subject or the category you tag.', actions: [{ label: 'Write a post', href: '#/compose' }, { label: 'Capture', onclick: () => openCapture(), kind: 'ghost' }] }));
@@ -173,7 +173,7 @@ function editProfile() {
     h('label', { class: 'row', style: 'font-weight:400' }, h('input', { type: 'radio', name: 'et', checked: type === 'person', onchange: () => (type = 'person') }), ' Person / creator'),
     h('label', { class: 'row', style: 'font-weight:400' }, h('input', { type: 'radio', name: 'et', checked: type === 'publisher', onchange: () => (type = 'publisher') }), ' Publisher'),
     err,
-    h('button', { class: 'btn gold block', style: 'margin-top:1rem', onclick: async (e) => { e.target.disabled = true; try { await api('/me', { method: 'PUT', body: { displayName: dn.value, bio: bio.value, accountType: type } }); m.close(); toast('Profile saved'); render(); } catch (er) { err.replaceChildren(errBox(er)); e.target.disabled = false; } } }, 'Save')));
+    h('button', { class: 'btn accent block', style: 'margin-top:1rem', onclick: async (e) => { e.target.disabled = true; try { await api('/me', { method: 'PUT', body: { displayName: dn.value, bio: bio.value, accountType: type } }); m.close(); toast('Profile saved'); render(); } catch (er) { err.replaceChildren(errBox(er)); e.target.disabled = false; } } }, 'Save')));
 }
 async function userPage(params) {
   const view = h('div', {}, loading());
@@ -233,7 +233,7 @@ async function centerPage(params) {
       h('p', { class: 'small muted' }, 'Following a place or attraction puts its posts in your feed — only after you tap Follow.'),
       h('div', { class: 'card small' }, h('b', {}, plural(d.total, 'capture/post')), ' around this center from you and the sources you follow. Every new capture of it widens this thread.',
         d.notFollowed > 0 && h('div', { class: 'muted', style: 'margin-top:.3rem' }, `${plural(d.notFollowed, 'more item')} here come from people, subjects or categories you don’t follow, so they stay out of your thread.`)),
-      d.children.length > 0 && [sectionHead('Inside this center'), h('div', { class: 'row wrap' }, d.children.map((c) => h('a', { class: 'chip gold', href: '#/center/' + c.id }, `${c.name} (${c.n})`)))],
+      d.children.length > 0 && [sectionHead('Inside this center'), h('div', { class: 'row wrap' }, d.children.map((c) => h('a', { class: 'chip accent', href: '#/center/' + c.id }, `${c.name} (${c.n})`)))],
       h('h3', { style: 'margin-top:1rem' }, 'Thread'));
     let firstUsed = false;
     await pagedList(view, async (b) => { if (!b && !firstUsed) { firstUsed = true; return d; } return api(`/centers/${params.id}?before=${b}`); }, (p) => postCard(p, { nested: true }), richEmpty({ art: 'center', title: 'Nothing from your followed sources here yet', body: 'A center is a main attraction plus the whole it belongs to. Every capture of it joins one growing thread — but only captures from you and the sources you follow show up here.', peek: peekCenter(), actions: [{ label: 'Capture this place', onclick: () => openCapture() }, { label: 'Find who to follow', href: '#/discover', kind: 'ghost' }] }));
@@ -309,7 +309,7 @@ async function notificationsPage() {
     const { notifications } = await api('/notifications');
     const text = (n) => ({ like: 'liked your post', comment: 'commented on your post', follow: 'started following you' }[n.type]);
     view.replaceChildren(h('h1', {}, 'Notifications'), h('p', { class: 'small' }, h('a', { href: '#/control' }, 'Choose which notifications you get →')),
-      notifications.length ? h('div', { class: 'list' }, notifications.map((n) => h('div', { class: 'item', style: n.read ? '' : 'border-color:var(--gold);background:#f7edc4' },
+      notifications.length ? h('div', { class: 'list' }, notifications.map((n) => h('div', { class: 'item', style: n.read ? '' : 'border-color:var(--accent);background:var(--plum-tint)' },
         h('div', { class: 'avatar' }, initial(n.actor.displayName)),
         h('div', { class: 'grow' }, h('a', { class: 't', href: '#/u/' + n.actor.username }, n.actor.displayName), ' ' + text(n), n.snippet && h('div', { class: 's' }, '“' + n.snippet + '”'), h('div', { class: 's' }, timeAgo(n.createdAt)))
         , n.postId && h('a', { class: 'btn small ghost', href: '#/post/' + n.postId }, 'View'))))

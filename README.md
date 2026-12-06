@@ -6,7 +6,25 @@ A personal feed that is *follow-built, never algorithmic*. Your home feed shows 
 subjects, communities and (optionally) whole categories **you** follow — newest first. No trending pile, no injected
 content, no fake activity, no seeded demo data: a brand-new install has zero users and zero posts.
 
-Brand: deep family green `#0b2e1f`, gold `#c9a227`, cream `#f5efe0`, Georgia serif headlines.
+Brand: "Midnight" — a dark, mysterious palette with Georgia serif headlines. All colours are CSS custom properties in `public/css/app.css` (`:root`); never hard-code a colour.
+
+| Variable | Value | Use |
+| --- | --- | --- |
+| `--bg` / `--bg-deep` | `#0a0710` / `#06040a` | page background / media wells |
+| `--surface` | `#130d1c` | cards, posts, inputs, sheets |
+| `--raised` | `#1d1429` | raised and hover surfaces, chips |
+| `--plum` (`--plum-tint`) | `#2f1a42` (`#20132d`) | filled controls, selected states |
+| `--accent` (`--accent-hi`) | `#b48ad6` (`#cdb0e6`) | amethyst: primary actions, links, focus |
+| `--on-accent` | `#1a0f26` | text on amethyst fills |
+| `--rose` (`--rose-hi`) | `#d98ca8` (`#eaa9c0`) | likes, badges, secondary accent |
+| `--text` / `--muted` | `#ece6f2` / `#a99bb8` | text |
+| `--line` (`--line-strong`) | `#2f2340` (`#4a395f`) | borders |
+| `--danger` | `#f2929c` | errors |
+| `--grad`, `--glow` | plum→amethyst gradient, soft amethyst glow | accents |
+
+Theme colour (`<meta theme-color>`, manifest `theme_color`/`background_color`, iOS status bar `black-translucent`, launch screens in `public/brand/splash/`) is the near-black plum `#0a0710`. Amethyst and rose are used sparingly, as glowing accents; a soft vignette and faint grain sit over the page.
+
+Use `.btn.accent` for the primary action (`.btn.gold` is a legacy alias). Text pairings meet WCAG AA. The logo is the original spiral remapped to amethyst/rose (`tools/make-brand-assets.py`); the retired gold artwork is kept, unused, in `public/brand/original/`.
 
 ## What's in the app
 

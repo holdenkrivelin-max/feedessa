@@ -54,7 +54,7 @@ async function onboardingPage(params) {
       const err = h('div');
       const count = h('div', { class: 'ob-count', 'aria-live': 'polite' });
       const hint = (n) => (n === 0 ? 'Tap anything that sparks your interest' : n < 3 ? 'Nice start — pick as many as you like' : n < 6 ? 'Great mix! Discovery will be well tuned for you' : 'Wide taste — we love it');
-      const cont = h('button', { class: 'btn gold grow lg', type: 'button' }, 'Continue');
+      const cont = h('button', { class: 'btn accent grow lg', type: 'button' }, 'Continue');
       const paintCount = () => { count.replaceChildren(h('b', {}, `${picked.size} of ${cats.length}`), ' ', h('span', {}, hint(picked.size))); count.classList.toggle('some', picked.size > 0); };
       const tiles = cats.map((c, i) => {
         const on = picked.has(c.id);
@@ -97,7 +97,7 @@ async function onboardingPage(params) {
         b.addEventListener('click', () => { const now = !posts.has(c.id); now ? posts.add(c.id) : posts.delete(c.id); b.classList.toggle('on', now); b.setAttribute('aria-pressed', String(now)); });
         return b;
       }));
-      const cont = h('button', { class: 'btn gold grow lg', type: 'button', onclick: async (e) => {
+      const cont = h('button', { class: 'btn accent grow lg', type: 'button', onclick: async (e) => {
         e.target.disabled = true;
         try { await api('/me', { method: 'PUT', body: { displayName: dn.value, bio: bio.value, accountType: type, postsIn: [...posts] } }); go('#/onboarding?step=3'); } catch (er) { err.replaceChildren(errBox(er)); e.target.disabled = false; }
       } }, 'Continue');
@@ -116,7 +116,7 @@ async function onboardingPage(params) {
       const drawTabs = () => tabs.replaceChildren(...(mine.length ? mine : cats).map((c) => h('button', { class: c.id === cur.id ? 'active' : '', role: 'tab', 'aria-selected': String(c.id === cur.id), onclick: () => { cur = c; drawTabs(); drawBody(); } }, catIcon(c.slug), c.name.split(' and ')[0])));
       async function drawBody() { body.replaceChildren(loading()); try { body.replaceChildren(await categoryBlocks(cur.slug, { onboarding: true })); } catch (e) { body.replaceChildren(errBox(e)); } }
       drawTabs(); drawBody();
-      const fin = h('button', { class: 'btn gold grow lg', type: 'button', onclick: async (e) => { e.target.disabled = true; try { await api('/me', { method: 'PUT', body: { onboarded: true } }); await refreshMe(); await celebrate(); go('#/'); } catch (er) { toast(er.message); e.target.disabled = false; } } }, 'Go to my feed');
+      const fin = h('button', { class: 'btn accent grow lg', type: 'button', onclick: async (e) => { e.target.disabled = true; try { await api('/me', { method: 'PUT', body: { onboarded: true } }); await refreshMe(); await celebrate(); go('#/'); } catch (er) { toast(er.message); e.target.disabled = false; } } }, 'Go to my feed');
       main.replaceChildren(obProgress(3),
         h('section', { class: 'ob-hero ob-hero-sm' }, h('h1', {}, 'Follow what you want to see'),
           h('p', { class: 'ob-lead' }, 'Find creators, publishers, subjects and communities inside your interests. ', h('b', {}, 'Only what you tap Follow on will appear in your feed.'), ' Nothing is followed for you.')),

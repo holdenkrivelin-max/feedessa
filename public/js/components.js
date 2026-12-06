@@ -65,7 +65,7 @@ function switchRow(label, desc, checked, onchange) {
 function followBtn(type, id, following, { label = 'Follow', onchange } = {}) {
   let state = following;
   const b = h('button', { class: 'btn small' });
-  const paint = () => { b.textContent = state ? 'Following ✓' : label; b.className = 'btn small ' + (state ? 'ghost' : 'gold'); b.setAttribute('aria-pressed', String(state)); };
+  const paint = () => { b.textContent = state ? 'Following ✓' : label; b.className = 'btn small ' + (state ? 'ghost' : 'accent'); b.setAttribute('aria-pressed', String(state)); };
   paint();
   b.addEventListener('click', async () => {
     b.disabled = true;
@@ -156,7 +156,7 @@ function postCard(p, { onRemove, nested = false } = {}) {
   if (p.body) card.append(h('div', { class: 'body' }, p.body));
   if (p.link) card.append(h('a', { class: 'linkcard', href: p.link, target: '_blank', rel: 'noopener noreferrer nofollow' }, h('b', {}, domainOf(p.link)), h('span', {}, p.link.length > 90 ? p.link.slice(0, 90) + '…' : p.link)));
   const m = mediaEl(p); if (m) card.append(m);
-  const tags = h('div', { class: 'tags' }, h('a', { class: 'chip gold', href: '#/cat/' + p.category.slug }, p.category.name));
+  const tags = h('div', { class: 'tags' }, h('a', { class: 'chip accent', href: '#/cat/' + p.category.slug }, p.category.name));
   if (p.subject) tags.append(h('span', { class: 'chip' }, '# ' + p.subject.name));
   if (p.community) tags.append(h('a', { class: 'chip', href: '#/c/' + p.community.id }, '◎ ' + p.community.name));
   if (p.place) tags.append(h('span', { class: 'chip place' }, '📍 ' + p.place.name));
@@ -210,7 +210,7 @@ function postCard(p, { onRemove, nested = false } = {}) {
         const r = await api(`/posts/${p.id}/comments`, { method: 'POST', body: { body: input.value } });
         listEl.querySelector('[data-empty]')?.remove(); listEl.append(commentEl(r.comment, p, cBtn)); input.value = ''; p.comments++; cBtn.lastChild.textContent = String(p.comments);
       } catch (er) { errEl.replaceChildren(errBox(er)); }
-    } }, input, h('button', { class: 'btn small gold', type: 'submit' }, 'Post'));
+    } }, input, h('button', { class: 'btn small accent', type: 'submit' }, 'Post'));
     try {
       const r = await api(`/posts/${p.id}/comments`);
       r.comments.forEach((c) => listEl.append(commentEl(c, p, cBtn)));
@@ -250,7 +250,7 @@ function centerBox(p, nested) {
           holder.replaceChildren(h('div', { class: 'related' },
             h('p', { class: 'small muted', style: 'margin:.2rem' }, 'Only from you and the sources you follow.'),
             r.posts.map((x) => postCard(x, { nested: true })),
-            h('a', { class: 'btn small gold', href: '#/center/' + (r.scope ? r.scope.id : c.id) }, 'Open the full thread →')));
+            h('a', { class: 'btn small accent', href: '#/center/' + (r.scope ? r.scope.id : c.id) }, 'Open the full thread →')));
         } catch (e) { holder.replaceChildren(errBox(e)); }
       });
       box.append(btn, holder);

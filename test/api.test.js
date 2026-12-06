@@ -112,8 +112,8 @@ async function signup(c, username) {
       assert.equal((await A.post('/api/subjects', { categorySlug: 'food', name: 'sourdough baking' })).status, 409);
       comm = (await B.post('/api/communities', { categorySlug: 'food', name: 'Home Bakers', description: 'bread' })).body.community; assert.ok(comm.id);
     });
-    const png = await sharp({ create: { width: 64, height: 48, channels: 3, background: '#c9a227' } }).png().toBuffer();
-    const jpgGps = await sharp({ create: { width: 200, height: 150, channels: 3, background: '#0b2e1f' } }).jpeg().withExif({ IFD3: { GPSLatitudeRef: 'N', GPSLatitude: '40/1 46/1 0/1', GPSLongitudeRef: 'W', GPSLongitude: '73/1 58/1 0/1' } }).toBuffer();
+    const png = await sharp({ create: { width: 64, height: 48, channels: 3, background: '#b48ad6' } }).png().toBuffer();
+    const jpgGps = await sharp({ create: { width: 200, height: 150, channels: 3, background: '#2f1a42' } }).jpeg().withExif({ IFD3: { GPSLatitudeRef: 'N', GPSLatitude: '40/1 46/1 0/1', GPSLongitudeRef: 'W', GPSLongitude: '73/1 58/1 0/1' } }).toBuffer();
     const postForm = (fields, file, name = 'p.png', type = 'image/png') => { const f = new FormData(); Object.entries(fields).forEach(([k, v]) => f.set(k, v)); if (file) f.set('media', new Blob([file], { type }), name); return f; };
     let p1, p2;
     await t('post text + image; link; validation', async () => {

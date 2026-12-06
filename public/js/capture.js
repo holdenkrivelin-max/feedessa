@@ -11,7 +11,7 @@ function openCapture() {
   const chooser = () => body.replaceChildren(
     art('camera', { compact: true }),
     h('p', { class: 'muted' }, 'Everything you take a picture of feeds the feed. Capture it, add a line if you like, and post — only people who follow you, the subject or the category will see it.'),
-    h('button', { class: 'btn gold block', onclick: () => cameraIn.click() }, '📷  Take a photo or video'),
+    h('button', { class: 'btn accent block', onclick: () => cameraIn.click() }, '📷  Take a photo or video'),
     h('button', { class: 'btn ghost block', style: 'margin-top:.6rem', onclick: () => uploadIn.click() }, 'Upload from my library'),
     h('p', { class: 'small muted' }, 'Location is read from the photo’s own GPS if it has one, or from your device only if you allow it. Location data is stripped from the saved file.'),
     cameraIn, uploadIn);
@@ -52,7 +52,7 @@ function openCapture() {
     const comSel = h('select', { id: 'cap-com' }, h('option', { value: '' }, 'No community'));
     const err = h('div');
     const center = centerFields(sg.center || {}, { source: sg.center && SRC[sg.center.source] });
-    const post = h('button', { class: 'btn gold block', style: 'margin-top:1rem;font-size:1.05rem', disabled: true }, 'Post');
+    const post = h('button', { class: 'btn accent block', style: 'margin-top:1rem;font-size:1.05rem', disabled: true }, 'Post');
     let cats = []; let subjectsByCat = {};
 
     const loadCat = async (slug) => {
@@ -140,7 +140,7 @@ async function openBecka() {
   };
   const suggCard = (s, onGone) => {
     const card = h('div', { class: 'sugg' });
-    const accept = h('button', { class: 'btn small gold' }, s.accept.label);
+    const accept = h('button', { class: 'btn small accent' }, s.accept.label);
     accept.addEventListener('click', () => act(s, s.accept, card, accept, onGone));
     const row = h('div', { class: 'row wrap' }, accept);
     if (s.alt) { const alt = h('button', { class: 'btn small ghost' }, s.alt.label); alt.addEventListener('click', () => act(s, s.alt, card, alt, onGone)); row.append(alt); }
@@ -167,7 +167,7 @@ async function openBecka() {
             askOut.replaceChildren(head, items.map((s) => suggCard(s, (c) => c.remove())));
           }
         } catch (er) { askOut.replaceChildren(errBox(er)); }
-      } }, h('label', { for: 'becka-ask' }, 'Ask Becka'), h('div', { class: 'row' }, askIn, h('button', { class: 'btn gold', type: 'submit' }, 'Ask')));
+      } }, h('label', { for: 'becka-ask' }, 'Ask Becka'), h('div', { class: 'row' }, askIn, h('button', { class: 'btn accent', type: 'submit' }, 'Ask')));
 
       const profileBox = h('div');
       if (data.profile && data.profile.length) {

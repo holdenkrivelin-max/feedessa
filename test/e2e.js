@@ -42,7 +42,7 @@ async function photo(name, c1, c2, label, withGps = false) {
     page.on('response', (r) => { if (r.status() >= 500) problems.push('http ' + r.status() + ' ' + r.url()); });
     return page;
   };
-  const shot = async (page, name) => { await page.waitForTimeout(250); await page.screenshot({ path: path.join(SHOTS, `${String(++step).padStart(2, '0')}-${name}.png`), fullPage: false }); };
+  const shot = async (page, name) => { await page.waitForTimeout(900); await page.screenshot({ path: path.join(SHOTS, `${String(++step).padStart(2, '0')}-${name}.png`), fullPage: false }); };
   const signUp = async (page, u) => {
     await page.goto('/'); await page.waitForSelector('.landing');
     await page.getByRole('tab', { name: 'Create account' }).click();
@@ -60,9 +60,9 @@ async function photo(name, c1, c2, label, withGps = false) {
     if (tweak) await tweak(page);
   };
   const FOOD = 'Food and hospitality', ENT = 'Entertainment and culture';
-  const jpgA = await photo('a.jpg', '#0b2e1f', '#c9a227', 'Sourdough');
-  const jpgCap1 = await photo('cap1.jpg', '#5a3e1b', '#c9a227', 'Duck Confit', true);
-  const jpgCap2 = await photo('cap2.jpg', '#7a2e1b', '#e0bb45', 'Tarte Tatin');
+  const jpgA = await photo('a.jpg', '#3b1f4f', '#b48ad6', 'Sourdough');
+  const jpgCap1 = await photo('cap1.jpg', '#4a2147', '#b48ad6', 'Duck Confit', true);
+  const jpgCap2 = await photo('cap2.jpg', '#3d4a73', '#d98ca8', 'Tarte Tatin');
 
   try {
     // ---------- landing ----------
