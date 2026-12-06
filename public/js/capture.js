@@ -9,6 +9,7 @@ function openCapture() {
   const onPick = (e) => { const f = e.target.files[0]; if (f) start(f); e.target.value = ''; };
   cameraIn.addEventListener('change', onPick); uploadIn.addEventListener('change', onPick);
   const chooser = () => body.replaceChildren(
+    art('camera', { compact: true }),
     h('p', { class: 'muted' }, 'Everything you take a picture of feeds the feed. Capture it, add a line if you like, and post — only people who follow you, the subject or the category will see it.'),
     h('button', { class: 'btn gold block', onclick: () => cameraIn.click() }, '📷  Take a photo or video'),
     h('button', { class: 'btn ghost block', style: 'margin-top:.6rem', onclick: () => uploadIn.click() }, 'Upload from my library'),
@@ -160,7 +161,7 @@ async function openBecka() {
         try {
           const r = await api('/becka/ask', { method: 'POST', body: { text: q } });
           const items = [...(r.interests || []), ...(r.suggestions || [])];
-          if (!items.length) askOut.replaceChildren(h('div', { class: 'empty small' }, 'I couldn’t find a real creator, subject, community or place matching that — I never invent them. Try another phrase?'));
+          if (!items.length) askOut.replaceChildren(richEmpty({ compact: true, art: 'becka', title: 'Nothing real matches that yet', body: 'I couldn’t find a real creator, subject, community or place for that — and I never invent them. Try another phrase?' }));
           else {
             const head = h('div', {}, h('p', { class: 'small muted' }, r.note || 'Suggestions only — nothing enters your feed unless you tap.'), r.expanded && r.expanded.length ? h('p', { class: 'src' }, 'Also looked for: ' + r.expanded.join(', ')) : null);
             askOut.replaceChildren(head, items.map((s) => suggCard(s, (c) => c.remove())));
@@ -180,9 +181,9 @@ async function openBecka() {
       } else profileBox.append(h('h3', { style: 'margin-top:1rem' }, 'What I know you like'), h('p', { class: 'small muted' }, 'I learn from your interests, searches, likes, saves, comments, captures and who you follow — and I always tell you why. Follow or search a few things and I’ll have a picture.'));
 
       const sugBox = h('div');
-      const gone = (card) => { card.remove(); if (!sugBox.querySelector('.sugg')) sugBox.append(h('div', { class: 'empty small' }, 'All caught up. I’ll suggest more as you follow things, search, like and capture.')); refreshBeckaBadge(); };
+      const gone = (card) => { card.remove(); if (!sugBox.querySelector('.sugg')) sugBox.append(richEmpty({ compact: true, art: 'becka', title: 'All caught up', body: 'I’ll suggest more as you follow things, search, like and capture.' })); refreshBeckaBadge(); };
       if (data.suggestions.length) data.suggestions.forEach((s) => sugBox.append(suggCard(s, gone)));
-      else sugBox.append(h('div', { class: 'empty small' }, h('h3', {}, 'Nothing to suggest right now'), h('p', {}, 'Tell me what you like in the box above, or follow a few things and I’ll have ideas.')));
+      else sugBox.append(richEmpty({ compact: true, art: 'becka', title: 'Nothing to suggest right now', body: 'Tell me what you like in the box above, or follow a few things and I’ll have ideas. I only ever propose — you decide.', steps: ['Search or follow something', 'Like and save what you enjoy', 'I’ll propose — with the reason'] }));
 
       body.replaceChildren(
         h('div', { class: 'row', style: 'margin-bottom:.8rem' }, h('div', { class: 'becka-av' }, 'B'), h('div', {}, h('b', {}, 'Hi, I’m Becka.'), h('div', { class: 'small muted' }, 'I only suggest, from what I know you like. Nothing changes unless you tap.'))),

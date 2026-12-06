@@ -18,7 +18,7 @@ function fullLogo() {
 function eonaFooter() {
   return h('footer', { class: 'footer' },
     h('div', {}, h('span', { class: 'eona' }, eonaFace(), 'Powered by Eona OS')),
-    h('div', { style: 'margin-top:.3rem' }, h('a', { href: '#/about' }, 'About Feedessa')));
+    h('div', { style: 'margin-top:.3rem' }, h('a', { href: '#/about' }, 'About Feedessa'), ' · ', h('a', { href: '#/tour' }, 'Tour')));
 }
 
 // Layout for signed-in, onboarded screens. Capture button lives in the bottom bar on every one of them.
@@ -51,6 +51,8 @@ async function refreshBeckaBadge() {
   } catch { /* ignore */ }
 }
 async function refreshMe() { F.me = await api('/me'); return F.me; }
+// For public screens (landing, tour, about): learn who is signed in without bouncing a signed-out visitor to #/auth.
+async function peekMe() { try { F.me = await api('/me', { quiet401: true }); } catch { F.me = null; } return F.me; }
 
 function loading() { return h('p', { class: 'center muted' }, h('span', { class: 'spin' }), ' Loading…'); }
 

@@ -18,10 +18,14 @@ async function discoverPage(params) {
       slug && h('p', { class: 'small' }, h('a', { href: '#/cat/' + slug }, 'Open the “' + d.category.name + '” page →')),
       sectionHead('Interests'),
       h('div', { class: 'catgrid' }, categories.filter((c) => !slug || c.slug === slug).map((c) => h('a', { class: 'catcard' + (c.picked ? ' on' : ''), href: '#/cat/' + c.slug }, c.name, h('span', { class: 'meta' }, `${plural(c.creators, 'creator')} · ${plural(c.subjects, 'subject')} · ${plural(c.communities, 'community', 'communities')}`)))),
-      sectionHead('Creators'), listOrEmpty(d.creators.map(userItem), 'No creators here yet.'),
-      sectionHead('Publishers'), listOrEmpty(d.publishers.map(userItem), 'No publishers here yet.'),
-      sectionHead('Subjects'), listOrEmpty(d.subjects.map((s) => subjectItem(s, { showCat: true })), 'No subjects yet. Open a category to create one.'),
-      sectionHead('Communities'), listOrEmpty(d.communities.map((c) => communityItem(c, { showCat: true })), 'No communities yet. Open a category to start one.'));
+      (!d.creators.length && !d.publishers.length && !d.subjects.length && !d.communities.length)
+        ? richEmpty({ art: 'discover', title: 'Discover starts with you', body: 'Feedessa is new and has no pre-made accounts, so there’s nothing to browse yet — and nothing fake pretending otherwise. Creators, subjects and communities appear here as real people join and post.',
+          steps: ['Open an interest above', 'Create the first subject or community there', 'Invite friends, post, and let others find you'],
+          actions: [{ label: 'Open an interest', href: '#/cat/' + ((categories.find((c) => c.picked) || categories[0]).slug) }, TOUR_LINK] })
+        : [sectionHead('Creators'), listOrEmpty(d.creators.map(userItem), 'No creators here yet.'),
+          sectionHead('Publishers'), listOrEmpty(d.publishers.map(userItem), 'No publishers here yet.'),
+          sectionHead('Subjects'), listOrEmpty(d.subjects.map((s) => subjectItem(s, { showCat: true })), 'No subjects yet. Open a category to create one.'),
+          sectionHead('Communities'), listOrEmpty(d.communities.map((c) => communityItem(c, { showCat: true })), 'No communities yet. Open a category to start one.')]);
   } catch (e) { view.replaceChildren(errBox(e)); }
 }
 
@@ -38,7 +42,7 @@ async function categoryPage(params) {
       blocks,
       sectionHead('Recent posts here', h('span', { class: 'small muted' }, 'newest first · not in your feed unless you follow')));
     const list = h('div'); view.append(list);
-    if (!d.posts.length) list.append(h('div', { class: 'empty small' }, 'No posts in this category yet.'));
+    if (!d.posts.length) list.append(richEmpty({ compact: true, art: 'feed', title: 'No posts here yet', body: 'Be the first to post in this category — or follow it above and its posts will show up in your feed as soon as anyone writes one.', actions: [{ label: 'Write a post', href: '#/compose' }] }));
     d.posts.forEach((p) => list.append(postCard(p)));
     view.append(h('p', { class: 'small' }, h('a', { href: '#/control' }, d.category.hidden ? 'This category is hidden in your Feed Control.' : 'Hide this category from your feed →')));
   } catch (e) { view.replaceChildren(errBox(e)); }
@@ -54,7 +58,7 @@ async function communityPage(params) {
       h('p', { class: 'muted' }, c.categoryName + ' · ' + plural(c.followers, 'follower')), c.description && h('p', {}, c.description),
       h('div', { class: 'row' }, followBtn('community', c.id, c.following), h('a', { class: 'btn small ghost', href: '#/compose' }, 'Post')),
       DISCOVER_NOTE('Following a community is what brings its posts into your feed.'), h('h3', { style: 'margin-top:1rem' }, 'Posts'));
-    await pagedList(view, (b) => api(`/communities/${c.id}` + (b ? '?before=' + b : '')), (p) => postCard(p), h('div', { class: 'empty small' }, 'No posts in this community yet.'));
+    await pagedList(view, (b) => api(`/communities/${c.id}` + (b ? '?before=' + b : '')), (p) => postCard(p), richEmpty({ compact: true, art: 'people', title: 'No posts in this community yet', body: 'Follow it to bring its posts into your feed, or start the conversation.', actions: [{ label: 'Write a post', href: '#/compose' }] }));
   } catch (e) { view.replaceChildren(errBox(e)); }
 }
 
@@ -66,13 +70,15 @@ async function searchPage(params) {
   const input = h('input', { type: 'search', value: q, placeholder: 'Search interests, topics, creators, content', 'aria-label': 'Search', maxlength: '80', autofocus: !q });
   const out = h('div');
   view.append(h('h1', {}, 'Search'), h('form', { class: 'row', onsubmit: (e) => { e.preventDefault(); go('#/search?q=' + encodeURIComponent(input.value.trim())); } }, input, h('button', { class: 'btn gold', type: 'submit' }, 'Go')), out);
-  if (!q) return out.append(h('p', { class: 'muted small' }, 'Search finds things; it never adds them to your feed.'));
+  if (!q) return out.append(richEmpty({ art: 'search', title: 'Search for anything you care about', body: 'Search finds interests, topics, creators, communities, places and posts. It never adds anything to your feed — only a Follow tap does. Becka can use your searches to suggest things (you control that in Feed Control).',
+    peek: h('div', { class: 'row wrap', style: 'justify-content:center' }, ['street photography', 'ramen', 'jazz', 'sourdough'].map((t) => h('a', { class: 'chip', href: '#/search?q=' + encodeURIComponent(t) }, t))),
+    actions: [{ label: 'Browse by interest', href: '#/discover', kind: 'ghost' }] }));
   out.append(loading());
   try {
     const r = await api('/search?q=' + encodeURIComponent(q));
     const none = !r.interests.length && !r.creators.length && !r.publishers.length && !r.subjects.length && !r.communities.length && !r.posts.length;
     out.replaceChildren(
-      none && h('div', { class: 'empty' }, h('h3', {}, 'No results'), h('p', {}, `Nothing matches “${q}” yet.`)),
+      none && richEmpty({ art: 'search', title: 'No results', body: `Nothing matches “${q}” yet. Feedessa only shows what real people have posted, so a quiet search is an honest one — try another word, or be the first to post about it.`, actions: [{ label: 'Browse interests', href: '#/discover' }, { label: 'Write a post', href: '#/compose', kind: 'ghost' }] }),
       r.interests.length > 0 && [sectionHead('Interests'), h('div', { class: 'list' }, r.interests.map((c) => h('div', { class: 'item' }, h('a', { class: 't grow', href: '#/cat/' + c.slug }, c.name), followBtn('category', c.id, c.following, { label: 'Follow category' }))))],
       r.subjects.length > 0 && [sectionHead('Topics (subjects)'), h('div', { class: 'list' }, r.subjects.map((s) => subjectItem(s, { showCat: true })))],
       r.communities.length > 0 && [sectionHead('Communities'), h('div', { class: 'list' }, r.communities.map((c) => communityItem(c, { showCat: true })))],
@@ -99,7 +105,7 @@ async function followingPage() {
     const total = d.creators.length + d.publishers.length + d.subjects.length + d.communities.length + d.categories.length + d.centers.length;
     view.replaceChildren(h('p', { class: 'small' }, h('a', { href: '#/profile' }, '← Profile')), h('h1', {}, 'Following'),
       h('p', { class: 'muted' }, 'Everything that can reach your feed, in one place. Unfollow anything with one tap.'),
-      !total && h('div', { class: 'empty' }, h('h3', {}, 'You aren’t following anything'), h('p', {}, 'Your feed only shows what you follow.'), h('a', { class: 'btn gold', href: '#/discover' }, 'Discover')),
+      !total && richEmpty({ art: 'people', title: 'You aren’t following anything', body: 'This is your control room: every creator, subject, community, category and place that can reach your feed will be listed here, each with a one-tap Unfollow.', steps: ['Find something in Discover or Search', 'Tap Follow', 'It appears here — and in your feed'], actions: [{ label: 'Discover', href: '#/discover' }, TOUR_LINK] }),
       d.creators.length > 0 && [sectionHead(`Creators (${d.creators.length})`), h('div', { class: 'list' }, d.creators.map((u) => row('user', u.id, u.displayName, `@${u.username} · ${last(u)}`, '#/u/' + u.username)))],
       d.publishers.length > 0 && [sectionHead(`Publishers (${d.publishers.length})`), h('div', { class: 'list' }, d.publishers.map((u) => row('user', u.id, u.displayName, `@${u.username} · ${last(u)}`, '#/u/' + u.username)))],
       d.subjects.length > 0 && [sectionHead(`Subjects (${d.subjects.length})`), h('div', { class: 'list' }, d.subjects.map((s) => row('subject', s.id, s.name, `${s.categoryName} · ${last(s)}`)))],
@@ -131,28 +137,28 @@ async function profilePage(params) {
         h('div', { class: 'grow' }, h('h1', { style: 'margin:0' }, me.user.displayName), h('div', { class: 'muted' }, '@' + me.user.username + (me.user.accountType === 'publisher' ? ' · Publisher' : '')))),
       me.user.bio && h('p', {}, me.user.bio),
       h('div', { class: 'row card', style: 'margin:.8rem 0' }, h('div', { class: 'stat' }, h('b', {}, String(d.stats.posts)), h('span', {}, 'posts')), h('div', { class: 'stat' }, h('b', {}, String(d.stats.captures)), h('span', {}, 'captures')), h('div', { class: 'stat' }, h('b', {}, String(me.followers)), h('span', {}, 'followers')), h('div', { class: 'stat' }, h('b', {}, String(Object.values(me.followCounts.reduce((a, c) => ({ ...a, [c.type]: c.n }), {})).reduce((a, b) => a + b, 0))), h('span', {}, 'following'))),
-      h('div', { class: 'row wrap' }, h('button', { class: 'btn small', onclick: () => editProfile() }, 'Edit profile'), h('a', { class: 'btn small ghost', href: '#/control' }, 'Feed Control'), h('a', { class: 'btn small ghost', href: '#/following' }, 'Manage following'),
+      h('div', { class: 'row wrap' }, h('button', { class: 'btn small', onclick: () => editProfile() }, 'Edit profile'), h('a', { class: 'btn small ghost', href: '#/control' }, 'Feed Control'), h('a', { class: 'btn small ghost', href: '#/following' }, 'Manage following'), h('a', { class: 'btn small ghost', href: '#/tour' }, 'Take the tour'),
         h('button', { class: 'btn small danger', onclick: async () => { await api('/auth/signout', { method: 'POST' }); F.me = null; go('#/auth'); } }, 'Sign out')),
       tabs, content);
     content.style.marginTop = '.8rem';
     if (tab === 'interests') {
-      content.append(h('div', { class: 'row wrap' }, me.interests.length ? me.interests.map((c) => h('a', { class: 'chip gold', href: '#/cat/' + c.slug }, c.name)) : h('span', { class: 'muted' }, 'No interests picked.')),
+      content.append(h('div', { class: 'row wrap' }, me.interests.length ? me.interests.map((c) => h('a', { class: 'chip gold', href: '#/cat/' + c.slug }, c.name)) : h('span', { class: 'muted' }, 'No interests picked yet — add them in Feed Control.')),
         h('p', { class: 'small' }, h('a', { href: '#/control' }, 'Add or remove interests in Feed Control →')),
         sectionHead('I post in'), h('div', { class: 'row wrap' }, me.postsIn.length ? me.postsIn.map((c) => h('span', { class: 'chip' }, c.name)) : h('span', { class: 'muted small' }, 'Nothing yet — posting in a category adds it.')));
     } else if (tab === 'following') {
       const f = await api('/following');
-      content.append(sectionHead('Followed creators & publishers'), listOrEmpty([...f.creators, ...f.publishers].map(userItem), 'You don’t follow any creators yet.'), h('a', { class: 'btn ghost block', style: 'margin-top:.8rem', href: '#/following' }, 'Manage everything I follow'));
+      content.append(sectionHead('Followed creators & publishers'), ([...f.creators, ...f.publishers].length ? listOrEmpty([...f.creators, ...f.publishers].map(userItem), '') : richEmpty({ compact: true, art: 'people', title: 'No creators followed yet', body: 'Creators and publishers you follow appear here. Their posts — and only theirs — join your feed.', actions: [{ label: 'Discover', href: '#/discover' }] })), h('a', { class: 'btn ghost block', style: 'margin-top:.8rem', href: '#/following' }, 'Manage everything I follow'));
     } else if (tab === 'saved') {
       const r = await api('/saved');
-      if (!r.posts.length) content.append(h('div', { class: 'empty' }, h('h3', {}, 'Nothing saved yet'), h('p', {}, 'Tap Save on any post to keep it here.')));
+      if (!r.posts.length) content.append(richEmpty({ art: 'bookmark', title: 'Nothing saved yet', body: 'Tap Save on any post to keep it here — your private shelf of things worth coming back to. Saving never changes your feed.', actions: [{ label: 'Go to my feed', href: '#/' }, { label: 'Discover', href: '#/discover', kind: 'ghost' }] }));
       r.posts.forEach((p) => content.append(postCard(p, { onRemove: () => {} })));
     } else if (tab === 'gallery') {
       const g = await api(`/users/${me.user.username}?captures=1`);
       content.append(h('p', { class: 'small muted' }, 'Everything you capture lands here — your living gallery.'));
-      content.append(g.posts.length ? galleryGrid(g.posts) : h('div', { class: 'empty' }, h('h3', {}, 'No captures yet'), h('p', {}, 'Tap the gold Capture button to take or upload a photo or video.')));
+      content.append(g.posts.length ? galleryGrid(g.posts) : richEmpty({ art: 'gallery', title: 'No captures yet', body: 'Tap the gold Capture button on any screen to take or upload a photo or video. Subject, place and category are suggested for you — and you can change them.', peek: peekGallery(), actions: [{ label: 'Capture something', onclick: () => openCapture() }] }));
     } else {
       d.posts.forEach((p) => content.append(postCard(p)));
-      if (!d.posts.length) content.append(h('div', { class: 'empty' }, 'You haven’t posted yet.'));
+      if (!d.posts.length) content.append(richEmpty({ art: 'profile', title: 'You haven’t posted yet', body: 'Your posts and captures live here, and reach people who follow you, the subject or the category you tag.', actions: [{ label: 'Write a post', href: '#/compose' }, { label: 'Capture', onclick: () => openCapture(), kind: 'ghost' }] }));
     }
   } catch (e) { view.replaceChildren(errBox(e)); }
 }
@@ -182,10 +188,10 @@ async function userPage(params) {
       content.replaceChildren(loading());
       if (tab === 'gallery') {
         const g = await api(`/users/${u.username}?captures=1`);
-        content.replaceChildren(g.posts.length ? galleryGrid(g.posts) : h('div', { class: 'empty small' }, 'No captures yet.'));
+        content.replaceChildren(g.posts.length ? galleryGrid(g.posts) : richEmpty({ compact: true, art: 'gallery', title: 'No captures yet', body: 'Their captures will appear here.' }));
       } else {
         const holder = h('div'); content.replaceChildren(holder);
-        await pagedList(holder, (b) => api(`/users/${u.username}` + (b ? '?before=' + b : '')), (p) => postCard(p), h('div', { class: 'empty small' }, 'No posts yet.'));
+        await pagedList(holder, (b) => api(`/users/${u.username}` + (b ? '?before=' + b : '')), (p) => postCard(p), richEmpty({ compact: true, art: 'feed', title: 'No posts yet', body: 'Follow them and their posts will join your feed the moment they write one.' }));
       }
     };
     const tabs = h('div', { class: 'tabs' });
@@ -230,7 +236,7 @@ async function centerPage(params) {
       d.children.length > 0 && [sectionHead('Inside this center'), h('div', { class: 'row wrap' }, d.children.map((c) => h('a', { class: 'chip gold', href: '#/center/' + c.id }, `${c.name} (${c.n})`)))],
       h('h3', { style: 'margin-top:1rem' }, 'Thread'));
     let firstUsed = false;
-    await pagedList(view, async (b) => { if (!b && !firstUsed) { firstUsed = true; return d; } return api(`/centers/${params.id}?before=${b}`); }, (p) => postCard(p, { nested: true }), h('div', { class: 'empty small' }, 'Nothing from your followed sources here yet.'));
+    await pagedList(view, async (b) => { if (!b && !firstUsed) { firstUsed = true; return d; } return api(`/centers/${params.id}?before=${b}`); }, (p) => postCard(p, { nested: true }), richEmpty({ art: 'center', title: 'Nothing from your followed sources here yet', body: 'A center is a main attraction plus the whole it belongs to. Every capture of it joins one growing thread — but only captures from you and the sources you follow show up here.', peek: peekCenter(), actions: [{ label: 'Capture this place', onclick: () => openCapture() }, { label: 'Find who to follow', href: '#/discover', kind: 'ghost' }] }));
   } catch (e) { view.replaceChildren(errBox(e)); }
 }
 
@@ -307,7 +313,7 @@ async function notificationsPage() {
         h('div', { class: 'avatar' }, initial(n.actor.displayName)),
         h('div', { class: 'grow' }, h('a', { class: 't', href: '#/u/' + n.actor.username }, n.actor.displayName), ' ' + text(n), n.snippet && h('div', { class: 's' }, '“' + n.snippet + '”'), h('div', { class: 's' }, timeAgo(n.createdAt)))
         , n.postId && h('a', { class: 'btn small ghost', href: '#/post/' + n.postId }, 'View'))))
-        : h('div', { class: 'empty' }, h('h3', {}, 'Nothing yet'), h('p', {}, 'You’ll see likes, comments and new followers here.')));
+        : richEmpty({ art: 'bell', title: 'Nothing yet', body: 'You’ll see likes, comments and new followers here — only the kinds you switch on in Feed Control. No nudges, no “you might like”.', actions: [{ label: 'Choose notifications', href: '#/control', kind: 'ghost' }] }));
     await api('/notifications/read', { method: 'POST' });
     F.me.unread = 0; $('#bell-badge')?.classList.add('hidden');
   } catch (e) { view.replaceChildren(errBox(e)); }
@@ -317,6 +323,6 @@ function aboutPage() {
   const body = [h('h1', {}, 'About Feedessa'), h('p', { class: 'tagline' }, 'Your Interests. Your Feed.'),
     h('p', {}, 'Feedessa is a personal feed built only from what you choose to follow. There is no algorithm deciding what you see, no trending pile, and no fake activity. Your feed is newest-first, from creators, publishers, subjects, communities and categories you follow — and nothing else.'),
     h('div', { class: 'card' }, h('b', {}, 'Our promises'), h('ul', {}, h('li', {}, 'Nothing enters your feed unless you follow its source.'), h('li', {}, 'Every control — interests, hidden topics, sources, notifications — is yours and reversible.'), h('li', {}, 'Becka, your helper, only proposes. She changes nothing without your tap.'), h('li', {}, 'Everything you capture feeds the feed — only for people who follow you, the subject or the category.'), h('li', {}, 'Photo locations are stripped from uploads; coordinates are only saved if you choose.'))),
-    h('p', { class: 'center muted small', style: 'margin-top:1.4rem' }, h('span', { class: 'eona' }, eonaFace(), 'Powered by Eona OS'))];
+    h('p', { class: 'center' }, h('a', { class: 'btn ghost', href: '#/tour' }, 'Take the guided tour')), h('p', { class: 'center muted small', style: 'margin-top:1.4rem' }, h('span', { class: 'eona' }, eonaFace(), 'Powered by Eona OS'))];
   if (F.me && F.me.onboarded) shell(h('div', {}, body), 'profile'); else mount(h('div', { class: 'shell' }, h('header', { class: 'topbar' }, h('a', { class: 'brand', href: '#/' }, brandMark(), h('span', { class: 'brand-name' }, 'Feedessa'))), h('main', {}, body, h('a', { class: 'btn', href: '#/' }, 'Back'))));
 }

@@ -7,7 +7,8 @@ function needAuth(handler) {
     return handler(params);
   };
 }
-route('/auth', async () => { if (F.me) { return go(F.me.onboarded ? '#/' : '#/onboarding'); } authPage(); });
+route('/auth', async (p) => { if (F.me) { return go(F.me.onboarded ? '#/' : '#/onboarding'); } authPage(p); });
+route('/tour', tourPage);
 route('/onboarding', async (p) => { if (!F.me) { try { await refreshMe(); } catch { return go('#/auth'); } } if (F.me.onboarded && !p.query.redo) return go('#/'); onboardingPage(p); });
 route('/', needAuth(() => feedPage()));
 route('/compose', needAuth(() => composePage()));
@@ -23,11 +24,11 @@ route('/center/:id', needAuth(centerPage));
 route('/post/:id', needAuth(postPage));
 route('/control', needAuth(() => controlPage()));
 route('/notifications', needAuth(() => notificationsPage()));
-route('/about', async () => { if (!F.me) { try { await refreshMe(); } catch { /* signed out */ } } aboutPage(); });
+route('/about', async () => { if (!F.me) await peekMe(); aboutPage(); });
 
 (async function boot() {
-  try { await refreshMe(); } catch { F.me = null; }
-  if (!F.me && !(location.hash || '').startsWith('#/about') && location.hash !== '#/auth') { location.hash = '#/auth'; return; }
+  await peekMe();
+  if (!F.me && !/^#\/(about|tour|auth)/.test(location.hash || '')) { location.hash = '#/auth'; return; }
   render();
 })();
 

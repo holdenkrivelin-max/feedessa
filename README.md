@@ -18,6 +18,17 @@ Brand: deep family green `#0b2e1f`, gold `#c9a227`, cream `#f5efe0`, Georgia ser
 | 4 Capture | Capture button on every screen (camera or upload), auto-tags (place from photo GPS / device location + OpenStreetMap Nominatim, category/subject from place type, your note and your history; optional vision API), edit before posting, posts in one tap, lands in your profile gallery |
 | 5 Expansion | Each post/capture has a **center** (main attraction + the whole it belongs to, up to 3 levels). Posts sharing a center/whole join an expanding thread (“N related captures at …”). Related items are shown only from you + sources you follow |
 
+## The app sells itself (no demo data)
+
+The value of Feedessa is shown *inside* the app, with zero users and zero database rows:
+
+- **Landing** (`public/js/landing.js`): problem → promise → features, an interactive "follow six sample sources" preview, and the real sign-in / create-account form.
+- **Guided tour** (`#/tour`, also linked from Profile, About and the footer): 10 illustrated steps plus a finish screen. Works signed out and signed in.
+- **Rich empty states** (`public/js/showcase.js`) on every screen: feed, Discover, Search, Following, Profile, Saved, Gallery, expansion, Becka, notifications, Capture.
+- **Onboarding** (`public/js/onboarding.js`): welcome, 10 icon tiles, creator profile, follow suggestions, progress stepper.
+
+Hard rule: every sample is rendered by the client, wrapped in a visible **Preview** label, uses role names ("A baker") and never touches the database or API.
+
 ## Run locally
 
 ```bash

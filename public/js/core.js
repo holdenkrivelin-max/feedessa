@@ -60,7 +60,7 @@ function eonaFace() {
   return s;
 }
 
-async function api(path, { method = 'GET', body, form } = {}) {
+async function api(path, { method = 'GET', body, form, quiet401 = false } = {}) {
   const opt = { method, headers: {}, credentials: 'same-origin' };
   if (form) opt.body = form;
   else if (body !== undefined) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
@@ -68,7 +68,7 @@ async function api(path, { method = 'GET', body, form } = {}) {
   try { res = await fetch('/api' + path, opt); } catch { throw new Error('Network error — check your connection.'); }
   let data = null;
   try { data = await res.json(); } catch { /* empty */ }
-  if (res.status === 401 && !path.startsWith('/auth/')) { F.me = null; go('#/auth'); throw new Error('Please sign in.'); }
+  if (res.status === 401 && !path.startsWith('/auth/') && !quiet401) { F.me = null; go('#/auth'); throw new Error('Please sign in.'); }
   if (!res.ok) throw new Error((data && data.error) || `Request failed (${res.status})`);
   return data;
 }

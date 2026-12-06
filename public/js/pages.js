@@ -2,8 +2,9 @@
 // ---- Auth, onboarding, feed, compose ----
 
 // ===== Auth (landing) =====
-function authPage() {
-  let mode = 'signin';
+function authPage(params) {
+  const q = (params && params.query) || {};
+  let mode = q.join === 'signin' ? 'signin' : 'signup';
   const errSlot = h('div');
   const panel = h('div', { class: 'card' });
   function draw() {
@@ -36,81 +37,12 @@ function authPage() {
     panel.replaceChildren(tabs, form, errSlot);
   }
   draw();
-  mount(h('div', { class: 'landing' }, h('div', { class: 'inner' },
-    fullLogo(),
-    h('h1', { class: 'tagline', style: 'color:var(--gold);font-size:1.2rem;font-weight:400' }, 'Your Interests. Your Feed.'),
-    panel,
-    h('p', { class: 'center small', style: 'color:#b9c7bd;margin-top:1.2rem' }, 'A feed built only from what you follow. No algorithm. No trending pile. No fake activity.'),
-    h('p', { class: 'center small', style: 'color:#8aa08f' }, h('span', { class: 'eona' }, eonaFace(), 'Powered by Eona OS')))));
+  // The landing story + illustrated previews live in landing.js; the real form (above) stays here.
+  mountLanding(panel, { setMode: (m) => { mode = m; draw(); }, join: q.join });
 }
 
 // ===== Onboarding =====
-async function onboardingPage(params) {
-  const step = Number(params.query.step || 1);
-  mount(h('div', { class: 'shell' }, h('header', { class: 'topbar' }, h('div', { class: 'brand' }, brandMark(), h('span', { class: 'brand-name' }, 'Feedessa'))), h('main', {}, loading())));
-  const main = $('main');
-  const stepsBar = (n) => h('div', { class: 'steps', 'aria-label': `Step ${n} of 3` }, [1, 2, 3].map((i) => h('i', { class: i <= n ? 'on' : '' })));
-  try {
-    const cats = (await api('/categories')).categories;
-    if (step === 1) {
-      const picked = new Set(cats.filter((c) => c.picked).map((c) => c.id));
-      const err = h('div');
-      const grid = h('div', { class: 'catgrid' });
-      const draw = () => grid.replaceChildren(...cats.map((c) => {
-        const on = picked.has(c.id);
-        return h('button', { class: 'catcard' + (on ? ' on' : ''), 'aria-pressed': String(on), type: 'button', onclick: () => { on ? picked.delete(c.id) : picked.add(c.id); draw(); } }, c.name, on && h('span', { class: 'tick' }, '✓'));
-      }));
-      draw();
-      main.replaceChildren(stepsBar(1), h('h1', {}, `Welcome, ${F.me.user.displayName}`), h('p', { class: 'tagline' }, 'Your Interests. Your Feed.'),
-        h('p', {}, 'Pick the interests that matter to you. Picking only tells Feedessa where to show you creators and subjects to browse — ', h('b', {}, 'it never fills your feed.'), ' Your feed shows only what you choose to follow.'),
-        grid, err,
-        h('button', { class: 'btn gold block', style: 'margin-top:1rem', onclick: async (e) => {
-          if (!picked.size) { err.replaceChildren(errBox(new Error('Pick at least one interest to continue.'))); return; }
-          e.target.disabled = true;
-          try { await api('/me', { method: 'PUT', body: { interests: [...picked] } }); go('#/onboarding?step=2'); } catch (er) { err.replaceChildren(errBox(er)); e.target.disabled = false; }
-        } }, 'Continue'));
-    } else if (step === 2) {
-      const me = F.me;
-      const posts = new Set(me.postsIn.map((c) => c.id));
-      const err = h('div');
-      const dn = h('input', { id: 'dn', value: me.user.displayName, maxlength: '50' });
-      const bio = h('textarea', { id: 'bio', maxlength: '280', placeholder: 'A line about you (optional)', style: 'min-height:70px' }, me.user.bio || '');
-      let type = me.user.accountType;
-      const typeBox = h('div');
-      const drawType = () => typeBox.replaceChildren(
-        h('label', { class: 'row', style: 'font-weight:400;margin:.4rem 0' }, h('input', { type: 'radio', name: 'atype', checked: type === 'person', onchange: () => (type = 'person') }), ' I’m a person / creator'),
-        h('label', { class: 'row', style: 'font-weight:400;margin:.4rem 0' }, h('input', { type: 'radio', name: 'atype', checked: type === 'publisher', onchange: () => (type = 'publisher') }), ' I’m a publisher (news outlet, brand, venue…)'));
-      drawType();
-      const grid = h('div', { class: 'row wrap' });
-      const draw = () => grid.replaceChildren(...cats.map((c) => h('button', { type: 'button', class: 'chip' + (posts.has(c.id) ? ' on' : ''), 'aria-pressed': String(posts.has(c.id)), onclick: () => { posts.has(c.id) ? posts.delete(c.id) : posts.add(c.id); draw(); } }, c.name)));
-      draw();
-      main.replaceChildren(stepsBar(2), h('h1', {}, 'Your creator profile'), h('p', {}, 'Optional. If you post, tell people which categories you post in so they can find and follow you there.'),
-        h('label', { for: 'dn' }, 'Display name'), dn, h('label', { for: 'bio' }, 'Bio'), bio, h('label', {}, 'Account type'), typeBox,
-        h('label', {}, 'I post in (optional)'), grid, err,
-        h('div', { class: 'row', style: 'margin-top:1.2rem' },
-          h('button', { class: 'btn ghost', onclick: () => go('#/onboarding?step=1') }, 'Back'),
-          h('button', { class: 'btn gold grow', onclick: async (e) => {
-            e.target.disabled = true;
-            try { await api('/me', { method: 'PUT', body: { displayName: dn.value, bio: bio.value, accountType: type, postsIn: [...posts] } }); go('#/onboarding?step=3'); } catch (er) { err.replaceChildren(errBox(er)); e.target.disabled = false; }
-          } }, 'Continue')));
-    } else {
-      const mine = cats.filter((c) => c.picked);
-      let cur = mine[0] || cats[0];
-      const body = h('div');
-      const tabs = h('div', { class: 'tabs' });
-      const drawTabs = () => tabs.replaceChildren(...(mine.length ? mine : cats).map((c) => h('button', { class: c.id === cur.id ? 'active' : '', onclick: () => { cur = c; drawTabs(); drawBody(); } }, c.name.split(' and ')[0])));
-      async function drawBody() { body.replaceChildren(loading()); try { body.replaceChildren(await categoryBlocks(cur.slug, { onboarding: true })); } catch (e) { body.replaceChildren(errBox(e)); } }
-      drawTabs(); drawBody();
-      main.replaceChildren(stepsBar(3), h('h1', {}, 'Follow what you want to see'),
-        h('p', {}, 'Find creators, publishers, subjects and communities inside your interests. ', h('b', {}, 'Only what you tap Follow on will appear in your feed.'), ' Nothing is followed for you.'),
-        h('div', { class: 'note' }, 'Fresh app, fresh start: Feedessa has no pre-made accounts or posts. If a list is empty, you can be the first — create a subject or community, or invite friends to join and post.'),
-        tabs, body,
-        h('div', { class: 'row', style: 'margin-top:1.2rem' },
-          h('button', { class: 'btn ghost', onclick: () => go('#/onboarding?step=2') }, 'Back'),
-          h('button', { class: 'btn gold grow', onclick: async (e) => { e.target.disabled = true; try { await api('/me', { method: 'PUT', body: { onboarded: true } }); await refreshMe(); go('#/'); } catch (er) { toast(er.message); e.target.disabled = false; } } }, 'Go to my feed')));
-    }
-  } catch (e) { main.replaceChildren(errBox(e)); }
-}
+// The three onboarding steps (welcome + interests, creator profile, follow suggestions) live in onboarding.js.
 
 // Category blocks: whole-category follow (explicit), creators, publishers, subjects, communities (+ create).
 async function categoryBlocks(slug, { onboarding = false } = {}) {
@@ -123,8 +55,10 @@ async function categoryBlocks(slug, { onboarding = false } = {}) {
   root.append(
     h('div', { class: 'card' },
       h('div', { class: 'spread' }, h('div', {}, h('b', {}, 'Follow the whole category'), h('div', { class: 'small muted' }, 'Shows every post anyone tags “' + catName + '” in your feed — a broad firehose of your own choosing. Off by default.')), followBtn('category', d.category.id, d.category.following))),
-    sectionHead('Creators'), listOrEmpty(d.creators.map(userItem), 'No creators have said they post here yet. Invite people — or post here yourself and others can find you.'),
-    sectionHead('Publishers'), listOrEmpty(d.publishers.map(userItem), 'No publishers here yet.'),
+    (!d.creators.length && !d.publishers.length)
+      ? [sectionHead('Creators & publishers'), richEmpty({ compact: true, art: 'people', title: 'No creators here yet', body: 'Feedessa is brand new and has no pre-made accounts. Invite friends — or post here yourself and others can find and follow you.' })]
+      : [sectionHead('Creators'), listOrEmpty(d.creators.map(userItem), 'No creators have said they post here yet.'),
+        sectionHead('Publishers'), listOrEmpty(d.publishers.map(userItem), 'No publishers here yet.')],
     sectionHead('Subjects', h('button', { class: 'link', onclick: () => createDialog('subject', d.category.slug, () => refreshBlocks()) }, '+ New subject')),
     listOrEmpty(d.subjects.map((s) => subjectItem(s)), 'No subjects yet — create the first one.'),
     sectionHead('Communities', h('button', { class: 'link', onclick: () => createDialog('community', d.category.slug, () => refreshBlocks()) }, '+ New community')),
@@ -175,15 +109,20 @@ async function feedPage() {
 }
 async function emptyFeed(totalFollows, filtered) {
   if (totalFollows > 0) {
-    return h('div', { class: 'empty' }, h('h3', {}, filtered ? 'Everything is filtered out' : 'Nothing here yet'),
-      h('p', {}, filtered ? 'Your Feed Control is hiding all posts from your followed sources.' : 'The sources you follow haven’t posted yet. New posts will appear here, newest first. Nothing else will ever fill this space.'),
-      h('div', { class: 'row wrap', style: 'justify-content:center' }, h('a', { class: 'btn gold', href: filtered ? '#/control' : '#/discover' }, filtered ? 'Open Feed Control' : 'Find more to follow'), h('a', { class: 'btn ghost', href: '#/compose' }, 'Write a post')));
+    return richEmpty({ art: filtered ? 'sliders' : 'feed', title: filtered ? 'Everything is filtered out' : 'Nothing here yet',
+      body: filtered ? 'Your Feed Control is hiding all posts from your followed sources.' : 'The sources you follow haven’t posted yet. New posts will appear here, newest first. Nothing else will ever fill this space.',
+      peek: filtered ? null : miniPeekFeed(),
+      actions: [{ label: filtered ? 'Open Feed Control' : 'Find more to follow', href: filtered ? '#/control' : '#/discover' }, { label: 'Write a post', href: '#/compose', kind: 'ghost' }] });
   }
   const { categories } = await api('/categories');
   return h('div', {},
-    h('div', { class: 'empty' }, h('h3', {}, 'Your feed is empty — honestly'),
-      h('p', {}, 'Feedessa shows only what you follow: no suggestions injected, no trending, no filler. Pick a category below to find creators and subjects to follow.')),
-    h('div', { class: 'catgrid', style: 'margin-top:.9rem' }, categories.map((c) => h('a', { class: 'catcard' + (c.picked ? ' on' : ''), href: '#/cat/' + c.slug }, c.name, h('span', { class: 'meta' }, `${plural(c.creators, 'creator')} · ${plural(c.subjects, 'subject')}`)))));
+    richEmpty({ art: 'feed', title: 'Your feed is empty — honestly',
+      body: 'Feedessa shows only what you follow: no suggestions injected, no trending, no filler. A blank feed is the feature — you fill it, on purpose.',
+      steps: ['Pick a category below and open it', 'Tap Follow on creators, subjects or places', 'Come back — their posts appear here, newest first'],
+      peek: miniPeekFeed(),
+      actions: [{ label: 'Discover things to follow', href: '#/discover' }, TOUR_LINK] }),
+    h('h3', { class: 'rhead' }, 'Start with an interest'),
+    h('div', { class: 'catgrid' }, categories.map((c) => h('a', { class: 'catcard' + (c.picked ? ' on' : ''), href: '#/cat/' + c.slug }, c.name, h('span', { class: 'meta' }, `${plural(c.creators, 'creator')} · ${plural(c.subjects, 'subject')}`)))));
 }
 
 // ===== Compose =====

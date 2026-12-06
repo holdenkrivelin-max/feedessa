@@ -51,9 +51,9 @@ async function photo(name, c1, c2, label, withGps = false) {
     await page.waitForSelector('text=Welcome,');
   };
   const onboard = async (page, cats, { tweak } = {}) => {
-    for (const c of cats) await page.getByRole('button', { name: c }).first().click();
+    for (const c of cats) { const t = page.getByRole('button', { name: c }).first(); if ((await t.getAttribute('aria-pressed')) !== 'true') await t.click(); }
     await page.getByRole('button', { name: 'Continue' }).click();
-    await page.waitForSelector('text=Your creator profile');
+    await page.waitForSelector('text=Your creator profile'); await page.waitForTimeout(150);
     for (const c of cats) await page.locator('.chip', { hasText: c }).first().click();
     await page.getByRole('button', { name: 'Continue' }).click();
     await page.waitForSelector('text=Follow what you want to see');
@@ -73,9 +73,57 @@ async function photo(name, c1, c2, label, withGps = false) {
     await pB.getByRole('tab', { name: 'Sign in' }).click(); await pB.fill('#identifier', 'nobody'); await pB.fill('#password', 'wrongpass1'); await pB.getByRole('button', { name: 'Sign in' }).click();
     await pB.waitForSelector('.err'); log('bad credentials show an error');
 
+    // ---------- showcase: landing story, interactive preview, guided tour (signed out) ----------
+    const noOverflow = async (page, what) => { const o = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: innerWidth })); assert.ok(o.sw <= o.iw + 1, `${what}: horizontal overflow ${o.sw} > ${o.iw}`); };
+    const pL = await newPage();
+    await pL.goto('/'); await pL.waitForSelector('.lp-hero'); await shot(pL, 'showcase-landing-hero');
+    assert.ok(await pL.locator('h1', { hasText: 'shows what' }).count() === 1); assert.ok(await pL.locator('text=Your Interests. Your Feed.').count() >= 1);
+    await noOverflow(pL, 'landing (phone)');
+    await pL.locator('#why').scrollIntoViewIfNeeded(); await pL.waitForTimeout(900); await shot(pL, 'showcase-landing-problem');
+    await pL.locator('#try').scrollIntoViewIfNeeded(); await pL.waitForTimeout(900);
+    assert.equal(await pL.locator('.pv .pv-tag').first().textContent().then((t) => /Preview/.test(t)), true, 'preview is labelled');
+    assert.equal(await pL.locator('#try .mpost').count(), 0, 'preview feed starts empty, nothing pretends to follow');
+    await pL.getByRole('button', { name: /home baker/ }).click(); await pL.getByRole('button', { name: /chef/ }).click();
+    assert.equal(await pL.locator('#try .mpost').count(), 2, 'only the 2 followed sample sources appear'); await shot(pL, 'showcase-landing-try-it');
+    await pL.getByRole('tab', { name: 'A typical feed' }).click();
+    assert.equal(await pL.locator('#try .mpost.filler').count(), 3, 'typical feed shows injected filler'); assert.ok(await pL.getByRole('button', { name: /jazz club/ }).isDisabled());
+    await pL.getByRole('tab', { name: 'Feedessa' }).click();
+    await pL.locator('#features').scrollIntoViewIfNeeded(); await pL.waitForTimeout(900); await shot(pL, 'showcase-landing-features');
+    // Log in / Start my feed buttons drive the real form
+    await pL.getByRole('button', { name: 'Log in', exact: true }).click(); await pL.waitForSelector('#identifier');
+    await pL.getByRole('button', { name: 'Start my feed', exact: true }).first().click(); await pL.waitForSelector('#username'); log('landing story, interactive preview and CTA buttons work');
+    // tour
+    await pL.goto('/#/tour'); await pL.waitForSelector('.tour-step'); await shot(pL, 'showcase-tour-1');
+    for (let i = 1; i <= 10; i++) {
+      assert.ok(await pL.locator('.pv-tag').count() >= 1, 'tour step ' + i + ' is labelled Preview');
+      assert.equal(await pL.locator('.post').count(), 0, 'tour never renders real posts');
+      await noOverflow(pL, 'tour step ' + i);
+      if (i === 3) { await pL.getByRole('button', { name: /street photographer/ }).click(); assert.equal(await pL.locator('.mpost').count(), 1); await shot(pL, 'showcase-tour-3-follow'); }
+      if (i === 8) { await pL.locator('.sugg').first().getByRole('button', { name: 'Follow' }).click(); await pL.waitForSelector('text=Done — only because you tapped'); assert.ok(await pL.locator('text=Things Becka changed on her own: 0').count() === 1); await shot(pL, 'showcase-tour-8-becka'); }
+      if (i === 2) await shot(pL, 'showcase-tour-2-interests');
+      if (i === 9) await shot(pL, 'showcase-tour-9-capture');
+      if (i === 10) { await pL.getByRole('button', { name: 'Add a capture' }).click(); assert.equal(await pL.locator('.thread li').count(), 3); await shot(pL, 'showcase-tour-10-expansion'); }
+      await pL.getByRole('button', { name: i === 10 ? 'Finish' : 'Next', exact: true }).click(); await pL.waitForTimeout(120);
+    }
+    await pL.waitForSelector('text=Your interests. Your feed.'); assert.ok(await pL.getByRole('link', { name: 'Start my feed' }).count() === 1); await shot(pL, 'showcase-tour-end');
+    await pL.keyboard.press('Escape'); await pL.waitForSelector('.lp-hero'); log('guided tour: 11 steps all labelled Preview, interactive, keyboard + skip work');
+    // public pages work signed out (no bounce to sign-in)
+    await pL.goto('/#/about'); await pL.waitForSelector('text=Our promises'); assert.ok(pL.url().endsWith('#/about'), 'signed-out About stays on About');
+    // reduced motion: nothing hidden, nothing animating
+    const rctx = await browser.newContext({ ...ctxOpts, reducedMotion: 'reduce' }); const pR = await rctx.newPage(); await pR.goto('/'); await pR.waitForSelector('.lp-hero');
+    assert.equal(await pR.locator('.rv:not(.in)').count(), 0, 'reduced motion: scroll-reveals are all visible'); assert.equal(await pR.evaluate(() => getComputedStyle(document.querySelector('.gt-flow')).strokeDasharray), 'none'); await rctx.close();
+
     // ---------- Bob: creator ----------
     await signUp(pB, 'bob'); log('bob signed up');
     await shot(pB, 'interest-picker');
+    // onboarding polish: 10 rich tiles, live counter, 3-step progress
+    assert.equal(await pB.locator('.cat-tile').count(), 10); assert.equal(await pB.locator('.cat-tile svg.cat-ic').count(), 10); assert.equal(await pB.locator('.ob-st').count(), 3);
+    assert.ok(await pB.locator('.ob-count', { hasText: '0 of 10' }).count() === 1);
+    await pB.getByRole('button', { name: 'Technology and innovation' }).click(); assert.equal(await pB.locator('.cat-tile[aria-pressed=true]').count(), 1); assert.ok(await pB.locator('.ob-count', { hasText: '1 of 10' }).count() === 1);
+    await pB.getByRole('button', { name: 'Technology and innovation' }).click(); assert.equal(await pB.locator('.cat-tile[aria-pressed=true]').count(), 0);
+    await pB.getByRole('button', { name: 'Continue' }).click(); await pB.waitForSelector('.err'); log('onboarding: tiles toggle, counter updates, needs at least one interest');
+    await pB.getByRole('button', { name: 'Food and hospitality' }).click(); await pB.getByRole('button', { name: 'Entertainment and culture' }).click(); await shot(pB, 'onboarding-1-interests-selected');
+    await pB.evaluate(() => window.scrollTo(0, 0)); await shot(pB, 'onboarding-1-welcome');
     await onboard(pB, [FOOD, ENT], { tweak: async (p) => {
       await p.getByText('+ New subject').click(); await p.fill('#nm', 'Sourdough Baking'); await p.getByRole('button', { name: 'Create', exact: true }).click(); await p.waitForSelector('text=Sourdough Baking');
       await p.getByText('+ New community').click(); await p.fill('#nm', 'Home Bakers'); await p.fill('#ds', 'Bread talk'); await p.getByRole('button', { name: 'Create', exact: true }).click(); await p.waitForSelector('text=Home Bakers');
@@ -161,6 +209,29 @@ async function photo(name, c1, c2, label, withGps = false) {
     await pB.goto('/#/profile/gallery'); await pB.waitForSelector('.gallery a'); await shot(pB, 'profile-gallery');
     await pB.goto('/#/profile'); await pB.waitForSelector('text=Edit profile'); await shot(pB, 'profile');
     await pB.goto('/#/about'); await pB.waitForSelector('text=Our promises'); await shot(pB, 'about-eona-footer');
+    // ---------- showcase: a brand-new user sees rich, honest empty states everywhere ----------
+    const pD = await newPage(); await signUp(pD, 'dave'); await onboard(pD, ['Travel and experiences']); await pD.getByRole('button', { name: 'Go to my feed' }).click(); await pD.waitForSelector('.rempty');
+    await shot(pD, 'showcase-empty-feed');
+    const emptyAt = async (hash, text, name) => { await pD.goto('/#' + hash); await pD.waitForSelector('.rempty >> text=' + text); await noOverflow(pD, 'empty ' + hash); assert.equal(await pD.locator('.mpost.filler, .post').count(), 0); if (name) await shot(pD, name); };
+    await emptyAt('/following', 'You aren’t following anything', 'showcase-empty-following');
+    await emptyAt('/profile/saved', 'Nothing saved yet', 'showcase-empty-saved');
+    await emptyAt('/profile/gallery', 'No captures yet', 'showcase-empty-gallery');
+    await emptyAt('/profile/posts', 'You haven’t posted yet');
+    await emptyAt('/notifications', 'Nothing yet');
+    await emptyAt('/search', 'Search for anything you care about', 'showcase-empty-search');
+    await emptyAt('/search?q=zzzqqq', 'No results');
+    await emptyAt('/cat/travel', 'No posts here yet');
+    await pD.locator('button[aria-label="Becka, your helper"]').click(); await pD.waitForSelector('.sheet .rempty'); await shot(pD, 'showcase-empty-becka'); await pD.locator('.sheet .x').click();
+    await pD.locator('.capture-btn').click(); await pD.waitForSelector('text=Take a photo or video'); assert.ok(await pD.locator('.sheet .art').count() === 1); await shot(pD, 'showcase-capture-sheet'); await pD.locator('.sheet .x').click();
+    // the center (expansion) empty state: create one via a capture, then view it as someone who follows nothing there
+    await pD.goto('/#/profile'); await pD.getByRole('link', { name: 'Take the tour' }).click(); await pD.waitForSelector('.tour-step'); await pD.getByRole('button', { name: 'Close' }).click(); await pD.waitForSelector('text=Edit profile'); log('signed-in: Take the tour from Profile, Close returns to Profile');
+    await pD.goto('/#/about'); await pD.getByRole('link', { name: 'Take the guided tour' }).click(); await pD.waitForSelector('.tour-step'); await pD.goto('/#/'); await pD.waitForSelector('.footer a[href="#/tour"]'); log('rich empty states render for new user: feed, following, saved, gallery, posts, notifications, search, category, Becka, capture');
+    await pD.goto('/#/discover'); await pD.waitForSelector('text=Nothing here enters your home feed'); await noOverflow(pD, 'discover');
+    // desktop sweep: every main screen has no horizontal overflow and no console errors
+    const dctx2 = await browser.newContext({ viewport: { width: 1280, height: 800 }, baseURL: BASE }); const pDD = await dctx2.newPage();
+    pDD.on('console', (m) => { if (m.type() === 'error' && !/status of 401/.test(m.text())) problems.push('desktop console: ' + m.text()); }); pDD.on('pageerror', (e) => problems.push('desktop pageerror: ' + e.message));
+    await pDD.goto('/'); await pDD.waitForSelector('.lp-hero'); await noOverflow(pDD, 'desktop landing'); await pDD.screenshot({ path: path.join(SHOTS, `${String(++step).padStart(2, '0')}-showcase-desktop-landing.png`) });
+    await pDD.goto('/#/tour?step=3'); await pDD.waitForSelector('.tour-step'); await noOverflow(pDD, 'desktop tour'); await pDD.screenshot({ path: path.join(SHOTS, `${String(++step).padStart(2, '0')}-showcase-desktop-tour.png`) }); await dctx2.close();
     // sign out
     await pB.goto('/#/profile'); await pB.getByRole('button', { name: 'Sign out' }).click(); await pB.waitForSelector('.landing'); log('sign-out works');
     // desktop width sanity
