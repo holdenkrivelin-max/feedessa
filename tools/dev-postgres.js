@@ -24,7 +24,8 @@ function start(dataDir, port = 54329, dbName = 'feedessa') {
     fs.mkdirSync(dataDir, { recursive: true });
     execFileSync(path.join(native, 'bin', 'initdb'), ['-D', dataDir, '-U', 'postgres', '--auth=trust', '-E', 'UTF8', '--locale=C'], { env, stdio: 'pipe' });
   }
-  const r = spawnSync(path.join(native, 'bin', 'pg_ctl'), ['-D', dataDir, '-o', `-p ${port} -k ${dataDir} -c listen_addresses=127.0.0.1`, '-l', path.join(dataDir, 'server.log'), '-w', 'start'], { env, stdio: 'pipe' });
+  const running = spawnSync(path.join(native, 'bin', 'pg_ctl'), ['-D', dataDir, 'status'], { env, stdio: 'pipe' }).status === 0;
+  const r = running ? { status: 0 } : spawnSync(path.join(native, 'bin', 'pg_ctl'), ['-D', dataDir, '-o', `-p ${port} -k ${dataDir} -c listen_addresses=127.0.0.1`, '-l', path.join(dataDir, 'server.log'), '-w', 'start'], { env, stdio: 'pipe' });
   if (r.status !== 0 && !/already running/.test(String(r.stderr) + String(r.stdout))) throw new Error('pg_ctl start failed: ' + r.stderr + r.stdout);
   return { url: `postgres://postgres@127.0.0.1:${port}/${dbName}`, ensureDb: async () => {
     const c = new Client({ connectionString: `postgres://postgres@127.0.0.1:${port}/postgres` });
