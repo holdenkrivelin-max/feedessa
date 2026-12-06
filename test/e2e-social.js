@@ -39,7 +39,8 @@ async function photo(name, c1, c2, label) {
     const ctx = await browser.newContext(ctxOpts); const page = await ctx.newPage();
     page.on('console', (m) => { if (m.type() === 'error' && !/status of (401|403|409)/.test(m.text())) problems.push('console: ' + m.text()); });
     page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
-    page.on('requestfailed', (r) => { if (!/\/api\/(messages\/)?stream/.test(r.url())) problems.push('requestfailed: ' + r.url() + ' ' + (r.failure() || {}).errorText); });
+    // ERR_ABORTED = the browser cancelled an in-flight GET because the test navigated on (not a server or app error).
+    page.on('requestfailed', (r) => { if (!/\/api\/(messages\/)?stream/.test(r.url()) && !(r.method() === 'GET' && /ERR_ABORTED/.test((r.failure() || {}).errorText || ''))) problems.push('requestfailed: ' + r.url() + ' ' + (r.failure() || {}).errorText); });
     page.on('response', (r) => { if (r.status() >= 500) problems.push('http ' + r.status() + ' ' + r.url()); });
     return page;
   };
