@@ -1,4 +1,6 @@
 // Process entry point: boot, serve, background workers, graceful shutdown.
+// Prefer IPv4 for outbound calls (map services): some hosts have no working IPv6 egress, and fetch then fails outright.
+require('dns').setDefaultResultOrder(process.env.DNS_ORDER || 'ipv4first');
 const { init, close, IS_PROD } = require('./db');
 const storage = require('./storage');
 const log = require('./log');

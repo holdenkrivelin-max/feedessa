@@ -49,7 +49,7 @@ async function reverse(lat, lng) {
         const r = await fetch(url, { headers: { 'User-Agent': UA, 'Accept-Language': 'en' }, signal: ctl.signal });
         if (!r.ok) throw new Error('geocoder ' + r.status);
         return await r.json();
-      } finally { clearTimeout(t); }
+      } catch (e) { if (e && e.cause) e.message += ' (' + (e.cause.code || e.cause.message || e.cause) + ')'; throw e; } finally { clearTimeout(t); }
     };
     return queue ? serialized(run) : run();
   };

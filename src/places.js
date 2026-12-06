@@ -44,7 +44,7 @@ async function fetchJson(url, opts, ms) {
       const r = await fetch(url, { ...opts, headers: { 'User-Agent': UA, 'Accept-Language': 'en', ...(opts.headers || {}) }, signal: ctl.signal });
       if (!r.ok) throw new Error('osm ' + r.status);
       return await r.json();
-    } finally { clearTimeout(t); }
+    } catch (e) { if (e && e.cause && !/^osm /.test(e.message)) e.message += ' (' + (e.cause.code || e.cause.message || e.cause) + ')'; throw e; } finally { clearTimeout(t); }
   };
   return url.startsWith(BASE) ? serialized(run) : run();
 }
