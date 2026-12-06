@@ -97,7 +97,7 @@ class Client {
     // ---------------- servers ----------------
     const S1 = `http://127.0.0.1:${PORT}`;
     const srv = await spawnServer(PORT, { POST_RATE_PER_MIN: '1000', COMMENT_RATE_PER_MIN: '1000', API_WRITE_RATE_PER_MIN: '5000' });
-    const mk = async (name) => { const c = new Client(S1); const r = await c.post('/api/auth/signup', { username: name, email: name + '@example.test', password: 'password123' }); assert.equal(r.status, 200, JSON.stringify(r.body)); await c.put('/api/me', { onboarded: true }); c.user = r.body.user; return c; };
+    const mk = async (name) => { const c = new Client(S1); const r = await c.post('/api/auth/signup', { acceptConduct: true, username: name, email: name + '@example.test', password: 'password123' }); assert.equal(r.status, 200, JSON.stringify(r.body)); await c.put('/api/me', { onboarded: true }); c.user = r.body.user; return c; };
     const A = await mk('alpha'); const B = await mk('bravo'); const C = await mk('charlie');
     const cat = (await A.get('/api/categories')).body.categories.find((c) => c.slug === 'food');
 

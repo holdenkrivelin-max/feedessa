@@ -76,6 +76,7 @@ function buildApp() {
         'base-uri': ["'none'"],
         'form-action': ["'self'"],
         'object-src': ["'none'"],
+        ...(IS_PROD ? { 'upgrade-insecure-requests': [] } : {}),
       },
     },
     crossOriginEmbedderPolicy: false, // media comes from the storage origin via signed URLs
@@ -84,7 +85,7 @@ function buildApp() {
     frameguard: { action: 'deny' },
     strictTransportSecurity: IS_PROD && process.env.COOKIE_SECURE !== '0' ? { maxAge: 15552000, includeSubDomains: false } : false,
   }));
-  app.use((req, res, next) => { res.set('Permissions-Policy', 'camera=(self), geolocation=(self), microphone=()'); next(); });
+  app.use((req, res, next) => { res.set('Permissions-Policy', 'camera=(self), geolocation=(self), microphone=(), payment=(), usb=(), interest-cohort=(), browsing-topics=(), publickey-credentials-get=(self), publickey-credentials-create=(self)'); next(); });
 
   // ---------- health ----------
   // /healthz: liveness + DB reachability (Render's health check). /readyz: also false while draining.
@@ -121,14 +122,22 @@ function buildApp() {
   });
   app.use(cookieParser(SECRET));
 
-  // Basic CSRF defense on top of SameSite=Lax: state-changing requests must be same-origin.
+  // CSRF defense in depth on top of SameSite=Lax session cookies: a state-changing request must come from
+  // this origin. Browsers always send Origin (or at least Sec-Fetch-Site) on fetch/XHR/form POSTs, so a
+  // cross-site page can't forge one; non-browser clients that send neither carry no browser cookies anyway.
   app.use('/api', (req, res, next) => {
     if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
     const origin = req.get('origin');
+    const host = req.get('host');
     if (origin) {
       let ok = false;
-      try { ok = new URL(origin).host === req.get('host'); } catch { /* bad origin */ }
+      try { ok = new URL(origin).host === host; } catch { /* bad origin */ }
       if (!ok) return bad(res, 'Cross-site request blocked.', 403);
+    } else {
+      const site = req.get('sec-fetch-site');
+      if (site && site !== 'same-origin' && site !== 'none') return bad(res, 'Cross-site request blocked.', 403);
+      const ref = req.get('referer');
+      if (ref) { let ok = false; try { ok = new URL(ref).host === host; } catch { /* bad referer */ } if (!ok) return bad(res, 'Cross-site request blocked.', 403); }
     }
     next();
   });
@@ -137,22 +146,33 @@ function buildApp() {
   const COOKIE = 'fsid';
   const SESSION_DAYS = 30;
   const secure = process.env.COOKIE_SECURE ? process.env.COOKIE_SECURE === '1' : IS_PROD;
-  app.locals.startSession = async (res, userId) => {
+  const uaOf = (req) => String((req && req.get('user-agent')) || '').slice(0, 300);
+  // Coarse network hint for the sessions list (first 3 octets / 3 hextets), never the full address.
+  const ipHint = (req) => { const ip = String((req && req.ip) || '').replace(/^::ffff:/, ''); return ip.includes(':') ? ip.split(':').slice(0, 3).join(':') + '::' : ip.split('.').slice(0, 3).join('.') + '.x'; };
+  app.locals.startSession = async (res, userId, req, method = 'password') => {
     const id = crypto.randomBytes(32).toString('hex');
-    await db.run('INSERT INTO sessions (id, user_id, expires_at) VALUES (?,?,?)', [id, userId, Date.now() + SESSION_DAYS * 864e5]);
+    await db.run('INSERT INTO sessions (id, user_id, expires_at, user_agent, ip_hint, last_seen_at, method) VALUES (?,?,?,?,?,?,?)', [id, userId, Date.now() + SESSION_DAYS * 864e5, uaOf(req), req ? ipHint(req) : '', new Date().toISOString(), method]);
     res.cookie(COOKIE, id, { httpOnly: true, sameSite: 'lax', signed: true, maxAge: SESSION_DAYS * 864e5, secure, path: '/' });
+    return id;
   };
   app.locals.endSession = async (req, res) => {
     const sid = req.signedCookies[COOKIE];
     if (sid) await db.run('DELETE FROM sessions WHERE id = ?', [sid]);
     res.clearCookie(COOKIE, { path: '/', httpOnly: true, sameSite: 'lax', secure });
   };
+  app.locals.cookieSecure = secure;
   app.use(async (req, res, next) => {
     try {
       const sid = req.signedCookies[COOKIE];
       if (typeof sid === 'string' && /^[a-f0-9]{64}$/.test(sid)) {
-        const row = await db.get('SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id = ? AND s.expires_at > ?', [sid, Date.now()]);
-        if (row) req.user = row;
+        const row = await db.get('SELECT u.*, s.last_seen_at AS s_last_seen FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id = ? AND s.expires_at > ?', [sid, Date.now()]);
+        if (row) {
+          req.sessionId = sid;
+          // "Last active" for the sessions list, written at most every 5 minutes per session.
+          if (!row.s_last_seen || Date.now() - Date.parse(row.s_last_seen) > 300000) db.run('UPDATE sessions SET last_seen_at = ? WHERE id = ?', [new Date().toISOString(), sid]).catch(() => {});
+          delete row.s_last_seen;
+          req.user = row;
+        }
       }
       next();
     } catch (e) { next(e); }
@@ -167,7 +187,10 @@ function buildApp() {
   app.use('/api', (req, res, next) => (['GET', 'HEAD', 'OPTIONS'].includes(req.method) ? next() : apiWrite(req, res, next)));
   app.use('/api', (req, res, next) => { if (!res.get('Cache-Control')) res.set('Cache-Control', 'private, no-store'); next(); });
 
+  require('./safety/crypto').setMasterSecret(SECRET);
+  app.use('/api', require('./safety').standingGate);
   require('./routes/account')(app);
+  require('./safety')(app);
   require('./routes/discover')(app);
   require('./routes/posts')(app);
   require('./routes/captures')(app);

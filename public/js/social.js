@@ -587,19 +587,11 @@ function blockFlow(user, done) {
   const m = modal('Block', body);
 }
 function reportFlow({ messageId, userId, conversationId, name }) {
-  const reasons = ['Spam', 'Harassment or bullying', 'Hate or violence', 'Scam or fraud', 'Nudity or sexual content', 'Something else'];
-  let reason = reasons[0];
-  const extra = h('textarea', { placeholder: 'Anything else we should know? (optional)', maxlength: '400', 'aria-label': 'Details' });
-  const blk = h('input', { type: 'checkbox', checked: !!userId });
-  const body = h('div', {},
-    h('p', { class: 'small muted' }, messageId ? 'We’ll review this message. A copy is kept for review even if it’s deleted.' : `Tell us what’s wrong with ${name}.`),
-    h('div', { class: 'list' }, reasons.map((r, i) => h('label', { class: 'item checkitem' }, h('input', { type: 'radio', name: 'rr', checked: i === 0, onchange: () => (reason = r) }), h('span', {}, r)))),
-    h('div', { style: 'height:.5rem' }), extra,
-    userId ? h('label', { class: 'checkrow' }, blk, h('span', {}, `Also block ${name}`)) : null,
-    h('button', { class: 'btn danger block', onclick: async () => {
-      try { await api('/reports', { method: 'POST', body: { messageId, userId, conversationId, reason: reason + (extra.value.trim() ? ': ' + extra.value.trim() : ''), block: !!(userId && blk.checked) } }); m.close(); toast('Thanks. We’ll take a look.'); if (userId && blk.checked) render(); } catch (e) { toast(e.message); }
-    } }, 'Send report'));
-  const m = modal('Report', body);
+  // One report flow for everything lives in safety.js (reason categories, block/mute, CSAM guidance).
+  const user = userId ? { id: userId, displayName: name } : null;
+  if (messageId) return openReport({ type: 'message', id: messageId, user, name });
+  if (userId) return openReport({ type: 'user', id: userId, user, name });
+  return openReport({ type: 'group', id: conversationId, name });
 }
 
 // ---------- topic page entry points ----------

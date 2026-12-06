@@ -51,7 +51,7 @@ async function photo(name, c1, c2, label) {
   }, [method, url, body]);
   const person = async (username, displayName, opts = {}) => {
     const page = await newPage(); await page.goto('/#/about');
-    const r = await call(page, 'POST', '/api/auth/signup', { username, displayName, email: username + '@example.test', password: 'password123' });
+    const r = await call(page, 'POST', '/api/auth/signup', { acceptConduct: true, username, displayName, email: username + '@example.test', password: 'password123' });
     await call(page, 'PUT', '/api/me', { onboarded: true, ...(opts.me || {}) });
     page.user = r.user; return page;
   };

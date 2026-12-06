@@ -24,6 +24,7 @@ function build(publicDir) {
   let html = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf8');
   html = html.replace(/(src|href)="(\/[^"?#]+\.(?:js|css|png|svg|webmanifest))"/g, (m, attr, p) => `${attr}="${url(p)}"`);
   html = html.replace('__BUILD__', version);
+  html = html.replaceAll('__YEAR__', String(new Date().getFullYear())); // copyright year, current at every boot
   const htmlEtag = '"' + crypto.createHash('sha1').update(html).digest('hex') + '"';
   // Shell files the service worker pre-caches for offline start.
   const shell = ['/', ...Object.keys(hashes).filter((p) => /^\/(js|css)\//.test(p) || ['/manifest.webmanifest', '/brand/icon-192.png', '/brand/logo-full.webp', '/favicon.svg'].includes(p)).map(url)];

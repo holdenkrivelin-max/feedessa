@@ -70,8 +70,9 @@ async function api(path, { method = 'GET', body, form, quiet401 = false } = {}) 
   let data = null;
   try { data = await res.json(); } catch { /* empty */ }
   if (res.status === 401 && !path.startsWith('/auth/') && !quiet401) { F.me = null; if (typeof clearPrivateCaches === 'function') clearPrivateCaches(); go('#/auth'); throw new Error('Please sign in.'); }
-  if (res.status === 429) throw new Error((data && data.error) || 'Too many requests — please wait a moment.');
-  if (!res.ok) throw new Error((data && data.error) || `Request failed (${res.status})`);
+  const fail = (msg) => { const e = new Error(msg); e.status = res.status; e.data = data; return e; };
+  if (res.status === 429) throw fail((data && data.error) || 'Too many requests — please wait a moment.');
+  if (!res.ok) throw fail((data && data.error) || `Request failed (${res.status})`);
   return data;
 }
 
@@ -119,4 +120,9 @@ async function render() {
 }
 window.addEventListener('hashchange', () => { window.scrollTo(0, 0); render(); });
 
-function errBox(e) { return h('div', { class: 'err', role: 'alert' }, e.message || String(e)); }
+function errBox(e) {
+  const box = h('div', { class: 'err', role: 'alert' }, e.message || String(e));
+  // Automatic safety refusals are always explained and can be disputed (a person reviews it).
+  if (e && e.data && e.data.safety && typeof disputeButton === 'function') box.append(' ', disputeButton(e));
+  return box;
+}

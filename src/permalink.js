@@ -37,6 +37,8 @@ function page({ status = 200, title, description, canonical, image, body }) {
   <style>html,body{background:#0f0f11;color-scheme:dark}</style>
   <title>${esc(title)}</title>
   <meta name="description" content="${esc(desc)}">
+  <meta name="author" content="Viresa Labs">
+  <meta name="copyright" content="© ${new Date().getFullYear()} Viresa Labs. All rights reserved.">
   <link rel="canonical" href="${esc(url)}">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Feedessa">
@@ -63,7 +65,7 @@ function page({ status = 200, title, description, canonical, image, body }) {
       </a>
     </header>
     <main>${body}</main>
-    <footer class="footer"><div class="eona">Powered by Eona OS</div></footer>
+    <footer class="footer"><div class="eona">Powered by Eona OS</div><div class="copyright">© ${new Date().getFullYear()} Viresa Labs. All rights reserved.</div></footer>
   </div>
 </body>
 </html>`);

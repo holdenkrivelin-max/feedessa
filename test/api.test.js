@@ -30,7 +30,7 @@ class Client {
   get(u) { return this.req('GET', u); } post(u, b) { return this.req('POST', u, b); } put(u, b) { return this.req('PUT', u, b); } del(u, b) { return this.req('DELETE', u, b); }
 }
 async function signup(c, username) {
-  const r = await c.post('/api/auth/signup', { username, email: username + '@example.test', password: 'password123', displayName: username.toUpperCase() });
+  const r = await c.post('/api/auth/signup', { acceptConduct: true, username, email: username + '@example.test', password: 'password123', displayName: username.toUpperCase() });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   await c.put('/api/me', { onboarded: true });
   return r.body.user;
@@ -60,14 +60,14 @@ async function signup(c, username) {
       assert.equal((await anon.req('GET', '/uploads/x.jpg')).status, 401);
     });
     await t('signup validation', async () => {
-      assert.equal((await anon.post('/api/auth/signup', { username: 'a', email: 'x@y.zz', password: 'password123' })).status, 400);
-      assert.equal((await anon.post('/api/auth/signup', { username: 'good_name', email: 'bad', password: 'password123' })).status, 400);
-      assert.equal((await anon.post('/api/auth/signup', { username: 'good_name', email: 'g@y.zz', password: 'short' })).status, 400);
+      assert.equal((await anon.post('/api/auth/signup', { acceptConduct: true, username: 'a', email: 'x@y.zz', password: 'password123' })).status, 400);
+      assert.equal((await anon.post('/api/auth/signup', { acceptConduct: true, username: 'good_name', email: 'bad', password: 'password123' })).status, 400);
+      assert.equal((await anon.post('/api/auth/signup', { acceptConduct: true, username: 'good_name', email: 'g@y.zz', password: 'short' })).status, 400);
     });
     const ua = await signup(A, 'alice'); const ub = await signup(B, 'bob'); const uc = await signup(C, 'carol');
     await t('unique usernames/emails (case-insensitive)', async () => {
-      assert.equal((await anon.post('/api/auth/signup', { username: 'ALICE', email: 'other@example.test', password: 'password123' })).status, 409);
-      assert.equal((await anon.post('/api/auth/signup', { username: 'alice2', email: 'ALICE@example.test', password: 'password123' })).status, 409);
+      assert.equal((await anon.post('/api/auth/signup', { acceptConduct: true, username: 'ALICE', email: 'other@example.test', password: 'password123' })).status, 409);
+      assert.equal((await anon.post('/api/auth/signup', { acceptConduct: true, username: 'alice2', email: 'ALICE@example.test', password: 'password123' })).status, 409);
     });
     await t('password is hashed (bcrypt) in DB', async () => {
       const d = new PgClient({ connectionString: DB_URL }); await d.connect();
@@ -477,7 +477,7 @@ async function signup(c, username) {
         const S = `http://127.0.0.1:${SPORT}`;
         let cookie = '';
         const rq = async (m, u, body, form) => { const h = {}; if (cookie) h.cookie = cookie; if (body) h['content-type'] = 'application/json'; const r = await fetch(S + u, { method: m, headers: h, body: form || (body ? JSON.stringify(body) : undefined), redirect: 'manual' }); const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0]; return r; };
-        assert.equal((await rq('POST', '/api/auth/signup', { username: 'sup', email: 'sup@example.test', password: 'password123' })).status, 200);
+        assert.equal((await rq('POST', '/api/auth/signup', { acceptConduct: true, username: 'sup', email: 'sup@example.test', password: 'password123' })).status, 200);
         const fd = postForm({ body: 'cloud', category: 'food' }, png);
         const pr = await rq('POST', '/api/posts', null, fd); assert.equal(pr.status, 200, await pr.clone().text()); const post = (await pr.json()).post;
         const name = post.media.url.split('/').pop();
@@ -509,7 +509,7 @@ async function signup(c, username) {
       try {
         const X = new Client('geo'); X.cookie = ''; const orig = BASE;
         const call = async (m, u, b, form) => { const h = {}; if (X.cookie) h.cookie = X.cookie; if (b) h['content-type'] = 'application/json'; const r = await fetch(`http://127.0.0.1:${PORT + 650}${u}`, { method: m, headers: h, body: form || (b ? JSON.stringify(b) : undefined) }); const sc = r.headers.get('set-cookie'); if (sc) X.cookie = sc.split(';')[0]; return { status: r.status, body: await r.json() }; };
-        await call('POST', '/api/auth/signup', { username: 'geo1', email: 'geo1@example.test', password: 'password123' });
+        await call('POST', '/api/auth/signup', { acceptConduct: true, username: 'geo1', email: 'geo1@example.test', password: 'password123' });
         const d1 = (await call('POST', '/api/captures', null, postForm({}, jpgGps, 'c.jpg', 'image/jpeg'))).body.draft;
         assert.equal(d1.place.name, 'City Art Museum'); assert.equal(d1.place.resolved, true); assert.equal(d1.suggestions.category.slug, 'entertainment'); assert.equal(d1.suggestions.category.source, 'place');
         assert.equal(d1.visionUsed, true); assert.equal(d1.suggestions.center.attraction, 'Starry Night'); assert.equal(d1.suggestions.center.whole, 'Van Gogh Exhibit'); assert.equal(d1.suggestions.center.source, 'vision');
@@ -530,7 +530,7 @@ async function signup(c, username) {
       try {
         let cookie = '';
         const call = async (m, u, b, form) => { const h = {}; if (cookie) h.cookie = cookie; if (b) h['content-type'] = 'application/json'; const r = await fetch(`http://127.0.0.1:${P}${u}`, { method: m, headers: h, body: form || (b ? JSON.stringify(b) : undefined) }); const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0]; return { status: r.status, body: await r.json() }; };
-        await call('POST', '/api/auth/signup', { username: 'geofb', email: 'geofb@example.test', password: 'password123' });
+        await call('POST', '/api/auth/signup', { acceptConduct: true, username: 'geofb', email: 'geofb@example.test', password: 'password123' });
         const d = (await call('POST', '/api/captures', null, postForm({ lat: '48.8606', lng: '2.3376' }, png))).body.draft;
         assert.equal(d.place.name, 'Louvre Museum', JSON.stringify(d.place)); assert.equal(d.place.locality, 'Paris'); assert.equal(d.place.resolved, true);
         assert.equal(d.suggestions.category.slug, 'entertainment', 'museum -> entertainment from the Photon place type');
@@ -559,7 +559,7 @@ async function signup(c, username) {
       try {
         let cookie = '';
         const call = async (m, u, b, form) => { const h = {}; if (cookie) h.cookie = cookie; if (b) h['content-type'] = 'application/json'; const r = await fetch(`http://127.0.0.1:${P}${u}`, { method: m, headers: h, body: form || (b ? JSON.stringify(b) : undefined) }); const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0]; return { status: r.status, body: await r.json() }; };
-        await call('POST', '/api/auth/signup', { username: 'geofb2', email: 'geofb2@example.test', password: 'password123' });
+        await call('POST', '/api/auth/signup', { acceptConduct: true, username: 'geofb2', email: 'geofb2@example.test', password: 'password123' });
         const d = (await call('POST', '/api/captures', null, postForm({ lat: '41.0000', lng: '-74.0000' }, png))).body.draft;
         assert.equal(d.place.name, 'Overpass Cafe', JSON.stringify(d.place)); assert.equal(d.place.locality, 'Hoboken'); assert.equal(d.place.resolved, true);
         assert.equal(hits.overpass, 1); assert.equal(hits.photon, 1);
@@ -586,7 +586,7 @@ async function signup(c, username) {
         // simpler: raw fetch
         let cookie = '';
         const call = async (m, u, b) => { const h = {}; if (cookie) h.cookie = cookie; if (b) h['content-type'] = 'application/json'; const r = await fetch('http://127.0.0.1:'+P+u, { method: m, headers: h, body: b ? JSON.stringify(b) : undefined }); const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0]; return { status: r.status, body: await r.json() }; };
-        await call('POST', '/api/auth/signup', { username: 'aibecka', email: 'aibecka@example.test', password: 'password123' });
+        await call('POST', '/api/auth/signup', { acceptConduct: true, username: 'aibecka', email: 'aibecka@example.test', password: 'password123' });
         await call('PUT', '/api/me', { onboarded: true });
         // seed a subject on the shared DB? This server uses the SAME DATABASE_URL, so Sourdough Baking already exists
         const ask = await call('POST', '/api/becka/ask', { text: 'bread' });
@@ -642,7 +642,7 @@ async function signup(c, username) {
       try {
         let cookie = '';
         const call = async (m, u, b) => { const h = {}; if (cookie) h.cookie = cookie; if (b) h['content-type'] = 'application/json'; const r = await fetch(`http://127.0.0.1:${P}${u}`, { method: m, headers: h, body: b ? JSON.stringify(b) : undefined }); const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0]; return { status: r.status, body: await r.json() }; };
-        await call('POST', '/api/auth/signup', { username: 'placey', email: 'placey@example.test', password: 'password123' });
+        await call('POST', '/api/auth/signup', { acceptConduct: true, username: 'placey', email: 'placey@example.test', password: 'password123' });
         await call('PUT', '/api/me', { onboarded: true });
         const r1 = await call('GET', '/api/beck/places?city=Springfield&save=1&topic=food/coffee');
         assert.equal(r1.status, 200, JSON.stringify(r1.body));
@@ -715,7 +715,7 @@ async function signup(c, username) {
       try {
         let cookie = '';
         const call = async (m, u, b) => { const h = {}; if (cookie) h.cookie = cookie; if (b) h['content-type'] = 'application/json'; const r = await fetch(`http://127.0.0.1:${P}${u}`, { method: m, headers: h, body: b ? JSON.stringify(b) : undefined }); const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0]; return { status: r.status, body: await r.json() }; };
-        await call('POST', '/api/auth/signup', { username: 'aibeck', email: 'aibeck@example.test', password: 'password123' });
+        await call('POST', '/api/auth/signup', { acceptConduct: true, username: 'aibeck', email: 'aibeck@example.test', password: 'password123' });
         await call('PUT', '/api/me', { onboarded: true });
         const a = (await call('POST', '/api/beck/ask', { text: 'my morning pick-me-up drink' })).body;
         assert.equal(a.aiUsed, true);

@@ -30,7 +30,7 @@ class Client {
 const ok = (r, msg) => { assert.ok(r.status === 200, `${msg || ''} expected 200, got ${r.status} ${JSON.stringify(r.body)}`); return r.body; };
 const code = (r, c, msg) => assert.equal(r.status, c, `${msg || ''} ${JSON.stringify(r.body)}`);
 async function signup(c, username) {
-  const r = await c.post('/api/auth/signup', { username, email: username + '@example.test', password: 'password123', displayName: username[0].toUpperCase() + username.slice(1) });
+  const r = await c.post('/api/auth/signup', { acceptConduct: true, username, email: username + '@example.test', password: 'password123', displayName: username[0].toUpperCase() + username.slice(1) });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   ok(await c.put('/api/me', { onboarded: true }));
   return r.body.user;

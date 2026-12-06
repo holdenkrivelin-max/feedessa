@@ -10,6 +10,7 @@ const pageQuery = validate({ query: z.looseObject({ before: beforeSchema }) });
 // Full-text query from user input: letters/digits only, each term prefix-matched ("sour" finds "sourdough").
 const tsQuery = (q) => q.split(/\s+/).map((t) => t.replace(/[^\p{L}\p{N}_]/gu, '')).filter(Boolean).slice(0, 8).map((t) => t.toLowerCase() + ':*').join(' & ');
 
+const guard = require('../safety/guard');
 module.exports = (app) => {
   const auth = app.locals.auth;
   const FOLLOW_TYPES = ['user', 'subject', 'category', 'community', 'center'];
@@ -134,7 +135,7 @@ module.exports = (app) => {
   app.get('/api/users/:username', auth, pageQuery, wrap(async (req, res) => {
     const me = req.user.id;
     const u = await db.get(`SELECT u.*, ${USER_FOLLOW} FROM users u WHERE lower(u.username) = lower(@un)`, { me, un: String(req.params.username).slice(0, 40) });
-    if (!u) return bad(res, 'No such user.', 404);
+    if (!u || (u.standing === 'banned' && u.id !== me && req.user.role !== 'admin')) return bad(res, 'No such user.', 404);
     const before = req.valid.query.before;
     const capOnly = req.query.captures === '1';
     const rows = await db.all(`${POST_SELECT} WHERE p.user_id = @uid ${capOnly ? 'AND p.is_capture' : ''} AND p.id < @before ORDER BY p.id DESC LIMIT 21`, { me, uid: u.id, before });
@@ -142,6 +143,10 @@ module.exports = (app) => {
     const stat = async (sql) => (await db.get(sql, [u.id])).n;
     res.json({
       user: userCard(u, me),
+      relationship: u.id === me ? null : {
+        blocked: !!(await db.get('SELECT 1 AS x FROM blocks WHERE blocker_id = ? AND blocked_id = ?', [me, u.id])),
+        muted: !!(await db.get('SELECT 1 AS x FROM user_mutes WHERE user_id = ? AND muted_id = ?', [me, u.id])),
+      },
       postsIn: await db.all('SELECT i.slug, i.name FROM creator_categories cc JOIN interests i ON i.id = cc.interest_id WHERE cc.user_id = ? ORDER BY i.id', [u.id]),
       stats: {
         posts: await stat('SELECT COUNT(*) AS n FROM posts WHERE user_id = ?'),
@@ -158,6 +163,8 @@ module.exports = (app) => {
     if (!FOLLOW_TYPES.includes(type) || !Number.isInteger(id) || id < 1 || id > MAX_ID) return bad(res, 'Invalid follow target.');
     if (!(await db.get(TARGETS[type], [id]))) return bad(res, 'That does not exist.', 404);
     if (type === 'user' && id === req.user.id) return bad(res, "You can't follow yourself — your own posts always show in your feed.");
+    if (type === 'user' && await db.get('SELECT 1 AS x FROM blocks WHERE (blocker_id = ? AND blocked_id = ?) OR (blocker_id = ? AND blocked_id = ?)', [req.user.id, id, id, req.user.id])) return bad(res, "You can't follow this account.", 403);
+    try { await guard.checkFollow(req.user); } catch (e) { return guard.answer(res, e); }
     // Limit check + insert under a per-user transaction lock, so parallel follows can't overshoot the limit.
     // INSERT ... ON CONFLICT DO NOTHING keeps double taps to one row (and so one notification).
     const r = await db.tx(async (t) => {

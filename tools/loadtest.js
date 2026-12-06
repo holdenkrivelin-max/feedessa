@@ -66,7 +66,7 @@ async function main() {
   // A load-test account (signup through the API), following exactly what synthetic heavy user #1 follows.
   const un = 'zz_synth_load';
   const r = await fetch(BASE + '/api/auth/signup', { method: 'POST', headers: { 'content-type': 'application/json', origin: BASE },
-    body: JSON.stringify({ username: un, email: un + '@example.invalid', password: crypto.randomBytes(12).toString('hex') }) });
+    body: JSON.stringify({ acceptConduct: true, username: un, email: un + '@example.invalid', password: crypto.randomBytes(12).toString('hex') }) });
   if (!r.ok) throw new Error('signup failed ' + r.status + ' ' + await r.text());
   const cookie = r.headers.get('set-cookie').split(';')[0];
   await pool.query(`INSERT INTO follows (user_id, target_type, target_id)

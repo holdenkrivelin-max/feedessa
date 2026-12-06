@@ -13,28 +13,34 @@ function authPage(params) {
       h('button', { class: mode === 'signin' ? 'active' : '', role: 'tab', 'aria-selected': String(mode === 'signin'), onclick: () => { mode = 'signin'; draw(); } }, 'Sign in'),
       h('button', { class: mode === 'signup' ? 'active' : '', role: 'tab', 'aria-selected': String(mode === 'signup'), onclick: () => { mode = 'signup'; draw(); } }, 'Create account'));
     const f = (id, label, type, attrs = {}) => [h('label', { for: id }, label), h('input', { id, name: id, type, required: true, ...attrs })];
+    const agree = mode === 'signup' ? conductAgree() : null;
+    if (mode === 'signup') fetchSignupToken();
     const form = h('form', { novalidate: true, onsubmit: async (e) => {
       e.preventDefault(); errSlot.replaceChildren();
       const v = (id) => form.querySelector('#' + id).value;
+      if (mode === 'signup' && !agree.checked()) { errSlot.replaceChildren(errBox(new Error('Please read and agree to the Code of Conduct to create an account.'))); form.querySelector('#agree-conduct').focus(); return; }
       const btn = form.querySelector('button[type=submit]'); btn.disabled = true;
       try {
         const r = mode === 'signin'
           ? await api('/auth/signin', { method: 'POST', body: { identifier: v('identifier'), password: v('password') } })
-          : await api('/auth/signup', { method: 'POST', body: { username: v('username'), email: v('email'), displayName: v('displayName'), password: v('password') } });
+          : await api('/auth/signup', { method: 'POST', body: { username: v('username'), email: v('email'), displayName: v('displayName'), password: v('password'), acceptConduct: true, website: v('website'), formToken: signupToken || (await fetchSignupToken()) } });
+        if (r.mfaRequired) return secondStepPanel(r, panel, () => draw());
         await refreshMe();
         liveStart();
         go(r.onboarded ? '#/' : '#/onboarding');
-      } catch (er) { errSlot.replaceChildren(errBox(er)); btn.disabled = false; }
+      } catch (er) { errSlot.replaceChildren(errBox(er)); btn.disabled = false; if (mode === 'signup' && /expired|automated/.test(er.message)) fetchSignupToken(); }
     } },
       mode === 'signin'
-        ? [f('identifier', 'Username or email', 'text', { autocomplete: 'username', autocapitalize: 'none' }), f('password', 'Password', 'password', { autocomplete: 'current-password' })]
+        ? [f('identifier', 'Username or email', 'text', { autocomplete: 'username webauthn', autocapitalize: 'none' }), f('password', 'Password', 'password', { autocomplete: 'current-password' })]
         : [f('username', 'Username', 'text', { autocomplete: 'username', autocapitalize: 'none', minlength: '3', maxlength: '20', pattern: '[A-Za-z0-9_]+' }),
            h('div', { class: 'small muted' }, '3–20 letters, numbers or underscores'),
            f('displayName', 'Display name (optional)', 'text', { required: false, maxlength: '50' }),
            f('email', 'Email', 'email', { autocomplete: 'email' }),
            f('password', 'Password', 'password', { autocomplete: 'new-password', minlength: '8' }),
-           h('div', { class: 'small muted' }, 'At least 8 characters')],
-      h('button', { class: 'btn accent block', type: 'submit', style: 'margin-top:1.1rem' }, mode === 'signin' ? 'Sign in' : 'Create my account'));
+           honeypot(), agree],
+      h('button', { class: 'btn accent block', type: 'submit', style: 'margin-top:1.1rem' }, mode === 'signin' ? 'Sign in' : 'Create my account'),
+      mode === 'signin' && passkeysSupported() ? h('button', { class: 'btn ghost block', type: 'button', style: 'margin-top:.5rem', onclick: async () => { errSlot.replaceChildren(); try { const r = await passkeySignIn(); await refreshMe(); liveStart(); go(r.onboarded ? '#/' : '#/onboarding'); } catch (er) { errSlot.replaceChildren(errBox(er)); } } }, 'Sign in with a passkey') : null);
+    if (mode === 'signup') { const pw = form.querySelector('#password'); pw.after(passwordMeter(pw, () => [form.querySelector('#username').value, form.querySelector('#email').value.split('@')[0]])); pw.nextElementSibling.nextElementSibling?.classList.contains('small') && pw.nextElementSibling.nextElementSibling.remove(); }
     panel.replaceChildren(tabs, form, errSlot);
   }
   draw();

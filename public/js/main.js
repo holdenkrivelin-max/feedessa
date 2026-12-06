@@ -4,7 +4,9 @@ function needAuth(handler) {
   return async (params) => {
     if (!F.me) { try { await refreshMe(); } catch { return go('#/auth'); } }
     if (!F.me.onboarded) return go('#/onboarding');
-    return handler(params);
+    const out = handler(params);
+    if (typeof maybeConductPrompt === 'function') maybeConductPrompt();
+    return out;
   };
 }
 route('/auth', async (p) => { if (F.me) { return go(F.me.onboarded ? '#/' : '#/onboarding'); } authPage(p); });
@@ -33,12 +35,17 @@ route('/predict', needAuth(predictPage));
 route('/polls', needAuth(pollsPage));
 route('/poll/:slug/archive', needAuth(pollArchivePage));
 route('/poll/:slug', needAuth(pollPage));
+route('/security', needAuth(() => securityPage()));
+route('/profile/security', needAuth(() => securityPage()));
+route('/moderation', needAuth(() => moderationPage()));
+route('/conduct', () => { location.href = '/conduct'; });
+route('/safety', () => { location.href = '/safety'; });
 route('/about', async () => { if (!F.me) await peekMe(); aboutPage(); });
 
 (async function boot() {
   await peekMe();
   if (F.me) liveStart();
-  if (!F.me && !/^#\/(about|tour|auth)/.test(location.hash || '')) { location.hash = '#/auth'; return; }
+  if (!F.me && !/^#\/(about|tour|auth|conduct|safety)/.test(location.hash || '')) { location.hash = '#/auth'; return; }
   render();
 })();
 

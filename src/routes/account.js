@@ -7,6 +7,14 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 const { limiter } = require('../ratelimit');
 const { z, validate, id: idSchema } = require('../validate');
+const conduct = require('../safety/conduct');
+const { isDisposable } = require('../safety/disposable');
+const names = require('../safety/names');
+const passwords = require('../safety/passwords');
+const sc = require('../safety/crypto');
+// Signup form-token + timing check: on in production, opt-in elsewhere (SIGNUP_GUARD=1).
+const signupGuard = () => (process.env.SIGNUP_GUARD ? process.env.SIGNUP_GUARD === '1' : process.env.NODE_ENV === 'production');
+const MIN_FORM_MS = Number(process.env.SIGNUP_MIN_FORM_MS) || 2500;
 
 // limit(max, windowMs[, { by, store }]) -> route middleware. Keyed per route pattern + IP (signed out) or
 // user (signed in). Auth endpoints use the shared Postgres store in production (see ratelimit.js).
@@ -24,24 +32,40 @@ module.exports = (app) => {
 
   app.post('/api/auth/signup', limit(10, 60000, { by: byIp }), limit(50, 3600e3, { by: byIp }), wrap(async (req, res) => {
     const { username, email, password, displayName } = req.body || {};
+    // Bot checks first: a hidden "website" field people never see, and a signed form token that must be
+    // at least a couple of seconds old (bots submit instantly). Both explain themselves.
+    if (typeof req.body.website === 'string' && req.body.website.trim()) return bad(res, 'This sign-up looked automated (a hidden field was filled in). If you’re a person, reload the page and try again.');
+    if (signupGuard()) {
+      const tok = sc.readToken(req.body.formToken, 'signup');
+      if (!tok) return bad(res, 'Your sign-up form expired. Reload the page and try again.');
+      if (Date.now() - tok.t < MIN_FORM_MS) return bad(res, 'That was faster than a person can type, so it looked automated. Wait a moment and try again.', 429);
+    }
     if (typeof username !== 'string' || !USERNAME_RE.test(username)) return bad(res, 'Username must be 3–20 letters, numbers or underscores.');
     if (typeof email !== 'string' || !EMAIL_RE.test(email.trim()) || email.length > 200) return bad(res, 'Enter a valid email address.');
+    if (isDisposable(email.trim())) return bad(res, 'Please use a permanent email address. Throwaway email services can’t be used, because they make fake accounts easy.');
     if (displayName !== undefined && displayName !== null && typeof displayName !== 'string') return bad(res, 'Display name must be text.');
     if (typeof password !== 'string' || password.length < 8) return bad(res, 'Password must be at least 8 characters.');
     if (password.length > 72) return bad(res, 'Password must be 72 characters or fewer.');
+    if (req.body.acceptConduct !== true) return bad(res, 'Please read and agree to the Code of Conduct to create an account.');
     const dn = (typeof displayName === 'string' && displayName.trim()) || username;
     if (dn.length > 50) return bad(res, 'Display name is too long (50 max).');
     if (await db.get('SELECT 1 AS x FROM users WHERE lower(username) = lower(?)', [username])) return bad(res, 'That username is taken.', 409);
     if (await db.get('SELECT 1 AS x FROM users WHERE lower(email) = lower(?)', [email.trim()])) return bad(res, 'An account with that email already exists.', 409);
+    const un = await names.checkUsername(db, username);
+    if (!un.ok) return bad(res, un.reason);
+    const dnc = await names.checkDisplayName(db, dn);
+    if (!dnc.ok) return bad(res, dnc.reason);
+    try { await passwords.checkNewPassword(password, [username, email.split('@')[0]]); } catch (e) { return bad(res, e.message); }
     const hash = await bcrypt.hash(password, 11);
     let id;
     try {
-      id = await db.insert('INSERT INTO users (username, email, password_hash, display_name) VALUES (?,?,?,?)', [username, email.trim(), hash, dn]);
+      id = await db.insert('INSERT INTO users (username, email, password_hash, display_name, conduct_version, conduct_accepted_at) VALUES (?,?,?,?,?,?)', [username, email.trim(), hash, dn, conduct.VERSION, nowIso()]);
     } catch (e) {
       if (e.code === '23505') return bad(res, 'That username or email is already registered.', 409);
       throw e;
     }
-    await app.locals.startSession(res, id);
+    if (dnc.flag) await require('../safety/moderation').flag({ targetType: 'user', targetId: id, targetUserId: id, category: 'impersonation', details: dnc.flag });
+    await app.locals.finishSignIn(req, res, { id }, 'signup');
     res.json({ user: publicUser(await db.get('SELECT * FROM users WHERE id = ?', [id])), onboarded: false });
   }));
 
@@ -54,7 +78,12 @@ module.exports = (app) => {
     const u = await db.get('SELECT * FROM users WHERE lower(username) = lower(?) OR lower(email) = lower(?)', [id, id]);
     const ok = await bcrypt.compare(password.slice(0, 200), u ? u.password_hash : DUMMY_HASH);
     if (!u || !ok) return bad(res, 'Incorrect username/email or password.', 401);
-    await app.locals.startSession(res, u.id);
+    if (await app.locals.needsSecondStep(u)) {
+      app.locals.beginSecondStep(res, u);
+      const hasPasskey = !!(await db.get('SELECT 1 AS x FROM passkeys WHERE user_id = ?', [u.id]));
+      return res.json({ mfaRequired: true, methods: ['totp', 'recovery', ...(hasPasskey ? ['passkey'] : [])] });
+    }
+    await app.locals.finishSignIn(req, res, u, 'password');
     res.json({ user: publicUser(u), onboarded: !!u.onboarded });
   }));
 
@@ -72,6 +101,9 @@ module.exports = (app) => {
       followCounts: Object.entries(counts).map(([type, n]) => ({ type, n })),
       unread: (await db.get('SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND read_at IS NULL', [u.id])).n,
       followers: (await db.get("SELECT COUNT(*) AS n FROM follows WHERE target_type='user' AND target_id = ?", [u.id])).n,
+      conduct: { version: conduct.VERSION, acceptedVersion: u.conduct_version || null, needsAccept: u.conduct_version !== conduct.VERSION },
+      safety: { role: u.role || 'user', standing: u.standing || 'good', suspendedUntil: u.suspended_until || null, twoStep: !!u.totp_enabled_at,
+        unread: (await db.get('SELECT COUNT(*) AS n FROM safety_notices WHERE user_id = ? AND read_at IS NULL', [u.id])).n },
     };
   }
   app.get('/api/me', auth, wrap(async (req, res) => res.json(await mePayload(req.user))));
@@ -92,6 +124,11 @@ module.exports = (app) => {
       if (postsIn !== undefined && !posts) throw new Error('Unknown category.');
       if (displayName !== undefined && (typeof displayName !== 'string' || !displayName.trim() || displayName.length > 50)) throw new Error('Display name must be 1–50 characters.');
       if (bio !== undefined && (typeof bio !== 'string' || bio.length > 280)) throw new Error('Bio must be 280 characters or fewer.');
+      if (displayName !== undefined && displayName.trim() !== req.user.display_name) {
+        const chk = await names.checkDisplayName(db, displayName.trim(), { selfId: uid });
+        if (!chk.ok) throw new Error(chk.reason);
+        if (chk.flag) req.nameFlag = chk.flag;
+      }
       if (accountType !== undefined && !['person', 'publisher'].includes(accountType)) throw new Error('Invalid account type.');
       await db.tx(async (t) => {
         if (displayName !== undefined) await t.run('UPDATE users SET display_name = ? WHERE id = ?', [displayName.trim(), uid]);
@@ -102,6 +139,7 @@ module.exports = (app) => {
         if (onboarded !== undefined) await t.run('UPDATE users SET onboarded = ? WHERE id = ?', [!!onboarded, uid]);
       });
     } catch (e) { if (e.code) throw e; return bad(res, e.message); }
+    if (req.nameFlag) await require('../safety/moderation').flag({ targetType: 'user', targetId: uid, targetUserId: uid, category: 'impersonation', details: req.nameFlag });
     res.json(await mePayload(await db.get('SELECT * FROM users WHERE id = ?', [uid])));
   }));
 
