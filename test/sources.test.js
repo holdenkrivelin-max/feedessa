@@ -89,7 +89,7 @@ const fixture = http.createServer((req, res) => {
       assert.ok(!slugs.has(s.slug), 'dup slug ' + s.slug); slugs.add(s.slug);
       assert.ok(!feeds.has(s.feed), 'dup feed ' + s.feed); feeds.add(s.feed);
       assert.ok(/^https:\/\//.test(s.feed) || /^http:\/\//.test(s.feed), 'feed url ' + s.feed);
-      assert.ok(['outlet', 'blog', 'video', 'podcast', 'company', 'agency', 'community', 'reference'].includes(s.kind), 'kind ' + s.kind);
+      assert.ok(['outlet', 'blog', 'video', 'podcast', 'company', 'agency', 'community', 'reference', 'figure'].includes(s.kind), 'kind ' + s.kind);
       assert.ok(s.topics.length >= 1, s.slug + ' has no topic');
       for (const k of s.topics) assert.ok(topicKeys.has(k), `${s.slug}: unknown topic ${k}`);
       assert.ok(s.why.length >= 15 && s.why.length <= 200, `${s.slug} why length ${s.why.length}`);
