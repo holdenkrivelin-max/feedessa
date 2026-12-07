@@ -10,7 +10,7 @@ const bad = (res, msg, code = 400) => res.status(code).json({ error: msg });
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 const slugify = (s) => String(s).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w\s-]/g, '').trim().replace(/[\s_]+/g, '-').replace(/-+/g, '-').slice(0, 60);
 const cleanName = (s) => String(s || '').trim().replace(/\s+/g, ' ');
-const publicUser = (u) => ({ id: u.id, username: u.username, displayName: u.display_name, bio: u.bio, accountType: u.account_type, founderNo: u.founder_no || undefined });
+const publicUser = (u) => ({ id: u.id, username: u.username, displayName: u.display_name, bio: u.bio, accountType: u.account_type, founderNo: u.founder_no || undefined, avatar: require('./profilekit/avatars').avatarOf(u) });
 const likeEsc = (s) => s.replace(/[\\%_]/g, (m) => '\\' + m);
 // Strict: only canonical positive int32 strings/numbers ("12abc" used to parse as 12).
 const intParam = (v) => { const s = String(v ?? '').trim(); if (!/^[1-9][0-9]{0,9}$/.test(s)) return 0; const n = Number(s); return n < 2147483647 ? n : 0; };
@@ -94,7 +94,7 @@ async function prefParams(uid) {
 const POST_COLS = `p.id, p.user_id, p.kind, p.body, p.media_path, p.media_type, p.media_variants, p.link_url, p.category_id, p.subject_id,
   p.community_id, p.is_capture, p.place_name, p.place_lat, p.place_lng, p.place_type, p.center_id, p.created_at, p.like_count, p.comment_count, p.product_id, p.audience, p.place_post_kind`;
 const POST_SELECT = `
-  SELECT ${POST_COLS}, u.username, u.display_name, u.account_type, u.founder_no,
+  SELECT ${POST_COLS}, u.username, u.display_name, u.account_type, u.founder_no, ${require('./profilekit/avatars').avatarCols('u')},
     c.name AS category_name, c.slug AS category_slug, s.name AS subject_name, co.name AS community_name,
     ce.name AS center_name, ce.parent_id AS center_parent_id,
     EXISTS(SELECT 1 FROM likes l WHERE l.user_id = @me AND l.post_id = p.id) AS liked,
@@ -260,7 +260,7 @@ function shapeOne(r, chains, related, signedMap) {
   const post = {
     id: r.id, kind: r.kind, body: r.body, link: r.link_url, isCapture: !!r.is_capture,
     media: mediaOf(r, signedMap),
-    author: { id: r.user_id, username: r.username, displayName: r.display_name, accountType: r.account_type, founderNo: r.founder_no || undefined },
+    author: { id: r.user_id, username: r.username, displayName: r.display_name, accountType: r.account_type, founderNo: r.founder_no || undefined, avatar: require('./profilekit/avatars').avatarOf(r, { id: r.user_id }) },
     category: { id: r.category_id, slug: r.category_slug, name: r.category_name },
     subject: r.subject_id ? { id: r.subject_id, name: r.subject_name } : null,
     community: r.community_id ? { id: r.community_id, name: r.community_name } : null,

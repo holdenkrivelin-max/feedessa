@@ -213,13 +213,13 @@ module.exports = (app) => {
     const p = await readable(req, res); if (!p) return;
     const after = req.valid.query.after || 0;
     const LIM = 100;
-    const rows = await db.all(`SELECT c.id, c.body, c.created_at, c.user_id, u.username, u.display_name FROM comments c JOIN users u ON u.id = c.user_id
+    const rows = await db.all(`SELECT c.id, c.body, c.created_at, c.user_id, u.username, u.display_name, ${require('../profilekit/avatars').avatarCols('u')} FROM comments c JOIN users u ON u.id = c.user_id
       WHERE c.post_id = ? AND c.id > ? AND u.standing <> 'banned'
         AND NOT EXISTS (SELECT 1 FROM user_mutes m WHERE m.user_id = ? AND m.muted_id = c.user_id)
         AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id = ? AND b.blocked_id = c.user_id) OR (b.blocker_id = c.user_id AND b.blocked_id = ?))
       ORDER BY c.id ASC LIMIT ?`, [p.id, after, req.user.id, req.user.id, req.user.id, LIM + 1]);
     const page = rows.slice(0, LIM);
-    res.json({ comments: page.map((c) => ({ id: c.id, body: c.body, createdAt: c.created_at, own: c.user_id === req.user.id, author: { id: c.user_id, username: c.username, displayName: c.display_name } })), next: rows.length > LIM ? page[page.length - 1].id : null });
+    res.json({ comments: page.map((c) => ({ id: c.id, body: c.body, createdAt: c.created_at, own: c.user_id === req.user.id, author: { id: c.user_id, username: c.username, displayName: c.display_name, avatar: require('../profilekit/avatars').avatarOf(c, { id: c.user_id }) } })), next: rows.length > LIM ? page[page.length - 1].id : null });
   }));
   const commentBody = z.object({ body: z.string({ error: 'Write a comment first.' }).trim().min(1, 'Write a comment first.').max(1000, 'Comments are limited to 1000 characters.') });
   app.post('/api/posts/:id/comments', auth, idParams, app.locals.limit(Number(process.env.COMMENT_RATE_PER_MIN) || 30, 60000), validate({ body: commentBody }), wrap(async (req, res) => {
@@ -231,7 +231,7 @@ module.exports = (app) => {
     await notify(p.user_id, 'comment', req.user.id, p.id);
     await guard.record(req.user, { kind: 'comment', text: body });
     const c = await db.get('SELECT created_at FROM comments WHERE id = ?', [id]);
-    res.json({ comment: { id, body, createdAt: c.created_at, own: true, author: { username: req.user.username, displayName: req.user.display_name } } });
+    res.json({ comment: { id, body, createdAt: c.created_at, own: true, author: { id: req.user.id, username: req.user.username, displayName: req.user.display_name, avatar: (await require('../profilekit/avatars').attachAvatars([{ id: req.user.id }]))[0].avatar } } });
   }));
   app.delete('/api/comments/:id', auth, idParams, wrap(async (req, res) => {
     const r = await db.run('DELETE FROM comments WHERE id = ? AND user_id = ?', [req.params.id, req.user.id]);

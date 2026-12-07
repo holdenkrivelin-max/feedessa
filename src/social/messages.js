@@ -17,7 +17,8 @@ const blockedEither = async (a, b) => !!(await db.get('SELECT 1 AS x FROM blocks
 const iBlock = async (a, b) => !!(await db.get('SELECT 1 AS x FROM blocks WHERE blocker_id=? AND blocked_id=?', [a, b]));
 const followsUser = async (a, b) => !!(await db.get("SELECT 1 AS x FROM follows WHERE user_id=? AND target_type='user' AND target_id=?", [a, b]));
 const connected = async (a, b) => (await followsUser(a, b)) || (await followsUser(b, a));
-const userShape = (u) => u && ({ id: u.id, username: u.username, displayName: u.display_name, accountType: u.account_type });
+const userShape = (u) => u && ({ id: u.id, username: u.username, displayName: u.display_name, accountType: u.account_type, avatar: u.avatar });
+const attachAvatars = (list) => require('../profilekit/avatars').attachAvatars(list);
 const msgPreview = (m) => (m.kind === 'image' ? '📷 Photo' : m.kind === 'video' ? '🎬 Video' : m.body);
 
 async function systemMessage(convId, actorId, body) {
@@ -78,6 +79,8 @@ module.exports = (app) => {
       out.name = conv.name;
       out.canSend = !!(mine && mine.status === 'active');
     }
+    await attachAvatars(out.members);
+    if (out.other) await attachAvatars([out.other]);
     return out;
   }
 
@@ -126,6 +129,7 @@ module.exports = (app) => {
     const ids = rows.map((r) => r.id);
     const others = ids.length ? await db.all(`SELECT cm.conversation_id, u.id, u.username, u.display_name, u.account_type FROM conversation_members cm JOIN users u ON u.id = cm.user_id
       WHERE cm.conversation_id = ANY(@ids) AND cm.user_id <> @me AND cm.status <> 'left' ORDER BY cm.joined_at`, { ids, me }) : [];
+    await attachAvatars(others);
     const byConv = new Map();
     for (const o of others) { if (!byConv.has(o.conversation_id)) byConv.set(o.conversation_id, []); byConv.get(o.conversation_id).push(o); }
     const blockedSet = new Set((await db.all('SELECT blocked_id FROM blocks WHERE blocker_id = ?', [me])).map((r) => r.blocked_id));
@@ -161,7 +165,9 @@ module.exports = (app) => {
         AND NOT EXISTS(SELECT 1 FROM blocks b WHERE (b.blocker_id = @me AND b.blocked_id = u.id) OR (b.blocker_id = u.id AND b.blocked_id = @me))
         AND (@q = '' OR u.username LIKE @like ESCAPE '\\' OR u.display_name LIKE @like ESCAPE '\\')
       ORDER BY lower(u.display_name) LIMIT 200`, { me, q, like });
-    res.json({ contacts: rows.map((u) => ({ ...userShape(u), bio: u.bio, iFollow: u.i_follow, followsMe: u.follows_me, canMessage: u.i_follow })) });
+    const contacts = rows.map((u) => ({ ...userShape(u), bio: u.bio, iFollow: u.i_follow, followsMe: u.follows_me, canMessage: u.i_follow }));
+    await attachAvatars(contacts);
+    res.json({ contacts });
   }));
 
   // ---------- start a DM ----------
@@ -226,15 +232,17 @@ module.exports = (app) => {
       await db.run('UPDATE conversation_members SET last_delivered_message_id = ? WHERE conversation_id = ? AND user_id = ?', [c.conv.last_message_id, c.conv.id, me]);
       rt.publish((await audience(c.conv.id)).filter((u) => u !== me), 'receipt', { conversationId: c.conv.id });
     }
-    res.json({
-      messages: page.map((m) => ({
+    const msgOut = page.map((m) => ({
         id: m.id, kind: m.kind, body: m.body, createdAt: m.created_at, own: m.user_id === me,
         sender: m.user_id ? { id: m.user_id, username: m.username, displayName: m.display_name } : null,
         media: m.media_path ? { url: '/uploads/' + m.media_path, type: m.media_type } : null,
         replyTo: m.r_id ? { id: m.r_id, text: m.r_hidden ? 'You deleted this message' : msgPreview({ kind: m.r_kind, body: m.r_body }), sender: m.r_name, own: m.r_user === me } : null,
         replyCount: m.reply_count,
         reactions: rmap.get(m.id) || [],
-      })),
+      }));
+    await attachAvatars(msgOut.map((m) => m.sender).filter(Boolean));
+    res.json({
+      messages: msgOut,
       hasMore: rows.length > PAGE,
       typing: rt.typingIn(c.conv.id, me),
     });

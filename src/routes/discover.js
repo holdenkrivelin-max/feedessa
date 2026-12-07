@@ -28,7 +28,7 @@ module.exports = (app) => {
   const isF = async (me, type, id) => !!(await db.get('SELECT 1 AS x FROM follows WHERE user_id=? AND target_type=? AND target_id=?', [me, type, id]));
   const catBySlug = (slug) => db.get("SELECT id, slug, name FROM interests WHERE kind='category' AND slug = ?", [String(slug || '')]);
 
-  const userCard = (u, me) => ({ id: u.id, username: u.username, displayName: u.display_name, bio: u.bio, accountType: u.account_type, founderNo: u.founder_no || undefined, following: !!u.following, isMe: u.id === me });
+  const userCard = (u, me) => ({ id: u.id, username: u.username, displayName: u.display_name, bio: u.bio, accountType: u.account_type, founderNo: u.founder_no || undefined, following: !!u.following, isMe: u.id === me, avatar: require('../profilekit/avatars').avatarOf(u) });
   const USER_FOLLOW = `EXISTS(SELECT 1 FROM follows f WHERE f.user_id = @me AND f.target_type='user' AND f.target_id = u.id) AS following`;
   const SUBJ_COLS = `s.id, s.slug, s.name, c.slug AS "categorySlug", c.name AS "categoryName",
     (SELECT COUNT(*) FROM follows f WHERE f.target_type='subject' AND f.target_id = s.id) AS followers,
@@ -43,7 +43,7 @@ module.exports = (app) => {
 
   async function lists(me, catId, searching = false, like = '') {
     const p = { me, cat: catId || 0, like };
-    const creatorsSql = (type) => `SELECT u.*, ${USER_FOLLOW} FROM users u
+    const creatorsSql = (type) => `SELECT u.*, ${require('../profilekit/avatars').avatarCols('u')}, ${USER_FOLLOW} FROM users u
       WHERE u.account_type = '${type}' AND u.id != @me AND u.onboarded
         AND EXISTS (SELECT 1 FROM creator_categories cc WHERE cc.user_id = u.id AND (@cat = 0 OR cc.interest_id = @cat))
         ${searching ? SEARCH_USER : ''}
@@ -132,21 +132,24 @@ module.exports = (app) => {
 
   // ---------- profiles ----------
   app.get('/api/users/lookup', auth, wrap(async (req, res) => {
-    const u = await db.get(`SELECT u.*, ${USER_FOLLOW} FROM users u WHERE lower(u.username) = lower(@un)`, { me: req.user.id, un: String(req.query.username || '').replace(/^@/, '') });
+    const u = await db.get(`SELECT u.*, ${require('../profilekit/avatars').avatarCols('u')}, ${USER_FOLLOW} FROM users u WHERE lower(u.username) = lower(@un)`, { me: req.user.id, un: String(req.query.username || '').replace(/^@/, '') });
     if (!u) return bad(res, 'No creator with that username.', 404);
     res.json({ user: userCard(u, req.user.id) });
   }));
   app.get('/api/users/:username', auth, pageQuery, wrap(async (req, res) => {
     const me = req.user.id;
-    const u = await db.get(`SELECT u.*, ${USER_FOLLOW} FROM users u WHERE lower(u.username) = lower(@un)`, { me, un: String(req.params.username).slice(0, 40) });
+    const u = await db.get(`SELECT u.*, ${require('../profilekit/avatars').avatarCols('u')}, ${USER_FOLLOW} FROM users u WHERE lower(u.username) = lower(@un)`, { me, un: String(req.params.username).slice(0, 40) });
     if (!u || (u.standing === 'banned' && u.id !== me && req.user.role !== 'admin')) return bad(res, 'No such user.', 404);
     const before = req.valid.query.before;
     const capOnly = req.query.captures === '1';
     const rows = await db.all(`${POST_SELECT} WHERE p.user_id = @uid AND (p.audience IS NULL OR p.user_id = @me) ${capOnly ? 'AND p.is_capture' : ''} AND p.id < @before ORDER BY p.id DESC LIMIT 21`, { me, uid: u.id, before });
     const posts = await shapeRows(rows.slice(0, 20), me);
     const stat = async (sql) => (await db.get(sql, [u.id])).n;
+    const prof = require('../profilekit');
     res.json({
       user: userCard(u, me),
+      profile: await prof.profileExtras(u.id),
+      pinnedPost: await prof.pinnedPost(u.id, me),
       relationship: u.id === me ? null : {
         blocked: !!(await db.get('SELECT 1 AS x FROM blocks WHERE blocker_id = ? AND blocked_id = ?', [me, u.id])),
         muted: !!(await db.get('SELECT 1 AS x FROM user_mutes WHERE user_id = ? AND muted_id = ?', [me, u.id])),
@@ -196,7 +199,7 @@ module.exports = (app) => {
     // One set-based query per follow type (this used to issue 2 queries per followed source).
     const last = (col, ref) => `(SELECT pp.created_at FROM posts pp WHERE pp.${col} = ${ref} ORDER BY pp.id DESC LIMIT 1) AS "lastPostAt",
       (SELECT COUNT(*) FROM posts pp WHERE pp.${col} = ${ref}) AS "postCount"`; // col/ref are fixed literals below
-    const users = (await db.all(`SELECT u.*, fw.created_at AS since, ${last('user_id', 'u.id')} FROM follows fw JOIN users u ON u.id = fw.target_id
+    const users = (await db.all(`SELECT u.*, ${require('../profilekit/avatars').avatarCols('u')}, fw.created_at AS since, ${last('user_id', 'u.id')} FROM follows fw JOIN users u ON u.id = fw.target_id
       WHERE fw.user_id = @me AND fw.target_type = 'user' ORDER BY fw.created_at DESC, fw.id DESC`, { me }))
       .map((u) => ({ ...userCard({ ...u, following: true }, me), since: u.since, lastPostAt: u.lastPostAt, posts: u.postCount }));
     const subjects = (await db.all(`SELECT ${SUBJ_COLS}, fw.created_at AS since, ${last('subject_id', 's.id')} FROM follows fw JOIN interests s ON s.id = fw.target_id JOIN interests c ON c.id = s.parent_id

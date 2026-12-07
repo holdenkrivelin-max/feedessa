@@ -107,8 +107,10 @@ module.exports = (app) => {
   const catRows = () => db.all("SELECT id, slug, name FROM interests WHERE kind='category' ORDER BY id");
   async function mePayload(u) {
     const counts = Object.fromEntries((await db.all('SELECT target_type AS t, COUNT(*) AS n FROM follows WHERE user_id = ? GROUP BY target_type', [u.id])).map((r) => [r.t, r.n]));
+    const pu = publicUser(u);
+    await require('../profilekit/avatars').attachAvatars([pu]);
     return {
-      user: publicUser(u),
+      user: pu,
       onboarded: !!u.onboarded,
       interests: await db.all('SELECT i.id, i.slug, i.name FROM user_interests ui JOIN interests i ON i.id = ui.interest_id WHERE ui.user_id = ? ORDER BY i.id', [u.id]),
       postsIn: await db.all('SELECT i.id, i.slug, i.name FROM creator_categories cc JOIN interests i ON i.id = cc.interest_id WHERE cc.user_id = ? ORDER BY i.id', [u.id]),
@@ -119,6 +121,7 @@ module.exports = (app) => {
       safety: { role: u.role || 'user', standing: u.standing || 'good', suspendedUntil: u.suspended_until || null, twoStep: !!u.totp_enabled_at,
         unread: (await db.get('SELECT COUNT(*) AS n FROM safety_notices WHERE user_id = ? AND read_at IS NULL', [u.id])).n },
       isAdmin: u.role === 'admin' || undefined,
+      profile: await require('../profilekit').profileExtras(u.id),
     };
   }
   app.get('/api/me', auth, wrap(async (req, res) => res.json(await mePayload(req.user))));
@@ -138,7 +141,7 @@ module.exports = (app) => {
       if (interests !== undefined && !ints) throw new Error('Unknown interest category.');
       if (postsIn !== undefined && !posts) throw new Error('Unknown category.');
       if (displayName !== undefined && (typeof displayName !== 'string' || !displayName.trim() || displayName.length > 50)) throw new Error('Display name must be 1–50 characters.');
-      if (bio !== undefined && (typeof bio !== 'string' || bio.length > 280)) throw new Error('Bio must be 280 characters or fewer.');
+      if (bio !== undefined && (typeof bio !== 'string' || bio.length > 160)) throw new Error('Bio must be 160 characters or fewer.');
       if (displayName !== undefined && displayName.trim() !== req.user.display_name) {
         const chk = await names.checkDisplayName(db, displayName.trim(), { selfId: uid });
         if (!chk.ok) throw new Error(chk.reason);
@@ -223,11 +226,11 @@ module.exports = (app) => {
   // Newest first, keyset-paged with ?before=<notification id>.
   app.get('/api/notifications', auth, validate({ query: z.looseObject({ before: z.union([z.literal(''), idSchema]).optional() }) }), wrap(async (req, res) => {
     const before = req.valid.query.before || 2147483647;
-    const rows = await db.all(`SELECT n.id, n.type, n.post_id, n.created_at, n.read_at, n.detail, u.username, u.display_name,
+    const rows = await db.all(`SELECT n.id, n.type, n.post_id, n.created_at, n.read_at, n.detail, n.actor_id, u.username, u.display_name, ${require('../profilekit/avatars').avatarCols('u')},
         (SELECT substr(body,1,80) FROM posts WHERE id = n.post_id) AS snippet
       FROM notifications n JOIN users u ON u.id = n.actor_id WHERE n.user_id = ? AND n.id < ? ORDER BY n.id DESC LIMIT 51`, [req.user.id, before]);
     const page = rows.slice(0, 50);
-    res.json({ notifications: page.map((r) => ({ id: r.id, type: r.type, postId: r.post_id, createdAt: r.created_at, read: !!r.read_at, actor: { username: r.username, displayName: r.display_name }, snippet: r.snippet, detail: r.detail || null })), next: rows.length > 50 ? page[page.length - 1].id : null });
+    res.json({ notifications: page.map((r) => ({ id: r.id, type: r.type, postId: r.post_id, createdAt: r.created_at, read: !!r.read_at, actor: { id: r.actor_id, username: r.username, displayName: r.display_name, avatar: require('../profilekit/avatars').avatarOf(r, { id: r.actor_id }) }, snippet: r.snippet, detail: r.detail || null })), next: rows.length > 50 ? page[page.length - 1].id : null });
   }));
   app.post('/api/notifications/read', auth, wrap(async (req, res) => {
     await db.run('UPDATE notifications SET read_at = ? WHERE user_id = ? AND read_at IS NULL', [nowIso(), req.user.id]);
