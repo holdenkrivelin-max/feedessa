@@ -170,9 +170,10 @@ button.chip,a.chip{min-height:36px}
 .lp a:focus-visible,.lp button:focus-visible{outline-color:var(--accent-hi)}
 
 /* ---- Tour ---- */
+/* Tour header is cream (not the sand gradient) so the gold wordmark meets AA contrast: 4.8:1 vs 3.6:1. */
 .tour{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;background:var(--bg)}
 .tour-wrap{width:100%;max-width:680px;margin:0 auto;padding:0 1rem}
-.tour-top{position:sticky;top:0;z-index:20;background:linear-gradient(135deg,var(--plum),var(--plum-deep) 65%,var(--surface));padding-top:env(safe-area-inset-top);border-bottom:1px solid var(--line-strong)}
+.tour-top{position:sticky;top:0;z-index:20;background:var(--surface);padding-top:env(safe-area-inset-top);border-bottom:1px solid var(--line-strong)}
 .tour-top .row{padding-top:.5rem;padding-bottom:.5rem}
 .tour-top .brand{display:flex;align-items:center;gap:.5rem;text-decoration:none;flex:1}
 .tour-count{color:var(--text);font-size:.82rem;font-variant-numeric:tabular-nums}

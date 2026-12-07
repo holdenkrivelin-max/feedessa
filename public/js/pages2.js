@@ -79,7 +79,7 @@ async function searchPage(params) {
   const view = h('div');
   shell(view, 'search');
   const q = params.query.q || '';
-  const input = h('input', { type: 'search', value: q, placeholder: 'Search interests, topics, creators, content', 'aria-label': 'Search', maxlength: '80', autofocus: !q });
+  const input = h('input', { type: 'search', value: q, placeholder: 'Search topics, creators', 'aria-label': 'Search', maxlength: '80', autofocus: !q });
   const out = h('div');
   view.append(h('h1', {}, 'Search'), h('form', { class: 'row', onsubmit: (e) => { e.preventDefault(); go('#/search?q=' + encodeURIComponent(input.value.trim())); } }, input, h('button', { class: 'btn accent', type: 'submit' }, 'Go')), out);
   if (!q) return out.append(richEmpty({ art: 'search', title: 'Search for anything you care about', body: 'Search finds interests, topics, creators, communities, places and posts. It never adds anything to your feed — only a Follow tap does. Becka can use your searches to suggest things (you control that in Feed Control).',
