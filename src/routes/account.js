@@ -65,6 +65,7 @@ module.exports = (app) => {
       throw e;
     }
     if (dnc.flag) await require('../safety/moderation').flag({ targetType: 'user', targetId: id, targetUserId: id, category: 'impersonation', details: dnc.flag });
+    await require('../share').attribute(req, res, id); // credit the ?ref= link that brought this person, if any
     await app.locals.finishSignIn(req, res, { id }, 'signup');
     res.json({ user: publicUser(await db.get('SELECT * FROM users WHERE id = ?', [id])), onboarded: false });
   }));

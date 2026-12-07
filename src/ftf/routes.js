@@ -361,7 +361,7 @@ module.exports = (app) => {
       body: `<p class="kicker">Digital Tag · product</p><h1>${esc(p.name)}</h1><p class="tagline">Your Interests. Your Feed.</p>
         ${productCardHtml(p, `<p class="muted small" style="margin:.5rem 0 0">Tagged by <b>${esc(t.display_name)}</b> (@${esc(t.username)})${where ? ` ${esc(where)}` : ''}.</p>`)}
         ${qrBlock(`/qr/t/${t.id}.svg`, 'Scan to open this tag')}
-        <p class="permalink-cta"><a class="btn accent block" href="/#/auth">Open in Feedessa</a></p>
+        <p class="permalink-cta"><a class="btn accent block" href="/#/auth">Join Feedessa</a></p>
         <p class="center small"><a href="/#/auth">Get your own digital tag</a> · <a href="/#/tour">How Feedessa works</a></p>
         <p class="center small muted">Product data: ${esc(products.DB_LABEL[p.source] || '')} (open database). Locations are never shown exactly.</p>
 `,
@@ -379,7 +379,7 @@ module.exports = (app) => {
       canonical: `${publicOrigin(req)}/product/${encodeURIComponent(p.slug)}`, image: p.image_url || undefined,
       body: `<p class="kicker">Digital Tag · product</p><h1>${esc(p.name)}</h1><p class="tagline">Your Interests. Your Feed.</p>${productCardHtml(p)}
         ${qrBlock(`/qr/product/${encodeURIComponent(p.slug)}.svg`, 'Scan to open this product')}
-        <p class="permalink-cta"><a class="btn accent block" href="/#/auth">Open in Feedessa</a></p>
+        <p class="permalink-cta"><a class="btn accent block" href="/#/auth">Join Feedessa</a></p>
         <p class="center small"><a href="/#/auth">Get your own digital tag</a></p>
 `,
     })(req, res);
@@ -393,11 +393,12 @@ module.exports = (app) => {
       title: `${name} (@${u.username}) — digital tag on Feedessa`,
       description: `Follow @${u.username} on Feedessa. Your Interests. Your Feed.`,
       canonical: `${publicOrigin(req)}/u/${encodeURIComponent(u.username)}`,
+      og: { kicker: u.account_type === 'publisher' ? 'Publisher on Feedessa' : 'Profile on Feedessa', title: name, subtitle: `@${u.username} · follow them on Feedessa` },
       body: `<p class="kicker">Digital tag</p><h1>${esc(name)}</h1><p class="tagline">Your Interests. Your Feed.</p>
         <div class="card permalink-card"><div class="row gap"><div class="avatar" aria-hidden="true">${esc((String(name).trim()[0] || '?').toUpperCase())}</div><div><b>${esc(name)}</b><div class="muted small">@${esc(u.username)}${u.account_type === 'publisher' ? ' · Publisher' : ''}</div></div></div>
         <p class="muted" style="margin:.8rem 0 0">Their posts stay in Feedessa for people who follow them — never an algorithm.</p></div>
         ${qrBlock(`/qr/u/${encodeURIComponent(u.username)}.svg`, `Scan to open @${u.username}`)}
-        <p class="permalink-cta"><a class="btn accent block" href="/#/auth">Follow on Feedessa</a></p>
+        <p class="permalink-cta"><a class="btn accent block" href="/#/auth">Join Feedessa to follow</a></p>
         <p class="center small"><a href="/#/auth">Get your own digital tag</a></p>
 `,
     })(req, res);
@@ -411,10 +412,11 @@ module.exports = (app) => {
     if (t) title = `${t.name} — Feed the Feed on Feedessa`;
     else if (q.product) { const p = await db.get('SELECT name FROM products WHERE id = ?', [intParam(q.product)]); if (p) title = `${p.name} — Feed the Feed on Feedessa`; }
     return page({
-      title, description: 'Capture anything and Feedessa opens everything related — topics, sources, people, places and posts — to follow if you want. Your Interests. Your Feed.',
+      title, og: { kicker: 'Feed the Feed', title: title.replace(/ — Feed the Feed on Feedessa$/, '').replace(/ on Feedessa$/, ''), subtitle: 'Everything related: topics, sources, people and places.' },
+      description: 'Capture anything and Feedessa opens everything related — topics, sources, people, places and posts — to follow if you want. Your Interests. Your Feed.',
       body: `<p class="kicker">Feed the Feed</p><h1>${esc(title.replace(/ — Feed the Feed on Feedessa$/, '').replace(/ on Feedessa$/, ''))}</h1><p class="tagline">Your Interests. Your Feed.</p>
         <div class="card permalink-card"><p class="muted" style="margin:0">Someone shared a Feed the Feed page: everything related to one item — topics, real sources, people and places — each one followable. Nothing is ever followed for you.</p></div>
-        <p class="permalink-cta"><a class="btn accent block" href="/#/auth">Open in Feedessa</a></p>
+        <p class="permalink-cta"><a class="btn accent block" href="/#/auth">Join Feedessa</a></p>
 `,
     })(req, res);
   }));

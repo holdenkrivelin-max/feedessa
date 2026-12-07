@@ -6,6 +6,7 @@
 // public fields plus the Feedessa brand image, so iMessage can show a rich bubble
 // without leaking private content. Signed-in visitors are sent to the in-app post.
 const { db, wrap, intParam } = require('./lib');
+const card = require('./share/card');
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -19,11 +20,17 @@ function publicOrigin(req) {
   return `${proto}://${host}`;
 }
 
-function page({ status = 200, title, description, canonical, image, body, large = false }) {
+// og: { kicker, title, subtitle, lines } renders a signed 1200x630 card (src/share/card.js) as the preview image, so every
+// shared link unfurls as a Feedessa card. Pages that bring their own image keep it.
+function page({ status = 200, title, description, canonical, image, body, large = false, og = null }) {
   return (req, res) => {
     const origin = publicOrigin(req);
     const url = canonical || `${origin}${req.path}`;
+    if (og && !image) { image = card.cardUrl(origin, og); large = true; }
     const img = image || `${origin}/brand/icon-512.png?r=graphite1`;
+    // Keep the sharer's ?ref= on every join link so attribution survives the trip to the sign-up form.
+    const ref = req.shareRef && req.shareRef.username;
+    if (ref) body = String(body).replaceAll('href="/#/auth"', `href="/?ref=${encodeURIComponent(ref)}#/auth"`);
     const desc = description || 'Your Interests. Your Feed.';
     res.status(status).type('html').set('Cache-Control', status === 200 ? 'public, max-age=60, must-revalidate' : 'no-store');
     res.send(`<!doctype html>
@@ -103,6 +110,7 @@ module.exports = (app) => {
       title,
       description,
       canonical: `${publicOrigin(req)}/p/${row.id}`,
+      og: { kicker: 'Shared post' + publisher, title: `A post from ${name}`, subtitle: `${at} on Feedessa. Post content stays in Feedessa for people who follow the source.` },
       body: `<p class="kicker">Shared post</p>
         <h1>A post from ${esc(name)}</h1>
         <p class="tagline">Your Interests. Your Feed.</p>

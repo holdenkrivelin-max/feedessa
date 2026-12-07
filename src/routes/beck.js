@@ -43,8 +43,7 @@ module.exports = (app) => {
   });
 
   // ---------- proposals ----------
-  app.get('/api/beck', auth, wrap(async (req, res) => {
-    const me = req.user.id;
+  async function beckPayload(me) {
     const ctx = await context(me);
     const scores = new Map();
     const bump = (t, n, why) => { if (!t || isFollowedTopic(ctx, t) || ctx.dismissed.has(`beck:topic:${t.key}`)) return; const cur = scores.get(t.key) || { t, n: 0, whys: [] }; cur.n += n; if (why && !cur.whys.includes(why)) cur.whys.push(why); scores.set(t.key, cur); };
@@ -69,14 +68,16 @@ module.exports = (app) => {
     const pref = await db.get('SELECT city, city_lat, city_lng FROM helper_prefs WHERE user_id = ?', [me]);
     const lastCap = await db.get('SELECT place_name, place_lat, place_lng FROM posts WHERE user_id = ? AND is_capture AND place_lat IS NOT NULL ORDER BY id DESC LIMIT 1', [me]);
     const explore = (play.length ? play : CATEGORIES.map((c) => c.slug)).map((slug) => { const c = kb.category(slug); return { slug, name: c.name, intro: c.intro, topics: kb.topicsIn(slug).length, starters: kb.starters(slug, 4).map((t) => ({ key: t.key, name: t.name })) }; });
-    res.json({
+    return {
       suggestions, coldStart, explore,
       place: { city: pref?.city || null, hasCapture: !!lastCap, captureName: lastCap?.place_name || null },
       followingPlaces: ctx.followedCenters.filter((c) => c.osm_ref).map((c) => ({ id: c.id, name: c.name })),
       handoff: { to: 'becka', label: 'Ask Becka who to follow', text: '' },
       aiAvailable: !!process.env.BECKA_AI_API_KEY, note: NOTE,
-    });
-  }));
+    };
+  }
+  app.locals.beckPayload = beckPayload;
+  app.get('/api/beck', auth, wrap(async (req, res) => res.json(await beckPayload(req.user.id))));
 
   // ---------- one topic (explainer page) ----------
   app.get('/api/beck/topic/:cat/:slug', auth, wrap(async (req, res) => {

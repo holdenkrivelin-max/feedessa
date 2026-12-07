@@ -267,7 +267,7 @@ module.exports = (app) => {
         <p class="tagline">Your Interests. Your Feed.</p>
         <div class="card permalink-card wr-card">${rows || '<p class="muted">A quiet week.</p>'}</div>
         <p class="small muted">Shared by @${esc(s.username)}. Only what they chose to share is shown.</p>
-        <p class="permalink-cta"><a class="btn accent block" href="/#/auth">Make your own feed</a></p>`,
+        <p class="permalink-cta"><a class="btn accent block" href="/#/auth">Join Feedessa</a></p>`,
     })(req, res);
   }));
 };

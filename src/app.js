@@ -179,6 +179,9 @@ function buildApp() {
     } catch (e) { next(e); }
   });
 
+  // Public links may carry the sharer's ?ref=<username>: remember it (signed cookie) and count the open.
+  app.use(require('./share').refMiddleware(app));
+
   // ---------- API-wide rate limits (per user when signed in, else per IP; per instance, in memory) ----------
   const RPM = Number(process.env.API_RATE_PER_MIN) || 600;
   const WPM = Number(process.env.API_WRITE_RATE_PER_MIN) || 120;
@@ -199,6 +202,7 @@ function buildApp() {
   require('./routes/beck')(app);
   require('./routes/sources')(app);
   require('./permalink')(app);
+  require('./share')(app);
   require('./daily')(app);
   require('./ftf/routes')(app);
   require('./social')(app);
