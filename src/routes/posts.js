@@ -6,6 +6,7 @@ const { z, validate, id: idSchema, before: beforeSchema, encodeCursor, decodeCur
 const jobs = require('../jobs');
 const guard = require('../safety/guard');
 const sources = require('../sources');
+const follow = require('../follow');
 
 const PAGE = 20;
 const idParams = validate({ params: z.object({ id: idSchema }) });
@@ -30,7 +31,9 @@ module.exports = (app) => {
     // Source items: on the first page, or when the client pages with a cursor (legacy ?before= paging is posts-only).
     const withItems = (first || cur) && pp.src_sources !== false;
     const itemBefore = cur && typeof cur.t === 'string' && !Number.isNaN(Date.parse(cur.t)) && Number.isInteger(cur.i) ? { t: cur.t, i: cur.i } : null;
-    const srcIds = withItems ? (await db.all("SELECT f.target_id AS id FROM follows f JOIN sources s ON s.id = f.target_id AND s.active WHERE f.user_id = ? AND f.target_type = 'source'", [me])).map((r) => r.id) : [];
+    // Every source whose items reach this feed: followed directly, or through a followed topic or whole category.
+    const srcMap = withItems ? await follow.feedSources(me, pp) : new Map();
+    const srcIds = [...srcMap.keys()];
     // First page only: header facts, fetched in parallel with the page (they used to be recomputed on every page).
     const [rows, itemRows, fc, hidden] = await Promise.all([
       db.all(FEED_SQL, { ...pp, before, after: 0, lim: PAGE + 1 }),
@@ -49,7 +52,7 @@ module.exports = (app) => {
     const ti = taken.filter((x) => x.k === 'i').map((x) => x.r);
     const posts = await shapeRows(tp, me);
     const byId = new Map(posts.map((p) => [p.id, p]));
-    const entries = taken.map((x) => (x.k === 'p' ? { type: 'post', ...byId.get(x.r.id) } : sources.shapeItem(x.r, { why: [`You follow ${x.r.source_name}`] })));
+    const entries = taken.map((x) => (x.k === 'p' ? { type: 'post', ...byId.get(x.r.id) } : sources.shapeItem(x.r, { why: (srcMap.get(x.r.source_id) || { why: [`You follow ${x.r.source_name}`] }).why })));
     const morePosts = rows.length > tp.length;
     const moreItems = itemRows.length > ti.length;
     const lastP = tp.length ? tp[tp.length - 1].id : before;
@@ -70,11 +73,19 @@ module.exports = (app) => {
     res.json(out);
   }));
   // Freshness check (polling fallback when live updates are off): how many feed posts are newer than `after`.
-  app.get('/api/feed/updates', auth, validate({ query: z.looseObject({ after: idSchema }) }), wrap(async (req, res) => {
+  // ?since=<ISO time of the newest source item shown> also counts new items from sources that reach the feed.
+  app.get('/api/feed/updates', auth, validate({ query: z.looseObject({ after: idSchema, since: z.string().max(40).optional() }) }), wrap(async (req, res) => {
     const pp = await prefParams(req.user.id);
     const r = await db.get(`${feedIdsSql('prefs')} SELECT COUNT(*) AS n, MAX(id) AS newest FROM top`, { ...pp, before: MAX_ID, after: req.valid.query.after, lim: 100 });
+    let items = 0;
+    const since = req.valid.query.since && !Number.isNaN(Date.parse(req.valid.query.since)) ? new Date(req.valid.query.since).toISOString() : null;
+    if (since && pp.src_sources !== false) {
+      const ids = [...(await follow.feedSources(req.user.id, pp)).keys()];
+      if (ids.length) items = Number((await db.get('SELECT COUNT(*) AS n FROM (SELECT 1 FROM source_items si WHERE si.source_id = ANY(?::int[]) AND si.published_at > ?::timestamptz AND si.published_at <= now() + interval \'5 minutes\' LIMIT 100) x', [ids, since])).n);
+    }
     res.set('Cache-Control', 'private, no-store');
-    res.json({ count: r.n, newest: r.newest || null, capped: r.n >= 100 });
+    const n = Number(r.n) + items;
+    res.json({ count: n, posts: Number(r.n), items, newest: r.newest || null, capped: n >= 100 });
   }));
 
   // ---------- create / delete ----------

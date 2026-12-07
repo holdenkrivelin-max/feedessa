@@ -193,6 +193,7 @@ function buildApp() {
 
   require('./safety/crypto').setMasterSecret(SECRET);
   app.use('/api', require('./safety').standingGate);
+  app.use('/api', require('./follow').openMiddleware()); // private "you keep opening X" counts for Becka (never a follow)
   require('./routes/account')(app);
   require('./safety')(app);
   require('./routes/discover')(app);
@@ -205,6 +206,7 @@ function buildApp() {
   require('./share')(app);
   require('./daily')(app);
   require('./ftf/routes')(app);
+  require('./follow/routes')(app);
   require('./social')(app);
   require('./media-jobs');
 

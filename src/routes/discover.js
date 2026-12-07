@@ -11,6 +11,8 @@ const pageQuery = validate({ query: z.looseObject({ before: beforeSchema }) });
 const tsQuery = (q) => q.split(/\s+/).map((t) => t.replace(/[^\p{L}\p{N}_]/gu, '')).filter(Boolean).slice(0, 8).map((t) => t.toLowerCase() + ':*').join(' & ');
 
 const guard = require('../safety/guard');
+const follow = require('../follow');
+const { prefParams } = require('../lib');
 module.exports = (app) => {
   const auth = app.locals.auth;
   const FOLLOW_TYPES = ['user', 'subject', 'category', 'community', 'center', 'source', 'product'];
@@ -177,7 +179,8 @@ module.exports = (app) => {
     if (!r) return bad(res, `You can follow up to ${FOLLOW_LIMIT} sources. Unfollow something first.`, 409);
     if (r.changes && type === 'user') await notify(id, 'follow', req.user.id);
     if (r.changes) jobs.enqueue('becka.refresh', { userId: req.user.id }, { dedupeKey: 'becka:' + req.user.id, delayMs: 2000, maxAttempts: 2 }).catch(() => {});
-    res.json({ ok: true });
+    // Followed means on your feed: fetch its sources now (bounded) and say what is on the feed.
+    res.json({ ok: true, feed: await follow.afterFollow(req.user.id, [{ type, id }], { prefParams }) });
   }));
   app.delete('/api/follows', auth, wrap(async (req, res) => {
     const { type, id } = req.body || {};

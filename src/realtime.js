@@ -8,6 +8,7 @@
 // Events sent to a viewer only concern sources they follow (or their own posts):
 //   post   {id}                      a new post from a followed source -> client shows "N new posts"
 //   counts {id, likes, comments}     live like/comment counters for posts they can see
+//   post   {item:true, src}          new items from a public source that reaches their feed
 //   notif  {}                        a new notification for them (bell badge)
 const { Client } = require('pg');
 const { db, getUrl, sslForUrl, stripSslParams } = require('./db');
@@ -32,6 +33,8 @@ const enabled = () => (process.env.REALTIME || 'on').toLowerCase() !== 'off';
 async function loadFollows(uid) {
   const f = { user: new Set(), subject: new Set(), community: new Set(), category: new Set(), center: new Set(), product: new Set() };
   for (const r of await db.all('SELECT target_type AS t, target_id AS id FROM follows WHERE user_id = ?', [uid])) if (f[r.t]) f[r.t].add(r.id);
+  // public sources whose items reach this feed (followed directly, or through a followed topic / whole category)
+  try { const { prefParams } = require('./lib'); f.source = new Set((await require('./follow').feedSources(uid, await prefParams(uid))).keys()); } catch { f.source = new Set(); }
   return f;
 }
 function sees(uid, f, ev) {
@@ -49,6 +52,10 @@ async function dispatch(ev) {
     if (!v) return;
     if (ev.t === 'follows') { try { v.follows = await loadFollows(ev.to); } catch { /* keep old */ } }
     else for (const res of v.conns) send(res, 'notif', {});
+    return;
+  }
+  if (ev.t === 'items') { // new items from a public source: everyone whose feed includes it gets the "new posts" pill
+    for (const [, v] of viewers) if (v.follows.source && v.follows.source.has(ev.src)) for (const res of v.conns) send(res, 'post', { item: true, src: ev.src });
     return;
   }
   if (ev.t !== 'post' && ev.t !== 'counts') return;

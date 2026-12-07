@@ -20,7 +20,7 @@ const KEEP_DAYS = Number(process.env.SOURCE_KEEP_DAYS) || 30;
 const TICK_MS = Number(process.env.SOURCE_TICK_MS) || 5 * 60e3;
 const DISABLED = process.env.SOURCES_FETCH_DISABLED === '1';
 
-const KIND_LABEL = { outlet: 'News outlet', blog: 'Writer', video: 'Video creator', podcast: 'Podcast', company: 'Company', agency: 'Organization', community: 'Community', reference: 'Reference' };
+const KIND_LABEL = { outlet: 'News outlet', blog: 'Writer', video: 'Video creator', podcast: 'Podcast', company: 'Company', agency: 'Organization', community: 'Community', reference: 'Reference', figure: 'Public figure' };
 
 // ---------- catalog ----------
 async function seedCatalog() {
@@ -78,6 +78,8 @@ async function doRefresh(id, { timeoutMs } = {}) {
       next_fetch_at = now() + (? || ' minutes')::interval WHERE id = ?`,
     [r.etag ? r.etag.slice(0, 300) : null, r.lastModified ? r.lastModified.slice(0, 100) : null, String(FRESH_MIN + Math.floor(Math.random() * 8)), id]);
     await pruneSource(id);
+    // Live: tell viewers whose feed includes this source that it has new items (they get the "new posts" pill).
+    if (added > 0) db.run('SELECT pg_notify(?, ?)', ['feedessa_events', JSON.stringify({ t: 'items', src: id, n: added })]).catch(() => {});
     log.debug('source.refreshed', { id, items: items.length, added, ms: Date.now() - t0 });
     return { ok: true, added, items: items.length };
   } catch (e) {

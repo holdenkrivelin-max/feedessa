@@ -11,6 +11,8 @@ const { sourceCards, answerLine } = require('../sources/suggest');
 const places = require('../places');
 const CATEGORIES = require('../categories');
 const { centerForOsmPlace } = require('../ftf/centers');
+const follow = require('../follow');
+const { prefParams } = require('../lib');
 
 const NOTE = 'Only suggestions. Nothing enters your feed unless you tap Follow.';
 const num = (v) => (v === undefined || v === '' || v === null ? NaN : Number(v));
@@ -252,7 +254,8 @@ module.exports = (app) => {
       sub = await subjectFor(t);
     }
     await db.run('INSERT OR IGNORE INTO follows (user_id, target_type, target_id) VALUES (?,?,?)', [me, 'subject', sub.id]);
-    res.json({ ok: true, following: true, subject: { id: sub.id, name: t.name, category: t.category } });
+    const feed = await follow.afterFollow(me, [{ type: 'subject', id: sub.id }], { prefParams });
+    res.json({ ok: true, following: true, subject: { id: sub.id, name: t.name, category: t.category }, feed: { ...feed, label: t.name } });
   }));
   app.delete('/api/beck/follow-topic', auth, wrap(async (req, res) => {
     const t = kb.topic(String(req.body?.topic || ''));
@@ -269,7 +272,7 @@ module.exports = (app) => {
     const me = req.user.id;
     const c = await centerForOsmPlace(p, me);
     await db.run('INSERT OR IGNORE INTO follows (user_id, target_type, target_id) VALUES (?,?,?)', [me, 'center', c.id]);
-    res.json({ ok: true, following: true, center: { id: c.id, name: c.name } });
+    res.json({ ok: true, following: true, center: { id: c.id, name: c.name }, feed: await follow.afterFollow(me, [{ type: 'center', id: c.id }], { prefParams }) });
   }));
 
   // Not now: hide a Beck proposal for this user (same private table Becka uses, keys prefixed "beck:").
