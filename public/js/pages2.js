@@ -38,14 +38,17 @@ async function categoryPage(params) {
   shell(view, 'discover');
   try {
     const promptP = typeof promptCard === 'function' ? api('/prompts/' + params.slug).catch(() => null) : null;
+    const blocksP = categoryBlocks(params.slug);
+    const beckP = beckCategoryBlock(params.slug, null); // starts now; filled in after the page paints
     const d = await api('/categories/' + params.slug);
-    const blocks = await categoryBlocks(params.slug);
+    const blocks = await blocksP;
     const prompt = promptP ? await promptP : null;
+    const beckSlot = h('div', { class: 'hx-catslot' });
     view.replaceChildren(
       h('p', { class: 'small' }, h('a', { href: '#/discover' }, '← Discover')),
       h('h1', {}, d.category.name),
       DISCOVER_NOTE('Browsing this page never changes your feed. Only a Follow tap does.'),
-      await beckCategoryBlock(params.slug, d.category.name),
+      beckSlot,
       helperStrip({ context: 'category', category: params.slug, categoryName: d.category.name }),
       sourcesSection('/sources/category/' + encodeURIComponent(params.slug), { name: d.category.name, share: { title: d.category.name, kind: 'category', path: '/s/cat/' + params.slug } }),
       typeof topicSocialBar === 'function' ? topicSocialBar(d.category) : null,
@@ -55,6 +58,7 @@ async function categoryPage(params) {
     const list = h('div'); view.append(list);
     if (!d.posts.length) list.append(richEmpty({ compact: true, art: 'feed', title: 'No posts here yet', body: 'Be the first to post in this category — or follow it above and its posts will show up in your feed as soon as anyone writes one.', actions: [{ label: 'Write a post', href: '#/compose' }] }));
     d.posts.forEach((p) => list.append(postCard(p)));
+    beckP.then((b) => { if (b && beckSlot.isConnected) beckSlot.replaceChildren(...b.childNodes); }).catch(() => {});
     if (params.query.prompt) setTimeout(() => document.getElementById('topic-prompt')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 120);
     view.append(h('p', { class: 'small' }, h('a', { href: '#/control' }, d.category.hidden ? 'This category is hidden in your Feed Control.' : 'Hide this category from your feed →')));
   } catch (e) { view.replaceChildren(errBox(e)); }

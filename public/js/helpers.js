@@ -298,7 +298,7 @@ async function beckCategoryBlock(slug, name) {
   const box = h('div', { class: 'hx-catblock' });
   try {
     const r = await api('/beck/topic-list/' + encodeURIComponent(slug));
-    box.append(h('div', { class: 'hx-catblock-h' }, helperAvatar('beck', 30), h('div', {}, h('b', {}, `Beck’s guide to ${name.split(' and ')[0]}`), h('small', {}, r.intro))),
+    box.append(h('div', { class: 'hx-catblock-h' }, helperAvatar('beck', 30), h('div', {}, h('b', {}, `Beck’s guide to ${(name || r.name || '').split(' and ')[0]}`), h('small', {}, r.intro))),
       h('div', { class: 'hx-topics' }, r.topics.map((t) => h('a', { class: 'hx-topic' + (t.following ? ' on' : ''), href: `#/topic/${t.key}` }, t.following ? '✓ ' + t.name : t.name))));
   } catch { /* the page works without it */ }
   return box;
