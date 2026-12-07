@@ -41,6 +41,7 @@ class Client {
   const baseEnv = harness.cleanEnv({ DATABASE_URL: DB_URL, DATA_DIR: TMP + '/data', UPLOAD_DIR: TMP + '/uploads', UPLOAD_TMP_DIR: TMP + '/tmpup', GEOCODER_DISABLED: '1', SOURCES_FETCH_DISABLED: '1', SESSION_SECRET: 'scale-secret-scale-secret', SUPABASE_URL: '', SUPABASE_SERVICE_ROLE_KEY: '', SUPABASE_BUCKET: '', TRUST_PROXY: '1', LOG_LEVEL: 'warn' });
   fs.mkdirSync(TMP + '/tmpup', { recursive: true });
   const procs = [];
+  let realtimeOffPort;
   const spawnServer = async (port, extra = {}) => {
     const p = spawn('node', ['src/server.js'], { cwd: path.join(__dirname, '..'), env: { ...baseEnv, PORT: port, ...extra }, stdio: ['ignore', 'pipe', 'pipe'] });
     p.log = ''; p.stdout.on('data', (d) => (p.log += d)); p.stderr.on('data', (d) => (p.log += d));
@@ -227,7 +228,7 @@ class Client {
 
     console.log('Rate limits');
     await t('per-user write limit (memory store) with RateLimit headers and Retry-After', async () => {
-      const P2 = await harness.freePorts(1); await spawnServer(P2, { API_WRITE_RATE_PER_MIN: '5', JOBS_WORKER: '0', REALTIME: 'off' });
+      realtimeOffPort = await harness.freePorts(1); const P2 = realtimeOffPort; await spawnServer(P2, { API_WRITE_RATE_PER_MIN: '5', JOBS_WORKER: '0', REALTIME: 'off' });
       const X = new Client(`http://127.0.0.1:${P2}`); X.cookie = A.cookie; X.ip = A.ip;
       let last; for (let i = 0; i < 7; i++) last = await X.post('/api/becka/dismiss', { key: 'k' + i });
       assert.equal(last.status, 429); assert.ok(Number(last.headers.get('retry-after')) >= 1); assert.equal(last.headers.get('ratelimit-limit'), '5');
@@ -263,7 +264,7 @@ class Client {
       la.close(); lc.close();
     });
     await t('realtime off → 503 with a polling hint', async () => {
-      const r = await fetch(`http://127.0.0.1:${P2}/api/stream`, { headers: { cookie: A.cookie } }); assert.equal(r.status, 503); assert.equal((await r.json()).fallback, 'poll');
+      const r = await fetch(`http://127.0.0.1:${realtimeOffPort}/api/stream`, { headers: { cookie: A.cookie } }); assert.equal(r.status, 503); assert.equal((await r.json()).fallback, 'poll');
     });
 
     console.log('HTTP: caching, compression, health, headers');
