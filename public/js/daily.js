@@ -82,7 +82,7 @@ function answerItem(a, { onChange } = {}) {
     ? h('button', { class: 'link small', type: 'button', onclick: async () => { if (!confirm('Delete your answer?')) return; try { await api('/prompts/answers/' + a.id, { method: 'DELETE' }); toast('Answer deleted'); onChange && onChange(); } catch (e) { toast(e.message); } } }, 'Delete')
     : h('button', { class: 'link small muted', type: 'button', 'aria-label': `Report ${a.user.displayName}'s answer`, onclick: () => openReport({ type: 'answer', id: a.id, user: a.user, name: a.user.displayName, onDone: () => { onChange && onChange(); } }) }, 'Report');
   return h('div', { class: 'answer' + (a.own ? ' own' : '') },
-    h('div', { class: 'avatar sm' + (a.user.accountType === 'publisher' ? ' pub' : '') }, initial(a.user.displayName)),
+    (() => { const e = avatarEl(a.user); e.classList.add('sm'); return e; })(),
     h('div', { class: 'grow' },
       h('div', { class: 'spread' }, h('span', {}, h('a', { class: 't', href: '#/u/' + a.user.username }, a.own ? 'You' : a.user.displayName), a.followed ? h('span', { class: 'small muted' }, ' · you follow') : null, h('span', { class: 'small muted' }, ' · ' + timeAgo(a.createdAt))), menu),
       h('p', { class: 'ans-body' }, a.body)));

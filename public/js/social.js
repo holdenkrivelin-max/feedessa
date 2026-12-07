@@ -85,7 +85,7 @@ function convAvatar(c, size = 48) {
   if (c.photo) return h('img', { class: 'cav', src: c.photo, alt: '', style, loading: 'lazy' });
   if (c.kind === 'group') return h('div', { class: 'cav group', style }, c.emoji || initial(c.title));
   const o = c.other || {};
-  return h('div', { class: 'cav' + (o.accountType === 'publisher' ? ' pub' : ''), style }, initial(o.displayName || c.title));
+  const el = avatarEl({ ...o, displayName: o.displayName || c.title }, { base: 'cav' }); el.style.cssText = style; return el;
 }
 function svgIcon(name, cls) { const s = icon(name); if (cls) s.setAttribute('class', cls); return s; }
 
@@ -184,7 +184,7 @@ async function newMessagePage() {
         return;
       }
       results.replaceChildren(...r.contacts.map((u) => h('div', { class: 'item' },
-        h('div', { class: 'avatar' + (u.accountType === 'publisher' ? ' pub' : '') }, initial(u.displayName)),
+        avatarEl(u),
         h('div', { class: 'grow' }, h('div', { class: 't' }, u.displayName), h('div', { class: 's' }, '@' + u.username + (u.iFollow && u.followsMe ? ' · You follow each other' : u.iFollow ? ' · You follow them' : ' · Follows you'))),
         u.canMessage ? h('button', { class: 'btn small accent', onclick: () => openDm(u.id, u.username) }, 'Message') : followBtn('user', u.id, false, { label: 'Follow to message', onchange: (on) => on && load() }))));
     } catch (e) { results.replaceChildren(errBox(e)); }
@@ -214,7 +214,7 @@ async function newGroupPage(params) {
     topic.addEventListener('change', syncPub); syncPub();
     const people = h('div', { class: 'list' }, contacts.contacts.length ? contacts.contacts.map((u) => h('label', { class: 'item checkitem' },
       h('input', { type: 'checkbox', 'aria-label': 'Add ' + u.displayName, onchange: (e) => (e.target.checked ? picked.add(u.id) : picked.delete(u.id)) }),
-      h('div', { class: 'avatar' }, initial(u.displayName)),
+      avatarEl(u),
       h('div', { class: 'grow' }, h('div', { class: 't' }, u.displayName), h('div', { class: 's' }, '@' + u.username + (u.iFollow ? '' : ' · follows you'))))) : h('div', { class: 'empty small' }, 'Follow people, or get followed, to add them to groups. You can still make a public topic group and let people join.'));
     const err = h('div');
     const create = h('button', { class: 'btn accent block', type: 'submit' }, 'Create group');
@@ -349,7 +349,7 @@ async function threadPage(params) {
       const showName = S.conv.kind === 'group' && !m.own && !sameAsPrev;
       const b = bubble(m, { tail: lastOfRun });
       const row = h('div', { class: 'mrow' + (m.own ? ' own' : '') + (sameAsPrev ? ' cont' : '') + (m.reactions.length ? ' hasreact' : ''), 'data-mid': m.id },
-        S.conv.kind === 'group' && !m.own ? h('div', { class: 'mini-av' + (lastOfRun ? '' : ' ghost') }, lastOfRun ? initial(m.sender && m.sender.displayName) : '') : null,
+        S.conv.kind === 'group' && !m.own ? (() => { const e = lastOfRun ? avatarEl(m.sender || {}, { base: 'mini-av' }) : h('div', { class: 'mini-av ghost' }); if (!lastOfRun) e.classList.add('ghost'); return e; })() : null,
         h('div', { class: 'bcol' }, showName ? h('div', { class: 'sname' }, m.sender ? m.sender.displayName : '') : null, b,
           m.replyCount ? h('button', { class: 'replies', onclick: () => openReplies(m) }, `${m.replyCount} ${m.replyCount === 1 ? 'Reply' : 'Replies'}`) : null));
       nodes.push(row);
@@ -527,7 +527,7 @@ async function threadPage(params) {
     }
     body.append(h('div', { class: 'card', style: 'margin:.6rem 0' }, muteRow));
     const members = h('div', { class: 'list' }, c.members.map((m) => h('div', { class: 'item' },
-      h('div', { class: 'avatar' }, initial(m.displayName)),
+      avatarEl(m),
       h('div', { class: 'grow' }, m.isMe ? h('div', { class: 't' }, 'You') : h('a', { class: 't', href: '#/u/' + m.username, onclick: () => sheet.close() }, m.displayName), h('div', { class: 's' }, '@' + m.username + (m.role === 'admin' ? ' · Admin' : ''))),
       admin && !m.isMe ? h('button', { class: 'btn small danger', onclick: async () => { if (!confirm(`Remove ${m.displayName} from the group?`)) return; try { const r = await api(`/messages/groups/${id}/members/${m.id}`, { method: 'DELETE' }); S.conv = r.conversation; sheet.close(); await loadLatest(); paintAll(); } catch (e) { toast(e.message); } } }, 'Remove') : null)));
     body.append(sectionHead(`${c.members.length} ${c.members.length === 1 ? 'person' : 'people'}`, c.me && c.me.status === 'active' ? h('button', { class: 'btn small accent', onclick: () => { sheet.close(); addPeople(); } }, '+ Add people') : null), members,
@@ -545,7 +545,7 @@ async function threadPage(params) {
       const picked = new Set();
       if (!cands.length) { body.replaceChildren(h('div', { class: 'empty small' }, 'Everyone you follow (or who follows you) is already here.')); return; }
       body.replaceChildren(h('p', { class: 'small muted' }, 'People you follow or who follow you. They’ll only see messages from after they join.'),
-        h('div', { class: 'list' }, cands.map((u) => h('label', { class: 'item checkitem' }, h('input', { type: 'checkbox', onchange: (e) => (e.target.checked ? picked.add(u.id) : picked.delete(u.id)) }), h('div', { class: 'avatar' }, initial(u.displayName)), h('div', { class: 'grow' }, h('div', { class: 't' }, u.displayName), h('div', { class: 's' }, '@' + u.username))))),
+        h('div', { class: 'list' }, cands.map((u) => h('label', { class: 'item checkitem' }, h('input', { type: 'checkbox', onchange: (e) => (e.target.checked ? picked.add(u.id) : picked.delete(u.id)) }), avatarEl(u), h('div', { class: 'grow' }, h('div', { class: 't' }, u.displayName), h('div', { class: 's' }, '@' + u.username))))),
         h('div', { style: 'height:.7rem' }),
         h('button', { class: 'btn accent block', onclick: async () => { if (!picked.size) return toast('Pick at least one person'); try { const x = await api(`/messages/groups/${id}/members`, { method: 'POST', body: { userIds: [...picked] } }); S.conv = x.conversation; sheet.close(); await loadLatest(); paintAll(); } catch (e) { toast(e.message); } } }, 'Add'));
     } catch (e) { body.replaceChildren(errBox(e)); }

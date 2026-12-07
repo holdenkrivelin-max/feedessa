@@ -153,7 +153,7 @@ function sourcesBlock(g) {
   return ffSection('Outlets, creators & companies', s.why, rows.length ? h('div', { class: 'list' }, rows) : ffEmpty(s.note), items.length ? h('div', { class: 'ff-items' }, h('h3', { class: 'small muted' }, 'Latest from these sources'), items) : null);
 }
 function peopleBlock(g) {
-  const rows = g.people.list.map((u) => ffRow({ lead: h('div', { class: 'avatar' }, initial(u.displayName)), title: u.displayName, href: '#/u/' + u.username, sub: '@' + u.username + (u.last ? ' · active ' + timeAgo(u.last) : ''), why: u.why, right: followBtn('user', u.id, u.following) }));
+  const rows = g.people.list.map((u) => ffRow({ lead: avatarEl(u), title: u.displayName, href: '#/u/' + u.username, sub: '@' + u.username + (u.last ? ' · active ' + timeAgo(u.last) : ''), why: u.why, right: followBtn('user', u.id, u.following) }));
   return ffSection('People on Feedessa', g.people.why, rows.length ? h('div', { class: 'list' }, rows) : ffEmpty('Nobody else on Feedessa has posted about this yet — you could be first.'));
 }
 function postsBlock(g) {

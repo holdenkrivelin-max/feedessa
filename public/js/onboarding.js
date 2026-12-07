@@ -28,11 +28,11 @@ const CHECK_SVG = () => { const s = document.createElementNS('http://www.w3.org/
 
 // Progress: three labelled steps joined by a line that fills as you go.
 function obProgress(n) {
-  const labels = ['Interests', 'You', 'Follow'];
-  return h('ol', { class: 'ob-prog', 'aria-label': `Step ${n} of 3: ${labels[n - 1]}` }, labels.map((l, i) => {
+  const labels = ['Interests', 'You', 'Follow', 'Avatar'];
+  return h('ol', { class: 'ob-prog', 'aria-label': `Step ${n} of 4: ${labels[n - 1]}` }, labels.map((l, i) => {
     const st = i + 1 < n ? 'done' : i + 1 === n ? 'on' : '';
     return h('li', { class: 'ob-st ' + st, 'aria-current': i + 1 === n ? 'step' : null },
-      h('span', { class: 'ob-dot' }, i + 1 < n ? CHECK_SVG() : String(i + 1)), h('span', { class: 'ob-lbl' }, l), i < 2 && h('i', { class: 'ob-line', 'aria-hidden': 'true' }));
+      h('span', { class: 'ob-dot' }, i + 1 < n ? CHECK_SVG() : String(i + 1)), h('span', { class: 'ob-lbl' }, l), i < 3 && h('i', { class: 'ob-line', 'aria-hidden': 'true' }));
   }));
 }
 const obBar = (...kids) => h('div', { class: 'ob-bar' }, h('div', { class: 'ob-bar-in' }, kids));
@@ -44,7 +44,7 @@ function celebrate() {
 }
 
 async function onboardingPage(params) {
-  const step = Math.max(1, Math.min(3, Number(params.query.step || 1)));
+  const step = Math.max(1, Math.min(4, Number(params.query.step || 1)));
   mount(h('div', { class: 'shell ob' }, h('header', { class: 'topbar' }, h('div', { class: 'brand' }, brandMark(), h('span', { class: 'brand-name' }, 'Feedessa'))), h('main', { class: 'ob-main' }, loading())));
   const main = $('main');
   try {
@@ -87,7 +87,7 @@ async function onboardingPage(params) {
       const posts = new Set(me.postsIn.map((c) => c.id));
       const err = h('div');
       const dn = h('input', { id: 'dn', value: me.user.displayName, maxlength: '50' });
-      const bio = h('textarea', { id: 'bio', maxlength: '280', placeholder: 'A line about you (optional)', style: 'min-height:70px' }, me.user.bio || '');
+      const bio = h('textarea', { id: 'bio', maxlength: '160', placeholder: 'A line about you (optional)', style: 'min-height:70px' }, me.user.bio || '');
       let type = me.user.accountType;
       const av = h('div', { class: 'ob-av' }, initial(me.user.displayName)); const avName = h('b', {}, me.user.displayName);
       dn.addEventListener('input', () => { av.textContent = initial(dn.value || me.user.username); avName.textContent = dn.value || me.user.username; av.classList.remove('bump'); void av.offsetWidth; av.classList.add('bump'); });
@@ -108,7 +108,7 @@ async function onboardingPage(params) {
         h('label', {}, 'Account type'), h('div', { class: 'ob-types' }, typeCard('person', 'I’m a person / creator', 'Share your own posts and captures'), typeCard('publisher', 'I’m a publisher', 'News outlet, brand, venue…')),
         h('label', {}, 'I post in (optional)'), grid, err,
         obBar(h('button', { class: 'btn ghost lg', type: 'button', onclick: () => go('#/onboarding?step=1') }, 'Back'), cont));
-    } else {
+    } else if (step === 3) {
       const mine = cats.filter((c) => c.picked);
       let cur = mine[0] || cats[0];
       const body = h('div');
@@ -127,13 +127,21 @@ async function onboardingPage(params) {
         } catch (e) { body.replaceChildren(errBox(e)); }
       }
       drawTabs(); drawBody();
-      const fin = h('button', { class: 'btn accent grow lg', type: 'button', onclick: async (e) => { e.target.disabled = true; try { await api('/me', { method: 'PUT', body: { onboarded: true } }); await refreshMe(); await celebrate(); go('#/'); } catch (er) { toast(er.message); e.target.disabled = false; } } }, 'Go to my feed');
+      const fin = h('button', { class: 'btn accent grow lg', type: 'button', onclick: () => go('#/onboarding?step=4') }, 'Continue');
       main.replaceChildren(obProgress(3),
         h('section', { class: 'ob-hero ob-hero-sm' }, h('h1', {}, 'Follow what you want to see'),
           h('p', { class: 'ob-lead' }, 'Find creators, publishers, subjects and communities inside your interests. ', h('b', {}, 'Only what you tap Follow on will appear in your feed.'), ' Nothing is followed for you.')),
         h('div', { class: 'ob-promise soft' }, h('i', { 'aria-hidden': 'true' }, '★'), h('span', {}, 'No pre-made accounts or posts. The sources listed are real outlets, writers, channels and podcasts with public feeds — follow one and its new posts reach your feed. If a people list is empty, you can be the first.')),
         tabs, body,
         obBar(h('button', { class: 'btn ghost lg', type: 'button', onclick: () => go('#/onboarding?step=2') }, 'Back'), fin));
+    } else {
+      // Step 4 (optional): choose an avatar. Skipping keeps the coloured initial.
+      const finish = async () => { try { await api('/me', { method: 'PUT', body: { onboarded: true } }); await refreshMe(); await celebrate(); go('#/'); } catch (er) { toast(er.message); } };
+      const ed = await profileEditor({ onboarding: true, onDone: finish });
+      main.replaceChildren(obProgress(4),
+        h('section', { class: 'ob-hero ob-hero-sm' }, h('h1', {}, 'Choose your avatar'), h('p', { class: 'ob-lead' }, 'Optional. Upload a photo, pick a drawn avatar, or keep your coloured initial. You can change it any time in Edit profile.')),
+        ed,
+        obBar(h('button', { class: 'btn ghost lg', type: 'button', onclick: () => go('#/onboarding?step=3') }, 'Back'), h('button', { class: 'btn lg', type: 'button', onclick: finish }, 'Skip for now')));
     }
   } catch (e) { main.replaceChildren(errBox(e)); }
 }

@@ -178,6 +178,7 @@ module.exports = (app) => {
         const bn = b.banner || {};
         if (bn.kind === 'none' || bn.kind == null) { set('banner_color', null); set('banner_media', null); }
         else if (bn.kind === 'color') { if (!av.isCat(bn.color)) throw new Error('Choose one of the category colours.'); set('banner_color', bn.color); set('banner_media', null); }
+        else if (bn.kind === 'photo' && bn.keep && !bn.media) { /* unchanged uploaded banner */ }
         else if (bn.kind === 'photo') {
           const own = typeof bn.media === 'string' && await db.get("SELECT 1 AS x FROM profile_media WHERE name = ? AND user_id = ? AND kind = 'banner'", [bn.media, uid]);
           if (!own) throw new Error('Upload a banner image first.');

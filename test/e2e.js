@@ -138,11 +138,11 @@ async function photo(name, c1, c2, label, withGps = false) {
       await p.getByText('+ New community').click(); await p.fill('#nm', 'Home Bakers'); await p.fill('#ds', 'Bread talk'); await p.getByRole('button', { name: 'Create', exact: true }).click(); await p.waitForSelector('text=Home Bakers');
     } });
     await shot(pB, 'follow-step-creator-tools');
-    await pB.getByRole('button', { name: 'Go to my feed' }).click(); await pB.waitForSelector('text=Your feed is empty');
+    await pB.getByRole('button', { name: 'Continue', exact: true }).click(); await pB.waitForSelector('text=Choose your avatar'); await pB.getByRole('button', { name: 'Skip for now' }).click(); await pB.waitForSelector('text=Your feed is empty');
 
     // ---------- Carol: a non-follower (honest empty feed, never follows anything) ----------
     const pC = await newPage(); await signUp(pC, 'carol');
-    await onboard(pC, [FOOD]); await pC.getByRole('button', { name: 'Go to my feed' }).click(); await pC.waitForSelector('text=Your feed is empty');
+    await onboard(pC, [FOOD]); await pC.getByRole('button', { name: 'Continue', exact: true }).click(); await pC.waitForSelector('text=Choose your avatar'); await pB.getByRole('button', { name: 'Skip for now' }).click(); await pC.waitForSelector('text=Your feed is empty');
     await shot(pC, 'empty-feed-category-picker'); log('carol: honest empty feed with category picker');
 
     // ---------- Alice: follows bob ----------
@@ -151,7 +151,7 @@ async function photo(name, c1, c2, label, withGps = false) {
       await p.waitForSelector('text=Sourdough Baking'); await shot(p, 'follow-step-find-creators');
       await p.locator('.item', { hasText: '@bob' }).getByRole('button', { name: 'Follow' }).click(); await p.waitForSelector('.item:has-text("@bob") >> text=Following');
     } });
-    await pA.getByRole('button', { name: 'Go to my feed' }).click(); await pA.waitForSelector('text=Nothing here yet'); await shot(pA, 'feed-following-no-posts-yet'); log('alice follows bob; feed honestly empty until bob posts');
+    await pA.getByRole('button', { name: 'Continue', exact: true }).click(); await pA.waitForSelector('text=Choose your avatar'); await pB.getByRole('button', { name: 'Skip for now' }).click(); await pA.waitForSelector('text=Nothing here yet'); await shot(pA, 'feed-following-no-posts-yet'); log('alice follows bob; feed honestly empty until bob posts');
 
     // ---------- Bob posts text+image, then two captures with the same center ----------
     await pB.goto('/#/compose'); await pB.waitForSelector('text=New post'); await shot(pB, 'compose');
@@ -251,7 +251,7 @@ async function photo(name, c1, c2, label, withGps = false) {
     await pB.goto('/#/profile'); await pB.waitForSelector('text=Edit profile'); await shot(pB, 'profile');
     await pB.goto('/#/about'); await pB.waitForSelector('text=Our promises'); await shot(pB, 'about-eona-footer');
     // ---------- showcase: a brand-new user sees rich, honest empty states everywhere ----------
-    const pD = await newPage(); await signUp(pD, 'dave'); await onboard(pD, ['Travel and experiences']); await pD.getByRole('button', { name: 'Go to my feed' }).click(); await pD.waitForSelector('.ob-done'); await pD.waitForSelector('.ob-done', { state: 'detached' }); await pD.waitForSelector('.rempty'); await pD.waitForTimeout(600);
+    const pD = await newPage(); await signUp(pD, 'dave'); await onboard(pD, ['Travel and experiences']); await pD.getByRole('button', { name: 'Continue', exact: true }).click(); await pD.waitForSelector('text=Choose your avatar'); await pB.getByRole('button', { name: 'Skip for now' }).click(); await pD.waitForSelector('.ob-done'); await pD.waitForSelector('.ob-done', { state: 'detached' }); await pD.waitForSelector('.rempty'); await pD.waitForTimeout(600);
     await shot(pD, 'showcase-empty-feed');
     const emptyAt = async (hash, text, name) => { await pD.goto('/#' + hash); await pD.waitForSelector('.rempty >> text=' + text); await noOverflow(pD, 'empty ' + hash); assert.equal(await pD.locator('.mpost.filler, .post:not(.skel)').count(), 0); if (name) await shot(pD, name); };
     await emptyAt('/following', 'You aren’t following anything', 'showcase-empty-following');

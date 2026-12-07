@@ -99,7 +99,7 @@ function followBtn(type, id, following, { label = 'Follow', onchange } = {}) {
 
 function userItem(u) {
   return h('div', { class: 'item' },
-    h('div', { class: 'avatar' + (u.accountType === 'publisher' ? ' pub' : '') }, initial(u.displayName)),
+    avatarEl(u),
     h('div', { class: 'grow' }, h('a', { class: 't', href: '#/u/' + u.username }, u.displayName), h('div', { class: 's' }, '@' + u.username + (u.accountType === 'publisher' ? ' · Publisher' : ''), u.bio ? ' — ' + u.bio.slice(0, 80) : '')),
     u.isMe ? h('span', { class: 'chip' }, 'You') : followBtn('user', u.id, u.following));
 }
@@ -182,7 +182,7 @@ function postCard(p, { onRemove, nested = false } = {}) {
   card._post = p; // live counters (live.js) update the same object the buttons use
   const a = p.author;
   card.append(h('div', { class: 'head' },
-    h('div', { class: 'avatar' + (a.accountType === 'publisher' ? ' pub' : '') }, initial(a.displayName)),
+    avatarEl(a),
     h('div', { class: 'grow' }, h('a', { href: '#/u/' + a.username }, a.displayName), typeof founderBadge === 'function' ? founderBadge(a) : null, h('div', { class: 'small muted' }, '@' + a.username + (a.accountType === 'publisher' ? ' · Publisher' : '') + ' · ' + timeAgo(p.createdAt) + (p.isCapture ? ' · Capture' : ''))),
     !p.own && typeof moreButton === 'function' ? moreButton('Post options', () => [
       { label: 'Report post', danger: true, run: () => openReport({ type: 'post', id: p.id, user: a, name: a.displayName }) },
@@ -289,7 +289,7 @@ function postCard(p, { onRemove, nested = false } = {}) {
   return card;
 }
 function commentEl(c, p, cBtn) {
-  const el = h('div', { class: 'comment' }, h('b', {}, c.author.displayName), ' ', h('span', { class: 'muted small' }, '@' + c.author.username + ' · ' + timeAgo(c.createdAt)), h('div', {}, c.body));
+  const el = h('div', { class: 'comment' }, c.author && c.author.avatar ? avatarEl(c.author, { size: 28, cls: 'comment-av' }) : null, h('b', {}, c.author.displayName), ' ', h('span', { class: 'muted small' }, '@' + c.author.username + ' · ' + timeAgo(c.createdAt)), h('div', {}, c.body));
   if (c.own) el.append(h('button', { class: 'link small', onclick: async () => {
     try { await api('/comments/' + c.id, { method: 'DELETE' }); el.remove(); p.comments = Math.max(0, p.comments - 1); cBtn.lastChild.textContent = String(p.comments); } catch (e) { toast(e.message); }
   } }, 'delete'));

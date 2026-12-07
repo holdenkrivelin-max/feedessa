@@ -150,15 +150,20 @@ async function profilePage(params) {
     const tabs = h('div', { class: 'tabs', role: 'tablist' }, [['interests', 'Interests'], ['following', 'Following'], ['saved', 'Saved'], ['gallery', 'Gallery'], ['posts', 'Posts']].map(([k, l]) => h('button', { class: tab === k ? 'active' : '', role: 'tab', onclick: () => go('#/profile/' + k) }, l)));
     const content = h('div');
     view.replaceChildren(
-      h('div', { class: 'row gap' }, h('div', { class: 'avatar' + (me.user.accountType === 'publisher' ? ' pub' : ''), style: 'width:64px;height:64px;font-size:1.8rem' }, initial(me.user.displayName)),
+      bannerEl(me.profile),
+      h('div', { class: 'row gap pf-head' }, avatarEl(me.user),
         h('div', { class: 'grow' }, h('h1', { style: 'margin:0' }, me.user.displayName, typeof founderBadge === 'function' ? founderBadge(me.user) : null), h('div', { class: 'muted' }, '@' + me.user.username + (me.user.accountType === 'publisher' ? ' · Publisher' : '')))),
+      profileMeta(me.profile),
       me.user.bio && h('p', {}, me.user.bio),
+      profileLinks(me.profile),
+      topInterestChips(me.profile),
       h('div', { class: 'row card', style: 'margin:.8rem 0' }, h('div', { class: 'stat' }, h('b', {}, String(d.stats.posts)), h('span', {}, 'posts')), h('div', { class: 'stat' }, h('b', {}, String(d.stats.captures)), h('span', {}, 'captures')), h('div', { class: 'stat' }, h('b', {}, String(me.followers)), h('span', {}, 'followers')), h('div', { class: 'stat' }, h('b', {}, String(Object.values(me.followCounts.reduce((a, c) => ({ ...a, [c.type]: c.n }), {})).reduce((a, b) => a + b, 0))), h('span', {}, 'following'))),
       h('div', { class: 'row wrap' }, h('button', { class: 'btn small', onclick: () => editProfile() }, 'Edit profile'), h('a', { class: 'btn small ghost', href: '#/control' }, 'Feed Control'), h('a', { class: 'btn small ghost', href: '#/tags' }, 'Digital tags'), h('button', { class: 'btn small ghost', type: 'button', onclick: () => showQr('My digital tag', `/qr/u/${encodeURIComponent(me.user.username)}.svg`, `/u/${encodeURIComponent(me.user.username)}`, 'Scan to open your Feedessa profile.') }, 'My QR'), me.isAdmin && h('a', { class: 'btn small ghost', href: '#/admin/claims' }, 'Place claims'), h('a', { class: 'btn small ghost', href: '#/security' }, 'Security & privacy', me.safety && me.safety.unread ? h('span', { class: 'dot-badge', 'aria-label': plural(me.safety.unread, 'new alert') }, String(me.safety.unread)) : null), h('a', { class: 'btn small ghost', href: '#/following' }, 'Manage following'), h('a', { class: 'btn small ghost', href: '#/week' }, 'Week in review'), h('a', { class: 'btn small ghost', href: '#/tour' }, 'Take the tour'),
         h('button', { class: 'btn small danger', onclick: async () => { try { await api('/auth/signout', { method: 'POST' }); } catch { /* signed out anyway */ } F.me = null; clearPrivateCaches(); go('#/auth'); } }, 'Sign out')),
       h('div', { class: 'row wrap', style: 'margin-top:.6rem' }, shareChip({ kind: 'user', target: me.user.username.toLowerCase(), path: `/u/${me.user.username}`, title: `${me.user.displayName} (@${me.user.username}) on Feedessa`, text: `Follow @${me.user.username} on Feedessa` }, { label: 'Share my profile', aria: 'Share my profile' }), shareInviteChip(), typeof invitesShareChip === 'function' ? invitesShareChip() : null),
       reachCard(),
       typeof invitesCard === 'function' ? invitesCard() : null,
+      pinnedBlock(d.pinnedPost),
       tabs, content);
     content.style.marginTop = '.8rem';
     if (tab === 'interests') {
@@ -184,17 +189,7 @@ async function profilePage(params) {
   } catch (e) { view.replaceChildren(errBox(e)); }
 }
 function editProfile() {
-  const me = F.me;
-  const dn = h('input', { id: 'e-dn', value: me.user.displayName, maxlength: '50' });
-  const bio = h('textarea', { id: 'e-bio', maxlength: '280', style: 'min-height:70px' }, me.user.bio || '');
-  let type = me.user.accountType;
-  const err = h('div');
-  const m = modal('Edit profile', h('div', {}, h('label', { for: 'e-dn' }, 'Display name'), dn, h('label', { for: 'e-bio' }, 'Bio'), bio,
-    h('label', {}, 'Account type'),
-    h('label', { class: 'row', style: 'font-weight:400' }, h('input', { type: 'radio', name: 'et', checked: type === 'person', onchange: () => (type = 'person') }), ' Person / creator'),
-    h('label', { class: 'row', style: 'font-weight:400' }, h('input', { type: 'radio', name: 'et', checked: type === 'publisher', onchange: () => (type = 'publisher') }), ' Publisher'),
-    err,
-    h('button', { class: 'btn accent block', style: 'margin-top:1rem', onclick: async (e) => { e.target.disabled = true; try { await api('/me', { method: 'PUT', body: { displayName: dn.value, bio: bio.value, accountType: type } }); m.close(); toast('Profile saved'); render(); } catch (er) { err.replaceChildren(errBox(er)); e.target.disabled = false; } } }, 'Save')));
+  return go('#/profile-edit');
 }
 async function userPage(params) {
   const view = h('div', {}, loading());
@@ -219,13 +214,18 @@ async function userPage(params) {
     const drawTabs = () => tabs.replaceChildren(...[['posts', 'Posts'], ['gallery', 'Gallery']].map(([k, l]) => h('button', { class: tab === k ? 'active' : '', onclick: () => { tab = k; drawTabs(); draw(); } }, l)));
     drawTabs();
     view.replaceChildren(
-      h('div', { class: 'row gap' }, h('div', { class: 'avatar' + (u.accountType === 'publisher' ? ' pub' : ''), style: 'width:64px;height:64px;font-size:1.8rem' }, initial(u.displayName)),
+      bannerEl(d.profile),
+      h('div', { class: 'row gap pf-head' }, avatarEl(u),
         h('div', { class: 'grow' }, h('h1', { style: 'margin:0' }, u.displayName, typeof founderBadge === 'function' ? founderBadge(u) : null), h('div', { class: 'muted' }, '@' + u.username + (u.accountType === 'publisher' ? ' · Publisher' : '')))),
+      profileMeta(d.profile),
       u.bio && h('p', {}, u.bio),
+      profileLinks(d.profile),
+      topInterestChips(d.profile),
       h('div', { class: 'row wrap' }, d.postsIn.map((c) => h('a', { class: 'chip', href: '#/cat/' + c.slug }, c.name))),
       h('div', { class: 'row card', style: 'margin:.8rem 0' }, h('div', { class: 'stat' }, h('b', {}, String(d.stats.posts)), h('span', {}, 'posts')), h('div', { class: 'stat' }, h('b', {}, String(d.stats.captures)), h('span', {}, 'captures')), h('div', { class: 'stat' }, h('b', {}, String(d.stats.followers)), h('span', {}, 'followers'))),
       h('div', { class: 'row wrap' }, followBtn('user', u.id, u.following, { onchange: (on) => { u.following = on; toast('Updated your feed sources'); } }), shareChip({ kind: 'user', target: u.username.toLowerCase(), path: `/u/${u.username}`, title: `${u.displayName} (@${u.username}) on Feedessa`, text: `Follow @${u.username} on Feedessa` }), typeof messageBtn === 'function' ? messageBtn(u) : null,
         typeof moreButton === 'function' ? moreButton('Profile options', () => userMenuItems({ ...u, relationship: d.relationship || {} }, { onChange: () => render() })) : null),
+      pinnedBlock(d.pinnedPost),
       d.relationship && (d.relationship.blocked || d.relationship.muted) ? h('p', { class: 'small muted' }, d.relationship.blocked ? 'You blocked this account. Their posts and comments are hidden from you.' : 'You muted this account. Their posts and comments stay out of your feed.') : null,
       tabs, content);
     content.style.marginTop = '.8rem';
@@ -343,7 +343,7 @@ async function notificationsPage() {
     const text = (n) => ({ like: 'liked your post', comment: 'commented on your post', follow: 'started following you', nearby: 'posted near you' }[n.type] || '');
     view.replaceChildren(h('h1', {}, 'Notifications'), h('p', { class: 'small' }, h('a', { href: '#/control' }, 'Choose which notifications you get →')),
       notifications.length ? h('div', { class: 'list' }, notifications.map((n) => h('div', { class: 'item', style: n.read ? '' : 'border-color:var(--accent);background:var(--plum-tint)' },
-        h('div', { class: 'avatar' }, initial(n.actor.displayName)),
+        avatarEl(n.actor),
         h('div', { class: 'grow' }, h('a', { class: 't', href: '#/u/' + n.actor.username }, n.actor.displayName), ' ' + text(n), n.detail && h('div', { class: 's' }, n.detail), n.snippet && h('div', { class: 's' }, '“' + n.snippet + '”'), h('div', { class: 's' }, timeAgo(n.createdAt)))
         , n.postId && h('a', { class: 'btn small ghost', href: '#/post/' + n.postId }, 'View'))))
         : richEmpty({ art: 'bell', title: 'Nothing yet', body: 'You’ll see likes, comments, new followers and (if you turn it on) posts near you here — only the kinds you switch on in Feed Control. No nudges, no “you might like”.', actions: [{ label: 'Choose notifications', href: '#/control', kind: 'ghost' }] }));
