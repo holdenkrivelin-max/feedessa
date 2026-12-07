@@ -11,7 +11,7 @@
     "test:daily": "node test/daily.test.js && node test/safety.test.js",
     "test:ftf": "node test/ftf.test.js",
     "test:social": "node test/social.test.js",
-    "e2e": "export INVITE_TEST_BYPASS=1; node test/e2e.js && node test/e2e-social.js && node test/e2e-daily.js && node test/e2e-safety.js && node test/e2e-ftf.js && node test/e2e-share.js && node test/e2e-follow.js && node test/e2e-invites.js",
+    "e2e": "export INVITE_TEST_BYPASS=1; node test/e2e.js && node test/e2e-social.js && node test/e2e-daily.js && node test/e2e-safety.js && node test/e2e-ftf.js && node test/e2e-share.js && node test/e2e-follow.js && node test/e2e-invites.js && node test/e2e-profile.js",
     "e2e:daily": "node test/e2e-daily.js",
     "e2e:ftf": "node test/e2e-ftf.js",
     "e2e:social": "node test/e2e-social.js",

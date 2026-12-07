@@ -51,3 +51,5 @@
 .comment{position:relative}
 .comment .comment-av{float:left;margin:.1rem .5rem .1rem 0}
 .pe-sec-first{border-top:0;padding-top:0}
+/* the preview body overlaps the banner; keep its name above the banner layer */
+.pe-preview-body{position:relative;z-index:1}
