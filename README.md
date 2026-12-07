@@ -61,6 +61,15 @@ The value of Feedessa is shown *inside* the app, with zero users and zero databa
 
 Hard rule: every sample is rendered by the client, wrapped in a visible **Preview** label, uses role names ("A baker") and never touches the database or API.
 
+## Share (a walking billboard)
+
+One component, `public/js/share.js`, behind every Share button: posts, source items, topics, categories, communities, places, sources, profiles, Becka / Beck cards, Becka / Beck picks, Feed the Feed pages, digital tags and the week in review, plus "Invite friends" (feed + profile). `feShare(spec)` opens the phone's share sheet when there is one (straight from the tap), otherwise Feedessa's own sheet (copy, text, email, X, WhatsApp).
+
+- **Public preview pages** (`src/share/index.js`, `/s/...`): `/s/join`, `/s/topic/:cat/:slug`, `/s/cat/:slug`, `/s/c/:id`, `/s/place/:id`, `/s/source/:id`, `/s/osm` (a signed map place), `/s/becka/:token`, `/s/beck/:token`; the older `/p/:id`, `/u/:name`, `/t/:id`, `/product/:key`, `/ff`, `/w/:token` use the same shell. They show only what is already public, a **Join Feedessa** button, and a 1200x630 Open Graph card from `src/share/card.js`. The card URL (`/og/card.png?...&sig=`) is HMAC-signed, so only text the server put in a page can be rendered on our domain.
+- **Becka / Beck picks**: a share chip on every proposal card, and "Share my picks" freezes a chosen list (names, @handles, roles; never the private "why") behind an unguessable token. The server rebuilds the list from real, current picks; the browser only chooses among them. Stop sharing deletes the link.
+- **Attribution**: shared links carry `?ref=<username>`. The first visit sets a signed 30-day `fref` cookie, counts one open per visitor per day (link-preview bots are not counted; suspended/banned sharers and self-opens never count), and sign-up writes exactly one `referrals` row. Profile -> **Your reach** shows shared / opened / joined by surface. Migration `070_share.sql`: `share_events`, `share_clicks`, `referrals`, `share_snapshots` (RLS on, no Data API grants).
+- Tests: `npm run test:share`, `npm run e2e:share` (screenshots in `/workspace/feedessa-shots/share`).
+
 ## Run locally
 
 ```bash

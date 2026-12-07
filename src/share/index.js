@@ -71,7 +71,9 @@ function refMiddleware(app) {
       if ((req.method !== 'GET' && req.method !== 'HEAD') || req.path.startsWith('/api/') || typeof req.query.ref !== 'string' || !USER_RE.test(req.query.ref)) return next();
       const u = await lookupRef(req.query.ref);
       if (!u || (req.user && req.user.id === u.id)) return next();
-      const d = describe(req.path);
+      let d = describe(req.path);
+      // The join link on a preview page lands on "/": keep what they originally opened (a topic, a picks page...) as the source.
+      if (c && c.id === u.id && d.kind === 'app') d = { kind: c.kind, target: c.target };
       const target = cleanTarget(d.target);
       req.shareRef = { id: u.id, username: u.username, kind: d.kind === 'hop' ? 'app' : d.kind, target };
       if (!req.user) res.cookie(COOKIE, `${u.id}~${u.username}~${d.kind === 'hop' ? 'app' : d.kind}~${target}`, { httpOnly: true, sameSite: 'lax', signed: true, maxAge: 30 * 864e5, secure: app.locals.cookieSecure, path: '/' });

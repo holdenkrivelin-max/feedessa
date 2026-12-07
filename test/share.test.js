@@ -127,6 +127,10 @@ const meta = (html, prop) => { const m = html.match(new RegExp(`<meta (?:propert
       const rows = await q('SELECT kind, target, count(*)::int AS n FROM share_clicks WHERE referrer_id = $1 GROUP BY 1, 2 ORDER BY 1', [alice.id]);
       assert.deepEqual(rows.map((x) => [x.kind, x.target, x.n]), [['category', 'food', 1], ['topic', 'food/coffee', 1]]);
     });
+    await t('the join link (/?ref=) keeps where they first came from: the signup is credited to the topic, not "app"', async () => {
+      const v = new Client(); await v.get('/s/topic/food/coffee?ref=alice'); await v.get('/?ref=alice');
+      const ck = decodeURIComponent(v.cookies.fref); assert.match(ck, /topic~food\/coffee/);
+    });
     await t('link-preview bots, bad names, unknown users, self-opens and suspended sharers are not counted or credited', async () => {
       const before = (await q('SELECT count(*)::int AS n FROM share_clicks'))[0].n;
       for (const ua of ['facebookexternalhit/1.1', 'Twitterbot/1.0', 'Slackbot-LinkExpanding 1.0', 'WhatsApp/2.23', 'Mozilla/5.0 (compatible; Applebot/0.1)', 'Googlebot/2.1']) { const r = await new Client(ua).get('/s/join?ref=alice'); code(r, 200); }
