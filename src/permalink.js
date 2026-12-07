@@ -32,7 +32,8 @@ function page({ status = 200, title, description, canonical, image, body, large 
     const ref = req.shareRef && req.shareRef.username;
     if (ref) body = String(body).replaceAll('href="/#/auth"', `href="/?ref=${encodeURIComponent(ref)}#/auth"`);
     const desc = description || 'Your Interests. Your Feed.';
-    res.status(status).type('html').set('Cache-Control', status === 200 ? 'public, max-age=60, must-revalidate' : 'no-store');
+    // A page that carries someone's ?ref= (cookie, "shared by", join links) is per-visitor: never cache it in a shared cache.
+    res.status(status).type('html').set('Cache-Control', status !== 200 ? 'no-store' : ref ? 'private, max-age=60, must-revalidate' : 'public, max-age=60, must-revalidate');
     res.send(`<!doctype html>
 <html lang="en">
 <head>

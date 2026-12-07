@@ -121,7 +121,8 @@ const meta = (html, prop) => { const m = html.match(new RegExp(`<meta (?:propert
       const r = await v.get('/s/topic/food/coffee?ref=alice'); code(r, 200);
       const ck = r.setCookie.find((c) => c.startsWith('fref=')); assert.ok(ck, 'cookie set'); assert.match(ck, /HttpOnly/i); assert.match(ck, /SameSite=Lax/i); assert.match(decodeURIComponent(ck), /^fref=s:/, 'signed');
       assert.match(r.text, /href="\/\?ref=alice#\/auth"/, 'join link carries ref');
-      assert.match(r.text, /Shared by <b>@alice<\/b>/);
+      assert.match(r.text, /Shared by <b>@alice<\/b>/); assert.match(r.headers.get('cache-control'), /^private/, 'per-visitor pages are never shared-cached');
+      assert.match((await new Client().get('/s/topic/food/coffee')).headers.get('cache-control'), /^public/);
       await v.get('/s/topic/food/coffee?ref=alice'); await v.get('/s/cat/food?ref=alice');
       await sleep(200);
       const rows = await q('SELECT kind, target, count(*)::int AS n FROM share_clicks WHERE referrer_id = $1 GROUP BY 1, 2 ORDER BY 1', [alice.id]);
