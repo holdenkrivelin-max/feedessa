@@ -17,7 +17,7 @@
 .wl-tablewrap{overflow-x:auto}
 .wl-table{width:100%;border-collapse:collapse;font-size:.9rem}
 .wl-table th,.wl-table td{text-align:left;padding:.45rem .4rem;border-bottom:1px solid var(--line)}
-.founder-badge{display:inline-block;margin-left:.4rem;padding:.02rem .4rem;border-radius:999px;border:1px solid var(--gold);color:var(--gold);font:600 .68rem/1.5 var(--body,system-ui);letter-spacing:.02em;vertical-align:middle;white-space:nowrap}
+.founder-badge{display:inline-block;margin-left:.4rem;padding:.02rem .4rem;border-radius:999px;border:1px solid var(--gold);color:var(--gold);background:var(--surface);font:600 .68rem/1.5 var(--body,system-ui);letter-spacing:.02em;vertical-align:middle;white-space:nowrap}
 /* Phones: each waitlist entry becomes a small card, so nothing is cut off or broken mid-word. */
 @media (max-width: 600px){
   .wl-table,.wl-table tbody{display:block}
