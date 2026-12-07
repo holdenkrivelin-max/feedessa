@@ -1,0 +1,33 @@
+/* Follow with Beck & Becka. Colours only through the app's theme variables (app.css :root / theme.css). */
+.fm-map,.fm-strip,.fm-manage{margin:1rem 0;min-width:0}
+.fm-strip{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:.8rem .8rem .2rem}
+.fm-manage{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:.8rem}
+.fm-head{display:flex;align-items:center;gap:.55rem;margin:.2rem 0 .6rem;min-width:0}
+.fm-head h2,.fm-head h3{margin:0;font-size:1.08rem} .fm-head small{display:block;color:var(--muted);font-size:.8rem;line-height:1.3}
+.fm-head .grow{flex:1;min-width:0} .fm-head .hx-av+.hx-av{margin-left:-.9rem}
+.fm-sec{margin:.9rem 0 .3rem;min-width:0}
+.fm-sec h3{font-size:.98rem;margin:0 0 .45rem;display:flex;flex-wrap:wrap;align-items:baseline;gap:.2rem .5rem}
+.fm-sec h3 small{font-weight:400;color:var(--muted);font-size:.78rem}
+.fm-row{display:flex;gap:.6rem;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;padding:.1rem .1rem .6rem;min-width:0;max-width:100%;-webkit-overflow-scrolling:touch}
+.fm-card,.fm-bundle{flex:0 0 min(240px,72vw);scroll-snap-align:start;display:flex;flex-direction:column;gap:.25rem;background:var(--raised);border:1px solid var(--line);border-radius:14px;padding:.7rem .75rem;min-width:0;transition:opacity .25s,transform .25s}
+.fm-bundle{background:var(--plum-tint);border-color:var(--line-strong)}
+.fm-bundle-h{display:flex;gap:.45rem;align-items:center} .fm-bundle-h small{display:block;color:var(--muted);font-size:.76rem}
+.fm-kind{font-size:.68rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--accent)}
+.fm-name{font-weight:700;color:var(--text);text-decoration:none;overflow-wrap:anywhere}
+.fm-why{margin:0;color:var(--text);font-size:.82rem;opacity:.9}
+.fm-latest{margin:0;color:var(--muted);font-size:.78rem;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.fm-act{display:flex;flex-wrap:wrap;gap:.35rem;margin-top:auto;padding-top:.35rem}
+.fm-nudges{display:flex;flex-direction:column;gap:.5rem;margin:.4rem 0 .6rem}
+.fm-nudge{display:flex;gap:.6rem;align-items:flex-start;background:var(--raised);border:1px solid var(--line-strong);border-radius:14px;padding:.65rem .75rem;margin:.2rem 0 .6rem;min-width:0}
+.fm-nudge .grow{flex:1;min-width:0} .fm-nudge b{display:block} .fm-nudge small{display:block;color:var(--muted);font-size:.8rem;margin-top:.1rem}
+.fm-nudge.page{margin:0 0 .9rem}
+.fm-card.done,.fm-bundle.done,.fm-nudge.done{opacity:.7}
+.fm-card.gone,.fm-bundle.gone,.fm-nudge.gone{opacity:0;transform:scale(.96)}
+.fm-ok{margin:.2rem 0 .8rem}
+.fm-confirm{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:60;width:min(440px,calc(100vw - 1.5rem));display:flex;gap:.6rem;align-items:flex-start;background:var(--surface);color:var(--text);border:1px solid var(--line-strong);border-radius:16px;padding:.7rem .8rem;box-shadow:var(--shadow);animation:fm-in .25s var(--ease)}
+.fm-confirm-t{flex:1;min-width:0} .fm-confirm-t b{display:block} .fm-confirm-t small{display:block;color:var(--muted);font-size:.82rem;margin-top:.15rem}
+.fm-confirm-a{display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.45rem}
+.fm-x{background:transparent;border:0;color:var(--muted);font-size:1.3rem;line-height:1;min-width:32px;min-height:32px;cursor:pointer}
+@keyframes fm-in{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
+@media (min-width:900px){.fm-confirm{bottom:1.5rem}}
+@media (prefers-reduced-motion:reduce){.fm-confirm{animation:none}.fm-card,.fm-bundle,.fm-nudge{transition:none}}

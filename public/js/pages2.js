@@ -13,6 +13,7 @@ async function discoverPage(params) {
       h('h1', {}, 'Discover'),
       DISCOVER_NOTE('Explore freely. ', h('b', {}, 'Nothing here enters your home feed unless you tap Follow.')),
       helperStrip(slug ? { context: 'category', category: slug, categoryName: d.category.name } : { context: 'discover' }),
+      !slug && typeof beckMapSection === 'function' ? h('div', { class: 'fm-map-slot' }) : null,
       h('div', { class: 'row wrap', style: 'margin:.6rem 0' },
         h('a', { class: 'chip' + (!slug ? ' on' : ''), href: '#/discover' }, 'All interests'),
         categories.map((c) => h('a', { class: 'chip' + (slug === c.slug ? ' on' : ''), href: '#/discover?category=' + c.slug }, c.name))),
@@ -27,6 +28,8 @@ async function discoverPage(params) {
           sectionHead('Publishers'), listOrEmpty(d.publishers.map(userItem), 'No publishers here yet.'),
           sectionHead('Subjects'), listOrEmpty(d.subjects.map((s) => subjectItem(s, { showCat: true })), 'No subjects yet. Open a category to create one.'),
           sectionHead('Communities'), listOrEmpty(d.communities.map((c) => communityItem(c, { showCat: true })), 'No communities yet. Open a category to start one.')]);
+    const slot = view.querySelector('.fm-map-slot');
+    if (slot) beckMapSection().then((m) => slot.replaceWith(m));
   } catch (e) { view.replaceChildren(errBox(e)); }
 }
 
@@ -107,14 +110,15 @@ async function followingPage() {
     const d = await api('/following');
     const row = (type, id, title, sub, href) => {
       const el = h('div', { class: 'item' }, h('div', { class: 'grow' }, href ? h('a', { class: 't', href }, title) : h('div', { class: 't' }, title), h('div', { class: 's' }, sub)));
-      el.append(h('button', { class: 'btn small danger', onclick: async (e) => { e.target.disabled = true; try { await api('/follows', { method: 'DELETE', body: { type, id } }); el.remove(); toast('Unfollowed'); } catch (er) { toast(er.message); e.target.disabled = false; } } }, 'Unfollow'));
+      el.append(h('button', { class: 'btn small danger', 'aria-label': 'Unfollow ' + title, onclick: async (e) => { e.target.disabled = true; try { await api('/follows', { method: 'DELETE', body: { type, id } }); el.remove(); toast(`Unfollowed ${title} — its posts are off your feed`); } catch (er) { toast(er.message); e.target.disabled = false; } } }, 'Unfollow'));
       return el;
     };
     const last = (x) => `${plural(x.posts, 'post')} · ${x.lastPostAt ? 'last ' + timeAgo(x.lastPostAt) + ' ago' : 'no posts yet'}`;
-    d.centers = d.centers || []; d.sources = d.sources || [];
-    const total = d.creators.length + d.publishers.length + d.subjects.length + d.communities.length + d.categories.length + d.centers.length + d.sources.length;
+    d.centers = d.centers || []; d.sources = d.sources || []; d.products = d.products || [];
+    const total = d.creators.length + d.publishers.length + d.subjects.length + d.communities.length + d.categories.length + d.centers.length + d.sources.length + d.products.length;
     view.replaceChildren(h('p', { class: 'small' }, h('a', { href: '#/profile' }, '← Profile')), h('h1', {}, 'Following'),
       h('p', { class: 'muted' }, 'Everything that can reach your feed, in one place. Unfollow anything with one tap.'),
+      typeof followManagePanel === 'function' ? followManagePanel() : null,
       !total && richEmpty({ art: 'people', title: 'You aren’t following anything', body: 'This is your control room: every creator, subject, community, category and place that can reach your feed will be listed here, each with a one-tap Unfollow.', steps: ['Find something in Discover or Search', 'Tap Follow', 'It appears here — and in your feed'], actions: [{ label: 'Discover', href: '#/discover' }, TOUR_LINK] }),
       d.creators.length > 0 && [sectionHead(`Creators (${d.creators.length})`), h('div', { class: 'list' }, d.creators.map((u) => row('user', u.id, u.displayName, `@${u.username} · ${last(u)}`, '#/u/' + u.username)))],
       d.publishers.length > 0 && [sectionHead(`Publishers (${d.publishers.length})`), h('div', { class: 'list' }, d.publishers.map((u) => row('user', u.id, u.displayName, `@${u.username} · ${last(u)}`, '#/u/' + u.username)))],
@@ -122,6 +126,7 @@ async function followingPage() {
       d.communities.length > 0 && [sectionHead(`Communities (${d.communities.length})`), h('div', { class: 'list' }, d.communities.map((c) => row('community', c.id, c.name, `${c.categoryName} · ${last(c)}`, '#/c/' + c.id)))],
       d.categories.length > 0 && [sectionHead(`Whole categories (${d.categories.length})`), h('p', { class: 'small muted' }, 'These show every post tagged to the category, from anyone.'), h('div', { class: 'list' }, d.categories.map((c) => row('category', c.id, c.name, last(c), '#/cat/' + c.slug)))],
       d.centers.length > 0 && [sectionHead(`Places & attractions (${d.centers.length})`), h('div', { class: 'list' }, d.centers.map((c) => row('center', c.id, c.name, last(c), '#/center/' + c.id)))],
+      d.products.length > 0 && [sectionHead(`Products & brands (${d.products.length})`), h('p', { class: 'small muted' }, 'Every Digital Tag of these products reaches your feed.'), h('div', { class: 'list' }, d.products.map((x) => row('product', x.id, x.name, `${x.brand ? x.brand + ' · ' : ''}${last(x)}`, '#/product/' + (x.slug || x.id))))],
       d.sources.length > 0 && [sectionHead(`Public sources (${d.sources.length})`), h('p', { class: 'small muted' }, 'Publishers, writers, channels and podcasts read from their public feeds.'), h('div', { class: 'list src-followed' }, d.sources.map((x) => row('source', x.id, x.name, last(x), '#/source/' + x.id)))],
       h('section', { class: 'card', style: 'margin-top:1rem' }, h('b', {}, 'Follow any site with a feed'), addSourceBox()));
   } catch (e) { view.replaceChildren(errBox(e)); }

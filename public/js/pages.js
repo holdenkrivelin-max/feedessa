@@ -96,15 +96,18 @@ function createDialog(kind, categorySlug, done) {
 }
 
 // ===== Home feed =====
-async function feedPage() {
-  const view = h('div', {}, skeletonPosts(3));
-  shell(view, 'home');
+async function feedPage(opts = {}) {
+  // soft: refresh in place (after a follow/unfollow, or new posts while you're at the top) - no skeleton, keep scroll
+  const soft = !!(opts.soft && document.querySelector('#view > .feed-root'));
+  const view = h('div', { class: 'feed-root' }, soft ? null : skeletonPosts(3));
+  if (!soft) shell(view, 'home');
   try {
     // The daily brief loads alongside the first page; the feed never waits on it or fails because of it.
     const briefP = typeof fetchBrief === 'function' ? fetchBrief().catch(() => null) : Promise.resolve(null);
     const first = await api('/feed');
     const brief = await briefP;
-    if (!view.isConnected) return;
+    if (!soft && !view.isConnected) return;
+    if (soft && (location.hash || '#/') !== '#/') return;
     const fc = first.followCounts || {};
     const totalFollows = Object.values(fc).reduce((a, b) => a + b, 0);
     const summary = h('div', { class: 'card small', style: 'margin-bottom:.9rem' },
@@ -114,15 +117,18 @@ async function feedPage() {
         ? `Following ${plural(fc.user || 0, 'creator/publisher', 'creators/publishers')}, ${plural(fc.subject || 0, 'subject')}, ${plural(fc.community || 0, 'community', 'communities')}, ${plural(fc.category || 0, 'whole category', 'whole categories')}, ${plural(fc.center || 0, 'place or attraction', 'places or attractions')}${fc.source ? `, ${plural(fc.source, 'public source')}${first.sourcesInFeed === false ? ' (turned off in Feed Control)' : ''}` : ''}. `
         : 'You aren’t following anything yet. '),
       first.filteredOut > 0 && h('div', { style: 'margin-top:.3rem' }, `${plural(first.filteredOut, 'post')} from followed sources ${first.filteredOut === 1 ? 'is' : 'are'} hidden by your Feed Control. `, h('a', { href: '#/control' }, 'Review')));
-    // "New posts" pill: live (SSE) or polled. Never auto-inserts; you choose when to look.
+    // New posts: live (SSE) or polled. At the top of the feed they slot in on their own (newest first, still only
+    // what you follow); further down you get a "new posts" pill so the page never jumps under your thumb.
     let top = first.posts.length ? first.posts[0].id : 0;
-    const pill = h('button', { class: 'newpill hidden', onclick: () => { window.scrollTo({ top: 0, behavior: 'smooth' }); render(); } });
+    const newestItem = (first.entries || []).filter((e) => e.type === 'item').map((e) => e.publishedAt).sort().pop() || new Date().toISOString();
+    const pill = h('button', { class: 'newpill hidden', onclick: () => { window.scrollTo({ top: 0, behavior: 'smooth' }); feedPage({ soft: true }); } });
     let checking = false;
     const check = async () => {
       if (checking || !pill.isConnected) return;
       checking = true;
       try {
-        const u = await api('/feed/updates?after=' + (top || 1));
+        const u = await api('/feed/updates?after=' + (top || 1) + '&since=' + encodeURIComponent(newestItem));
+        if (u.count > 0 && window.scrollY < 140 && !document.querySelector('.sheet, .modal, .fm-confirm')) { checking = false; return feedPage({ soft: true }); }
         if (u.count > 0) { pill.textContent = `${u.capped ? u.count + '+' : u.count} new ${u.count === 1 ? 'post' : 'posts'} · show`; pill.classList.remove('hidden'); }
       } catch { /* quiet */ }
       checking = false;
@@ -130,14 +136,17 @@ async function feedPage() {
     const offs = [onLive('post', check), onLive('tick', check)];
     const gone = new MutationObserver(() => { if (!pill.isConnected) { offs.forEach((f) => f()); gone.disconnect(); } });
     gone.observe(document.getElementById('app'), { childList: true });
-    view.replaceChildren(pill, installCard(), brief ? briefCard(brief) : null, summary, helperStrip({ context: 'feed' }));
+    view.replaceChildren(pill, installCard(), brief ? briefCard(brief) : null, summary, helperStrip({ context: 'feed' }), typeof beckStrip === 'function' ? beckStrip() : null);
     const empty = await emptyFeed(totalFollows, first.filteredOut);
-    // reuse the first page, then page onward
+    view._off = () => { offs.forEach((f) => f()); gone.disconnect(); };
+    if (soft) { const old = document.querySelector('#view > .feed-root'); if (!old) return; if (old._off) old._off(); const y = window.scrollY; old.replaceWith(view); window.scrollTo(0, y); }
+    // reuse the first page, then page onward (never the same post or item twice)
     let firstUsed = false;
+    const seen = new Set();
     // Posts and items from followed public sources, merged newest first by the server (keyset cursor).
     const page = (r) => ({ posts: r.entries || r.posts, next: r.entries ? r.cursor : r.next });
     await pagedList(view, async (cursor) => { if (!firstUsed) { firstUsed = true; return page(first); } return page(await api('/feed?cursor=' + encodeURIComponent(cursor))); },
-      withCaughtUp((e) => (e.type === 'item' ? itemCard(e) : postCard(e)), brief), empty);
+      withCaughtUp((e) => { const k = (e.type === 'item' ? 'i' : 'p') + e.id; if (seen.has(k)) return document.createDocumentFragment(); seen.add(k); return e.type === 'item' ? itemCard(e) : postCard(e); }, brief), empty);
   } catch (e) { view.replaceChildren(errBox(e)); }
 }
 async function emptyFeed(totalFollows, filtered) {

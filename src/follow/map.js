@@ -19,7 +19,7 @@ async function context(me) {
     db.all("SELECT i.id, i.slug FROM user_interests ui JOIN interests i ON i.id = ui.interest_id AND i.kind = 'category' WHERE ui.user_id = ?", [me]),
     db.all("SELECT i.id, i.slug FROM follows f JOIN interests i ON i.id = f.target_id AND i.kind = 'category' WHERE f.user_id = ? AND f.target_type = 'category'", [me]),
     followedTopics(me),
-    db.all("SELECT s.id, s.name, s.topics, s.categories FROM follows f JOIN sources s ON s.id = f.target_id WHERE f.user_id = ? AND f.target_type = 'source'", [me]),
+    db.all("SELECT s.id, s.name, s.kind, s.topics, s.categories FROM follows f JOIN sources s ON s.id = f.target_id WHERE f.user_id = ? AND f.target_type = 'source'", [me]),
     db.all("SELECT target_id AS id FROM follows WHERE user_id = ? AND target_type = 'user'", [me]),
     db.all("SELECT c.id, c.name, c.parent_id FROM follows f JOIN centers c ON c.id = f.target_id WHERE f.user_id = ? AND f.target_type = 'center'", [me]),
     db.all('SELECT key FROM becka_dismissals WHERE user_id = ?', [me]),
@@ -31,10 +31,11 @@ async function context(me) {
   const related = new Map(); for (const [k, name] of topicKeys) { const t = kb.topic(k); if (t) for (const r of kb.related(t)) if (!topicKeys.has(r.key) && !related.has(r.key)) related.set(r.key, name); }
   const topicCats = new Set([...topicKeys.keys()].map((k) => k.split('/')[0]));
   const srcCats = new Set(srcs.flatMap((s) => s.categories || []));
+  const newsIn = new Map(); for (const s of srcs) if (NEWS_KINDS.includes(s.kind)) for (const c of s.categories || []) newsIn.set(c, (newsIn.get(c) || 0) + 1);
   // categories in play, strongest first: followed whole category > followed topics > picked interests > followed sources
   const play = [...new Set([...followedCats, ...topicCats, ...pickedCats, ...srcCats])];
   return { me, picked: pickedCats, followedCats, topicKeys, srcTopic, related, play, srcIds: new Set(srcs.map((s) => s.id)), userIds: new Set(users.map((u) => u.id)),
-    centers, dismissed: new Set(dis.map((d) => d.key)), cold: !play.length };
+    centers, newsIn, dismissed: new Set(dis.map((d) => d.key)), cold: !play.length };
 }
 
 // The strongest true reason a thing with these topics/categories fits this person, or null.
@@ -164,6 +165,7 @@ async function beckMap(me, { strip = false, per = strip ? 3 : 6 } = {}) {
   for (const c of ctx.play.slice(0, strip ? 2 : 3)) {
     const items = fair(ctx, src.filter((x) => x.section === 'news' && (x.categories.includes(c) || (c === 'technology' && x.topics.includes('news/tech-news')))), 'bundle:' + c).slice(0, 6);
     if (items.length < 3 || ctx.dismissed.has(`map:bundle:${c}`)) continue;
+    if ((ctx.newsIn.get(c) || 0) >= 3) continue; // they already follow a news bundle's worth here
     const r = reasonFor({ ...ctx, topicKeys: new Map(), srcTopic: new Map(), related: new Map() }, [], [c]) || [0, `Because you follow ${CAT_NAME[c]}`];
     bundles.push({ key: `map:bundle:${c}`, id: c, name: BUNDLE[c] || `${short(c)} News`, reason: r[1], items: items.map((x) => ({ type: 'source', id: x.id, name: x.name })),
       line: `${items.slice(0, 3).map((x) => x.name).join(', ')}${items.length > 3 ? ` and ${items.length - 3} more` : ''}` });
