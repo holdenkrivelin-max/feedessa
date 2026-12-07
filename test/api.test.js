@@ -759,10 +759,10 @@ async function signup(c, username) {
       assert.match(r.text, /property="og:title" content="BOB \(@bob\) on Feedessa"/);
       assert.match(r.text, /property="og:description" content="Join Feedessa to follow @bob\. Your Interests\. Your Feed\."/);
       assert.match(r.text, new RegExp(`property="og:url" content="${BASE}/p/${p1.id}"`));
-      assert.match(r.text, new RegExp(`property="og:image" content="${BASE}/brand/icon-512\\.png(?:\\?r=\\w+)?"`));
-      assert.match(r.text, /name="twitter:card" content="summary"/);
+      assert.match(r.text, new RegExp(`property="og:image" content="${BASE}/og/card\\.png\\?`)); // signed Feedessa card (src/share/card.js)
+      assert.match(r.text, /name="twitter:card" content="summary_large_image"/);
       assert.match(r.text, /name="twitter:title" content="BOB \(@bob\) on Feedessa"/);
-      assert.match(r.text, new RegExp(`name="twitter:image" content="${BASE}/brand/icon-512\\.png(?:\\?r=\\w+)?"`));
+      assert.match(r.text, new RegExp(`name="twitter:image" content="${BASE}/og/card\\.png\\?`));
     });
     await t('signed-in visitor is redirected to the in-app post', async () => {
       const r = await B.req('GET', '/p/' + p1.id);
