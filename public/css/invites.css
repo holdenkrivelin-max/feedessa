@@ -1,0 +1,30 @@
+/* Invites, waitlist, founding-member badge. Bright theme tokens only; gold only on the founding-member badge (a brand mark). */
+.inv-pill{display:inline-flex;align-items:center;padding:.15rem .6rem;border-radius:999px;border:1px solid var(--line);background:var(--raised);font-size:.78rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+.inv-landing{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin:.2rem 0 .6rem}
+.inv-foot{margin-top:.8rem;text-align:center}
+.inv-field{margin-top:.4rem}
+.inv-code{font:700 1rem ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.06em;background:var(--raised);padding:.15rem .45rem;border-radius:6px}
+.inv-code.big{font-size:1.5rem;display:inline-block;padding:.3rem .7rem}
+.inv-list{list-style:none;margin:.4rem 0 0;padding:0}
+.inv-row{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;padding:.45rem 0;border-top:1px solid var(--line)}
+.inv-row .inv-act{margin-left:auto;display:flex;gap:.35rem}
+.inv-row[data-status=redeemed] .inv-code{opacity:.6;text-decoration:line-through}
+.inv-invited{margin:.2rem 0 0;padding-left:1.1rem}
+.inv-admin{margin-top:.8rem;padding-top:.6rem;border-top:1px solid var(--line)}
+.wl-main{padding:1.2rem 1rem 3rem;max-width:560px}
+.wl-pos{font-size:2.6rem;margin:.2rem 0}
+.wl-link{overflow-wrap:anywhere;margin:.4rem 0}
+.wl-tablewrap{overflow-x:auto}
+.wl-table{width:100%;border-collapse:collapse;font-size:.9rem}
+.wl-table th,.wl-table td{text-align:left;padding:.45rem .4rem;border-bottom:1px solid var(--line)}
+.founder-badge{display:inline-block;margin-left:.4rem;padding:.02rem .4rem;border-radius:999px;border:1px solid var(--gold);color:var(--gold);font:600 .68rem/1.5 var(--body,system-ui);letter-spacing:.02em;vertical-align:middle;white-space:nowrap}
+/* Phones: each waitlist entry becomes a small card, so nothing is cut off or broken mid-word. */
+@media (max-width: 600px){
+  .wl-table,.wl-table tbody{display:block}
+  .wl-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  .wl-table tr{display:grid;grid-template-columns:auto 1fr 1fr;gap:.2rem .6rem;padding:.6rem .2rem;border-bottom:1px solid var(--line)}
+  .wl-table td{display:block;border:0;padding:0}
+  .wl-table td[data-label]::before{content:attr(data-label);display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.04em;opacity:.65}
+  .wl-table .wl-cb{grid-row:1/4;align-self:center}
+  .wl-table td[data-label="Email"],.wl-table td[data-label="Status"]{grid-column:2/4;overflow-wrap:anywhere}
+}

@@ -151,13 +151,14 @@ async function profilePage(params) {
     const content = h('div');
     view.replaceChildren(
       h('div', { class: 'row gap' }, h('div', { class: 'avatar' + (me.user.accountType === 'publisher' ? ' pub' : ''), style: 'width:64px;height:64px;font-size:1.8rem' }, initial(me.user.displayName)),
-        h('div', { class: 'grow' }, h('h1', { style: 'margin:0' }, me.user.displayName), h('div', { class: 'muted' }, '@' + me.user.username + (me.user.accountType === 'publisher' ? ' · Publisher' : '')))),
+        h('div', { class: 'grow' }, h('h1', { style: 'margin:0' }, me.user.displayName, typeof founderBadge === 'function' ? founderBadge(me.user) : null), h('div', { class: 'muted' }, '@' + me.user.username + (me.user.accountType === 'publisher' ? ' · Publisher' : '')))),
       me.user.bio && h('p', {}, me.user.bio),
       h('div', { class: 'row card', style: 'margin:.8rem 0' }, h('div', { class: 'stat' }, h('b', {}, String(d.stats.posts)), h('span', {}, 'posts')), h('div', { class: 'stat' }, h('b', {}, String(d.stats.captures)), h('span', {}, 'captures')), h('div', { class: 'stat' }, h('b', {}, String(me.followers)), h('span', {}, 'followers')), h('div', { class: 'stat' }, h('b', {}, String(Object.values(me.followCounts.reduce((a, c) => ({ ...a, [c.type]: c.n }), {})).reduce((a, b) => a + b, 0))), h('span', {}, 'following'))),
       h('div', { class: 'row wrap' }, h('button', { class: 'btn small', onclick: () => editProfile() }, 'Edit profile'), h('a', { class: 'btn small ghost', href: '#/control' }, 'Feed Control'), h('a', { class: 'btn small ghost', href: '#/tags' }, 'Digital tags'), h('button', { class: 'btn small ghost', type: 'button', onclick: () => showQr('My digital tag', `/qr/u/${encodeURIComponent(me.user.username)}.svg`, `/u/${encodeURIComponent(me.user.username)}`, 'Scan to open your Feedessa profile.') }, 'My QR'), me.isAdmin && h('a', { class: 'btn small ghost', href: '#/admin/claims' }, 'Place claims'), h('a', { class: 'btn small ghost', href: '#/security' }, 'Security & privacy', me.safety && me.safety.unread ? h('span', { class: 'dot-badge', 'aria-label': plural(me.safety.unread, 'new alert') }, String(me.safety.unread)) : null), h('a', { class: 'btn small ghost', href: '#/following' }, 'Manage following'), h('a', { class: 'btn small ghost', href: '#/week' }, 'Week in review'), h('a', { class: 'btn small ghost', href: '#/tour' }, 'Take the tour'),
         h('button', { class: 'btn small danger', onclick: async () => { try { await api('/auth/signout', { method: 'POST' }); } catch { /* signed out anyway */ } F.me = null; clearPrivateCaches(); go('#/auth'); } }, 'Sign out')),
-      h('div', { class: 'row wrap', style: 'margin-top:.6rem' }, shareChip({ kind: 'user', target: me.user.username.toLowerCase(), path: `/u/${me.user.username}`, title: `${me.user.displayName} (@${me.user.username}) on Feedessa`, text: `Follow @${me.user.username} on Feedessa` }, { label: 'Share my profile', aria: 'Share my profile' }), shareInviteChip()),
+      h('div', { class: 'row wrap', style: 'margin-top:.6rem' }, shareChip({ kind: 'user', target: me.user.username.toLowerCase(), path: `/u/${me.user.username}`, title: `${me.user.displayName} (@${me.user.username}) on Feedessa`, text: `Follow @${me.user.username} on Feedessa` }, { label: 'Share my profile', aria: 'Share my profile' }), shareInviteChip(), typeof invitesShareChip === 'function' ? invitesShareChip() : null),
       reachCard(),
+      typeof invitesCard === 'function' ? invitesCard() : null,
       tabs, content);
     content.style.marginTop = '.8rem';
     if (tab === 'interests') {
@@ -219,7 +220,7 @@ async function userPage(params) {
     drawTabs();
     view.replaceChildren(
       h('div', { class: 'row gap' }, h('div', { class: 'avatar' + (u.accountType === 'publisher' ? ' pub' : ''), style: 'width:64px;height:64px;font-size:1.8rem' }, initial(u.displayName)),
-        h('div', { class: 'grow' }, h('h1', { style: 'margin:0' }, u.displayName), h('div', { class: 'muted' }, '@' + u.username + (u.accountType === 'publisher' ? ' · Publisher' : '')))),
+        h('div', { class: 'grow' }, h('h1', { style: 'margin:0' }, u.displayName, typeof founderBadge === 'function' ? founderBadge(u) : null), h('div', { class: 'muted' }, '@' + u.username + (u.accountType === 'publisher' ? ' · Publisher' : '')))),
       u.bio && h('p', {}, u.bio),
       h('div', { class: 'row wrap' }, d.postsIn.map((c) => h('a', { class: 'chip', href: '#/cat/' + c.slug }, c.name))),
       h('div', { class: 'row card', style: 'margin:.8rem 0' }, h('div', { class: 'stat' }, h('b', {}, String(d.stats.posts)), h('span', {}, 'posts')), h('div', { class: 'stat' }, h('b', {}, String(d.stats.captures)), h('span', {}, 'captures')), h('div', { class: 'stat' }, h('b', {}, String(d.stats.followers)), h('span', {}, 'followers'))),

@@ -46,7 +46,7 @@ route('/about', async () => { if (!F.me) await peekMe(); aboutPage(); });
 (async function boot() {
   await peekMe();
   if (F.me) liveStart();
-  if (!F.me && !/^#\/(about|tour|auth|conduct|safety)/.test(location.hash || '')) { location.hash = '#/auth'; return; }
+  if (!F.me && !/^#\/(about|tour|auth|conduct|safety|waitlist)/.test(location.hash || '')) { location.hash = '#/auth'; return; }
   render();
 })();
 
