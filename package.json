@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node src/server.js",
     "reset-db": "node tools/reset-db.js --yes",
-    "test": "export INVITE_TEST_BYPASS=1; node test/api.test.js && node test/social.test.js && node test/scale.test.js && node test/sweep.test.js && node test/sources.test.js && node test/daily.test.js && node test/safety.test.js && node test/ftf.test.js && node test/share.test.js && node test/theme.test.js && node test/follow.test.js && node test/invites.test.js",
+    "test": "export INVITE_TEST_BYPASS=1; node test/api.test.js && node test/social.test.js && node test/scale.test.js && node test/sweep.test.js && node test/sources.test.js && node test/daily.test.js && node test/safety.test.js && node test/ftf.test.js && node test/share.test.js && node test/theme.test.js && node test/follow.test.js && node test/invites.test.js && node test/profile.test.js",
     "test:sources": "node test/sources.test.js",
     "test:daily": "node test/daily.test.js && node test/safety.test.js",
     "test:ftf": "node test/ftf.test.js",

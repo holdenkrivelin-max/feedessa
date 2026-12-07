@@ -211,7 +211,7 @@ module.exports = (app) => {
         const c = clean(b.city, 60);
         if (c.length > 60) throw new Error('City must be 60 characters or fewer.');
         if (/https?:|www\./i.test(c)) throw new Error('City can’t contain links.');
-        if (/-?\d{1,3}\.\d{3,}\s*,\s*-?\d{1,3}\.\d{3,}/.test(c) || /\d+\s+\S+\s+(st|street|ave|avenue|rd|road|blvd|lane|ln|drive|dr)\b/i.test(c)) throw new Error('Add a city only, not a street address or coordinates.');
+        if (/-?\d{1,3}\.\d{3,}\s*,\s*-?\d{1,3}\.\d{3,}/.test(c) || /\d+[a-z]?\s+(\S+\s+){1,3}(st|street|ave|avenue|rd|road|blvd|boulevard|lane|ln|drive|dr|way|court|ct|place|pl|terrace|highway|hwy)\b/i.test(c) || /\d{3,}/.test(c)) throw new Error('Add a city only, not a street address or coordinates.');
         set('city', c || null);
       }
       if (b.links !== undefined) {
