@@ -33,6 +33,7 @@ function describe(p) {
   if ((m = s.match(/^\/s\/place\/(\d+)$/))) return { kind: 'place', target: m[1] };
   if ((m = s.match(/^\/s\/source\/(\d+)$/))) return { kind: 'source', target: m[1] };
   if ((m = s.match(/^\/s\/(becka|beck)\/([A-Za-z0-9_-]+?)(?:\.png)?$/))) return { kind: m[1], target: m[2].slice(0, 6) };
+  if (/^\/s\/(person|subject)\/\d+$/.test(s)) return { kind: 'hop', target: '' }; // redirects to a real page: that page counts the open
   if ((m = s.match(/^\/t\/(\d+)$/))) return { kind: 'tag', target: m[1] };
   if ((m = s.match(/^\/product\/([^/]+)$/))) return { kind: 'product', target: m[1].slice(0, 60) };
   if (s === '/ff') return { kind: 'ftf', target: '' };
@@ -72,9 +73,9 @@ function refMiddleware(app) {
       if (!u || (req.user && req.user.id === u.id)) return next();
       const d = describe(req.path);
       const target = cleanTarget(d.target);
-      req.shareRef = { id: u.id, username: u.username, kind: d.kind, target };
-      if (!req.user) res.cookie(COOKIE, `${u.id}~${u.username}~${d.kind}~${target}`, { httpOnly: true, sameSite: 'lax', signed: true, maxAge: 30 * 864e5, secure: app.locals.cookieSecure, path: '/' });
-      const human = req.method === 'GET' && !BOT_RE.test(String(req.get('user-agent') || '')) && (req.get('sec-fetch-dest') || 'document') === 'document';
+      req.shareRef = { id: u.id, username: u.username, kind: d.kind === 'hop' ? 'app' : d.kind, target };
+      if (!req.user) res.cookie(COOKIE, `${u.id}~${u.username}~${d.kind === 'hop' ? 'app' : d.kind}~${target}`, { httpOnly: true, sameSite: 'lax', signed: true, maxAge: 30 * 864e5, secure: app.locals.cookieSecure, path: '/' });
+      const human = req.method === 'GET' && d.kind !== 'hop' && !BOT_RE.test(String(req.get('user-agent') || '')) && (req.get('sec-fetch-dest') || 'document') === 'document';
       if (human) db.run('INSERT INTO share_clicks (referrer_id, kind, target, visitor) VALUES (?,?,?,?) ON CONFLICT DO NOTHING', [u.id, d.kind, target, visitorKey(req)]).catch(() => {});
     } catch { /* attribution must never break a page */ }
     next();

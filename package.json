@@ -6,12 +6,12 @@
   "scripts": {
     "start": "node src/server.js",
     "reset-db": "node tools/reset-db.js --yes",
-    "test": "node test/api.test.js && node test/social.test.js && node test/scale.test.js && node test/sweep.test.js && node test/sources.test.js && node test/daily.test.js && node test/safety.test.js && node test/ftf.test.js",
+    "test": "node test/api.test.js && node test/social.test.js && node test/scale.test.js && node test/sweep.test.js && node test/sources.test.js && node test/daily.test.js && node test/safety.test.js && node test/ftf.test.js && node test/share.test.js",
     "test:sources": "node test/sources.test.js",
     "test:daily": "node test/daily.test.js && node test/safety.test.js",
     "test:ftf": "node test/ftf.test.js",
     "test:social": "node test/social.test.js",
-    "e2e": "node test/e2e.js && node test/e2e-social.js && node test/e2e-daily.js && node test/e2e-safety.js && node test/e2e-ftf.js",
+    "e2e": "node test/e2e.js && node test/e2e-social.js && node test/e2e-daily.js && node test/e2e-safety.js && node test/e2e-ftf.js && node test/e2e-share.js",
     "e2e:daily": "node test/e2e-daily.js",
     "e2e:ftf": "node test/e2e-ftf.js",
     "e2e:social": "node test/e2e-social.js",
@@ -24,7 +24,9 @@
     "loadtest": "node tools/loadtest.js",
     "explain": "node tools/explain-feed.js",
     "test:safety": "node test/safety.test.js",
-    "e2e:safety": "node test/e2e-safety.js"
+    "e2e:safety": "node test/e2e-safety.js",
+    "test:share": "node test/share.test.js",
+    "e2e:share": "node test/e2e-share.js"
   },
   "license": "UNLICENSED",
   "private": true,
