@@ -2,6 +2,7 @@
 // (stubbed camera + BarcodeDetector, then the ZXing fallback reading a real EAN-13 drawn on a canvas), product
 // page with "Around here", QR code, delete. Outside services are the local fixture stub. node test/e2e-ftf.js
 const { spawn } = require('child_process');
+const harness = require('./harness');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -13,9 +14,9 @@ const { startStub, stubEnv } = require('./ftf-stub');
 
 const SHOTS = process.env.SHOTS || '/workspace/feedessa-shots/ftf';
 const CHROME = process.env.CHROME || '/usr/bin/google-chrome';
-const PORT = 4100 + Math.floor(Math.random() * 300);
+let PORT;
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'feedessa-e2e-ftf-'));
-const BASE = `http://127.0.0.1:${PORT}`;
+let BASE;
 fs.mkdirSync(SHOTS, { recursive: true });
 const problems = [];
 const log = (m) => console.log('  •', m);
@@ -41,8 +42,9 @@ const CAMERA = () => {
 (async () => {
   const stub = await startStub();
   const pgs = devpg.start(TMP + '/pg', await devpg.freePort(54500, 55900)); await pgs.ensureDb();
+  PORT = await harness.freePorts(1); BASE = `http://127.0.0.1:${PORT}`;
   fs.mkdirSync(TMP + '/tmpup');
-  const srv = spawn('node', ['src/server.js'], { cwd: path.join(__dirname, '..'), env: { ...process.env, PORT, DATABASE_URL: pgs.url, DATA_DIR: TMP + '/data', UPLOAD_DIR: TMP + '/uploads', UPLOAD_TMP_DIR: TMP + '/tmpup', SESSION_SECRET: 'e2e-secret-e2e-secret', SUPABASE_URL: '', ...stubEnv(stub.base), SOURCES_FETCH_DISABLED: '1', RATE_LIMIT_DISABLED: '1' }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const srv = spawn('node', ['src/server.js'], { cwd: path.join(__dirname, '..'), env: harness.cleanEnv({ PORT, DATABASE_URL: pgs.url, DATA_DIR: TMP + '/data', UPLOAD_DIR: TMP + '/uploads', UPLOAD_TMP_DIR: TMP + '/tmpup', SESSION_SECRET: 'e2e-secret-e2e-secret', SUPABASE_URL: '', ...stubEnv(stub.base), SOURCES_FETCH_DISABLED: '1', RATE_LIMIT_DISABLED: '1' }), stdio: ['ignore', 'pipe', 'pipe'] });
   let slog = ''; srv.stdout.on('data', (d) => (slog += d)); srv.stderr.on('data', (d) => (slog += d));
   let up = false;
   for (let i = 0; i < 300 && !up; i++) { try { up = (await fetch(BASE + '/healthz')).ok; } catch { /* wait */ } if (!up) await new Promise((r) => setTimeout(r, 150)); }

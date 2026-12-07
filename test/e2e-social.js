@@ -2,6 +2,7 @@
 // Spawns its own server + throwaway Postgres. All people/messages below exist ONLY in that temp DB
 // (synthetic screenshot data is never written anywhere else).   node test/e2e-social.js
 const { spawn } = require('child_process');
+const harness = require('./harness');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -13,9 +14,9 @@ const devpg = require('../tools/dev-postgres');
 
 const SHOTS = process.env.SHOTS || '/workspace/feedessa-shots/social';
 const CHROME = process.env.CHROME || '/usr/bin/google-chrome';
-const PORT = 3900 + Math.floor(Math.random() * 90);
+let PORT;
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'feedessa-e2e-social-'));
-const BASE = `http://127.0.0.1:${PORT}`;
+let BASE;
 fs.mkdirSync(SHOTS, { recursive: true });
 const problems = [];
 const log = (m) => console.log('  •', m);
@@ -27,8 +28,9 @@ async function photo(name, c1, c2, label) {
 
 (async () => {
   const pgs = devpg.start(TMP + '/pg', await devpg.freePort(54500, 55900)); await pgs.ensureDb();
+  PORT = await harness.freePorts(1); BASE = `http://127.0.0.1:${PORT}`;
   fs.mkdirSync(TMP + '/tmpup');
-  const srv = spawn('node', ['src/server.js'], { cwd: path.join(__dirname, '..'), env: { ...process.env, PORT, DATABASE_URL: pgs.url, DATA_DIR: TMP + '/data', UPLOAD_DIR: TMP + '/uploads', UPLOAD_TMP_DIR: TMP + '/tmpup', GEOCODER_DISABLED: '1', SOURCES_FETCH_DISABLED: '1', SESSION_SECRET: 'e2e-secret-e2e-secret', SUPABASE_URL: '' }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const srv = spawn('node', ['src/server.js'], { cwd: path.join(__dirname, '..'), env: harness.cleanEnv({ PORT, DATABASE_URL: pgs.url, DATA_DIR: TMP + '/data', UPLOAD_DIR: TMP + '/uploads', UPLOAD_TMP_DIR: TMP + '/tmpup', GEOCODER_DISABLED: '1', SOURCES_FETCH_DISABLED: '1', SESSION_SECRET: 'e2e-secret-e2e-secret', SUPABASE_URL: '' }), stdio: ['ignore', 'pipe', 'pipe'] });
   let slog = ''; srv.stdout.on('data', (d) => (slog += d)); srv.stderr.on('data', (d) => (slog += d));
   for (let i = 0; i < 150; i++) { try { if ((await fetch(BASE + '/healthz')).ok) break; } catch { /* wait */ } await new Promise((r) => setTimeout(r, 150)); }
   await new Promise((r) => setTimeout(r, 1800));

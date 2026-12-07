@@ -43,8 +43,13 @@ async function main() {
     log.info('server.shutdown_done');
     process.exit(0);
   };
-  process.on('SIGTERM', () => stop('SIGTERM'));
-  process.on('SIGINT', () => stop('SIGINT'));
+  shutdown = stop;
 }
+// Graceful shutdown. The handlers are installed when this module loads, before main() opens the port, so a
+// SIGTERM right after the first health check (tests, orchestrators) is never lost to Node's default behaviour.
+// Until the server exists, stopping is simply exiting 0.
+let shutdown = () => process.exit(0);
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));
 process.on('unhandledRejection', (e) => log.error('unhandled_rejection', { err: e && e.message, stack: e && e.stack }));
 main().catch((e) => { log.error('startup_failed', { err: 'Startup failed: ' + e.message }); process.exit(1); });

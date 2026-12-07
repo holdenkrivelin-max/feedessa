@@ -2,6 +2,7 @@
 // and API tests against a throwaway server whose outside services (Open*Facts, Overpass, Nominatim, Photon) are a
 // local stub fed by fixtures. Never touches real data. Run: node test/ftf.test.js
 const { spawn } = require('child_process');
+const harness = require('./harness');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -114,10 +115,11 @@ async function api() {
   const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'feedessa-ftf-'));
   const stub = await startStub();
   const pg = devpg.start(TMP + '/pg', await devpg.freePort(54500, 55900)); await pg.ensureDb();
+  PORT = await harness.freePorts(1); BASE = `http://127.0.0.1:${PORT}`;
   fs.mkdirSync(TMP + '/tmpup', { recursive: true });
-  const PORT = 3700 + Math.floor(Math.random() * 400); const BASE = `http://127.0.0.1:${PORT}`;
-  const env = { ...process.env, PORT, DATABASE_URL: pg.url, DATA_DIR: TMP + '/data', UPLOAD_DIR: TMP + '/uploads', UPLOAD_TMP_DIR: TMP + '/tmpup', SESSION_SECRET: 'test-secret-test-secret', SUPABASE_URL: '', SUPABASE_SERVICE_ROLE_KEY: '', SUPABASE_BUCKET: '',
-    ...stubEnv(stub.base), SOURCES_FETCH_DISABLED: '1', ADMIN_USERNAMES: 'ftfadmin', RATE_LIMIT_DISABLED: '1' };
+  let PORT; let BASE;
+  const env = harness.cleanEnv({ PORT, DATABASE_URL: pg.url, DATA_DIR: TMP + '/data', UPLOAD_DIR: TMP + '/uploads', UPLOAD_TMP_DIR: TMP + '/tmpup', SESSION_SECRET: 'test-secret-test-secret', SUPABASE_URL: '', SUPABASE_SERVICE_ROLE_KEY: '', SUPABASE_BUCKET: '',
+    ...stubEnv(stub.base), SOURCES_FETCH_DISABLED: '1', ADMIN_USERNAMES: 'ftfadmin', RATE_LIMIT_DISABLED: '1' });
   const srv = spawn('node', ['src/server.js'], { cwd: path.join(__dirname, '..'), env, stdio: ['ignore', 'pipe', 'pipe'] });
   let log = ''; srv.stdout.on('data', (d) => (log += d)); srv.stderr.on('data', (d) => (log += d));
   for (let i = 0; i < 120; i++) { try { if ((await fetch(BASE + '/healthz')).ok) break; } catch { /* */ } await new Promise((r) => setTimeout(r, 150)); }

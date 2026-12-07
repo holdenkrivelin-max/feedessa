@@ -4,6 +4,7 @@
 // scam links, duplicate spam, new-account limits, transparency and the public pages.
 // Own throwaway Postgres + server + fake HIBP; nothing here touches production.   node test/safety.test.js
 const { spawn } = require('child_process');
+const harness = require('./harness');
 const crypto = require('crypto');
 const fs = require('fs');
 const http = require('http');
@@ -14,8 +15,8 @@ const devpg = require('../tools/dev-postgres');
 const C = require('../src/safety/crypto');
 
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'feedessa-safety-test-'));
-const PORT = 4300 + Math.floor(Math.random() * 250);
-const BASE = `http://localhost:${PORT}`;
+let PORT;
+let BASE;
 const results = { pass: 0, fail: 0 };
 async function t(name, fn) { try { await fn(); results.pass++; console.log('  ✓', name); } catch (e) { results.fail++; console.log('  ✗', name, '\n    ', e && e.stack ? e.stack.split('\n').slice(0, 4).join('\n     ') : e); } }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -93,10 +94,11 @@ function softAuthenticator(rpID) {
   const hibp = http.createServer((req, res) => { hibpHits++; const prefix = req.url.split('/').pop(); res.end(prefix === sha.slice(0, 5) ? `${sha.slice(5)}:4242\r\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA:1\r\n` : 'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB:3\r\n'); });
   await new Promise((r) => hibp.listen(0, '127.0.0.1', r));
   const pg = devpg.start(TMP + '/pg', await devpg.freePort(54500, 55900)); await pg.ensureDb();
-  const env = { ...process.env, NODE_ENV: 'test', PORT: String(PORT), DATABASE_URL: pg.url, DATA_DIR: TMP + '/data', UPLOAD_DIR: TMP + '/uploads', UPLOAD_TMP_DIR: TMP + '/tmpup',
+  PORT = await harness.freePorts(1); BASE = `http://localhost:${PORT}`;
+  const env = harness.cleanEnv({ NODE_ENV: 'test', PORT: String(PORT), DATABASE_URL: pg.url, DATA_DIR: TMP + '/data', UPLOAD_DIR: TMP + '/uploads', UPLOAD_TMP_DIR: TMP + '/tmpup',
     GEOCODER_DISABLED: '1', VISION_API_KEY: '', BECKA_AI_API_KEY: '', SESSION_SECRET: 'safety-secret-safety-secret', SUPABASE_URL: '', SUPABASE_SERVICE_ROLE_KEY: '', SUPABASE_BUCKET: '',
     TRUST_PROXY: '1', LOG_LEVEL: 'error', RATE_LIMIT_DISABLED: '', SAFETY_LIMITS_DISABLED: '', SIGNUP_GUARD: '1', SIGNUP_MIN_FORM_MS: '300', PASSWORD_BREACH_CHECK: '1',
-    HIBP_RANGE_URL: `http://127.0.0.1:${hibp.address().port}/range/`, NEW_ACCOUNT_LINKS_PER_DAY: '2', NEW_ACCOUNT_FOLLOWS_PER_HOUR: '6', NEW_ACCOUNT_DM_REQUESTS_PER_DAY: '1', API_RATE_PER_MIN: '100000', API_WRITE_RATE_PER_MIN: '100000' };
+    HIBP_RANGE_URL: `http://127.0.0.1:${hibp.address().port}/range/`, NEW_ACCOUNT_LINKS_PER_DAY: '2', NEW_ACCOUNT_FOLLOWS_PER_HOUR: '6', NEW_ACCOUNT_DM_REQUESTS_PER_DAY: '1', API_RATE_PER_MIN: '100000', API_WRITE_RATE_PER_MIN: '100000' });
   fs.mkdirSync(TMP + '/tmpup', { recursive: true });
   const srv = spawn('node', ['src/server.js'], { cwd: path.join(__dirname, '..'), env, stdio: ['ignore', 'pipe', 'pipe'] });
   srv.log = ''; srv.stdout.on('data', (d) => (srv.log += d)); srv.stderr.on('data', (d) => (srv.log += d));

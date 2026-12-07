@@ -4,6 +4,7 @@
 // prompt, admin-only moderation queue, /conduct and /safety. Own server + throwaway Postgres: every
 // person and post below exists only in that temp DB.   node test/e2e-safety.js
 const { spawn } = require('child_process');
+const harness = require('./harness');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -15,9 +16,9 @@ const C = require('../src/safety/crypto');
 
 const SHOTS = process.env.SHOTS || '/workspace/feedessa-shots/safety';
 const CHROME = process.env.CHROME || '/usr/bin/google-chrome';
-const PORT = 3700 + Math.floor(Math.random() * 150);
+let PORT;
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'feedessa-e2e-safety-'));
-const BASE = `http://localhost:${PORT}`;
+let BASE;
 fs.mkdirSync(SHOTS, { recursive: true });
 const problems = [];
 const log = (m) => console.log('  •', m);
@@ -26,8 +27,9 @@ const pages = [];
 
 (async () => {
   const pgs = devpg.start(TMP + '/pg', await devpg.freePort(54500, 55900)); await pgs.ensureDb();
+  PORT = await harness.freePorts(1); BASE = `http://localhost:${PORT}`;
   fs.mkdirSync(TMP + '/tmpup');
-  const srv = spawn('node', ['src/server.js'], { cwd: path.join(__dirname, '..'), env: { ...process.env, NODE_ENV: 'test', PORT, DATABASE_URL: pgs.url, DATA_DIR: TMP + '/data', UPLOAD_DIR: TMP + '/uploads', UPLOAD_TMP_DIR: TMP + '/tmpup', GEOCODER_DISABLED: '1', SESSION_SECRET: 'e2e-safety-secret-xyz', SUPABASE_URL: '', SIGNUP_GUARD: '1', SIGNUP_MIN_FORM_MS: '1200', PASSWORD_BREACH_CHECK: '0', LOG_LEVEL: 'error' }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const srv = spawn('node', ['src/server.js'], { cwd: path.join(__dirname, '..'), env: harness.cleanEnv({ NODE_ENV: 'test', PORT, DATABASE_URL: pgs.url, DATA_DIR: TMP + '/data', UPLOAD_DIR: TMP + '/uploads', UPLOAD_TMP_DIR: TMP + '/tmpup', GEOCODER_DISABLED: '1', SESSION_SECRET: 'e2e-safety-secret-xyz', SUPABASE_URL: '', SIGNUP_GUARD: '1', SIGNUP_MIN_FORM_MS: '1200', PASSWORD_BREACH_CHECK: '0', LOG_LEVEL: 'error' }), stdio: ['ignore', 'pipe', 'pipe'] });
   let slog = ''; srv.stdout.on('data', (d) => (slog += d)); srv.stderr.on('data', (d) => (slog += d));
   for (let i = 0; i < 150; i++) { try { if ((await fetch(BASE + '/healthz')).ok) break; } catch { /* wait */ } await new Promise((r) => setTimeout(r, 150)); }
   const db = new PgClient({ connectionString: pgs.url }); await db.connect();

@@ -1,5 +1,6 @@
 // API-level tests: run with `npm test` (spawns its own server on a temp DB; never touches real data).
 const { spawn } = require('child_process');
+const harness = require('./harness');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -9,9 +10,9 @@ const assert = require('assert');
 const { Client: PgClient } = require('pg');
 const devpg = require('../tools/dev-postgres');
 
-const PORT = 3100 + Math.floor(Math.random() * 500);
+let PORT;
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'feedessa-test-'));
-const BASE = `http://127.0.0.1:${PORT}`;
+let BASE;
 let results = { pass: 0, fail: 0 };
 async function t(name, fn) { try { await fn(); results.pass++; console.log('  ✓', name); } catch (e) { results.fail++; console.log('  ✗', name, '\n    ', e.message); } }
 
@@ -40,8 +41,9 @@ async function signup(c, username) {
   // Postgres: DATABASE_URL if provided (e.g. CI), else a throwaway local Postgres.
   let DB_URL = process.env.TEST_DATABASE_URL; let ownPg = false;
   if (!DB_URL) { const pg = devpg.start(TMP + '/pg', await devpg.freePort(54500, 55900)); await pg.ensureDb(); DB_URL = pg.url; ownPg = true; }
+  PORT = await harness.freePorts(1); BASE = `http://127.0.0.1:${PORT}`;
   fs.mkdirSync(TMP + '/tmpup', { recursive: true });
-  const baseEnv = { ...process.env, DATABASE_URL: DB_URL, DATA_DIR: TMP + '/data', UPLOAD_DIR: TMP + '/uploads', UPLOAD_TMP_DIR: TMP + '/tmpup', GEOCODER_DISABLED: '1', SOURCES_FETCH_DISABLED: '1', SESSION_SECRET: 'test-secret-test-secret', SUPABASE_URL: '', SUPABASE_SERVICE_ROLE_KEY: '', SUPABASE_BUCKET: '' };
+  const baseEnv = harness.cleanEnv({ DATABASE_URL: DB_URL, DATA_DIR: TMP + '/data', UPLOAD_DIR: TMP + '/uploads', UPLOAD_TMP_DIR: TMP + '/tmpup', GEOCODER_DISABLED: '1', SOURCES_FETCH_DISABLED: '1', SESSION_SECRET: 'test-secret-test-secret', SUPABASE_URL: '', SUPABASE_SERVICE_ROLE_KEY: '', SUPABASE_BUCKET: '' });
   const spawnServer = async (port, extra = {}) => {
     const p = spawn('node', ['src/server.js'], { cwd: path.join(__dirname, '..'), env: { ...baseEnv, PORT: port, ...extra }, stdio: ['ignore', 'pipe', 'pipe'] });
     p.log = ''; p.stdout.on('data', (d) => (p.log += d)); p.stderr.on('data', (d) => (p.log += d));
@@ -471,7 +473,7 @@ async function signup(c, username) {
         });
       });
       await new Promise((r) => mock.listen(0, '127.0.0.1', r));
-      const mport = mock.address().port; const SPORT = PORT + 600;
+      const mport = mock.address().port; const SPORT = await harness.freePorts(1);
       const s2 = await spawnServer(SPORT, { SUPABASE_URL: `http://127.0.0.1:${mport}`, SUPABASE_SERVICE_ROLE_KEY: 'srk-test', SUPABASE_BUCKET: 'media', UPLOAD_DIR: TMP + '/uploads-supabase' });
       try {
         const S = `http://127.0.0.1:${SPORT}`;
@@ -505,10 +507,10 @@ async function signup(c, username) {
         });
       });
       await new Promise((r) => mock.listen(0, '127.0.0.1', r)); const mp = mock.address().port;
-      const s3 = await spawnServer(PORT + 650, { GEOCODER_DISABLED: '', NOMINATIM_URL: `http://127.0.0.1:${mp}`, GEOCODER_CONTACT: 'test@example.test', VISION_API_KEY: 'vk-test', VISION_API_URL: `http://127.0.0.1:${mp}/v1/chat/completions` });
+      const geoPort = await harness.freePorts(1); const s3 = await spawnServer(geoPort, { GEOCODER_DISABLED: '', NOMINATIM_URL: `http://127.0.0.1:${mp}`, GEOCODER_CONTACT: 'test@example.test', VISION_API_KEY: 'vk-test', VISION_API_URL: `http://127.0.0.1:${mp}/v1/chat/completions` });
       try {
         const X = new Client('geo'); X.cookie = ''; const orig = BASE;
-        const call = async (m, u, b, form) => { const h = {}; if (X.cookie) h.cookie = X.cookie; if (b) h['content-type'] = 'application/json'; const r = await fetch(`http://127.0.0.1:${PORT + 650}${u}`, { method: m, headers: h, body: form || (b ? JSON.stringify(b) : undefined) }); const sc = r.headers.get('set-cookie'); if (sc) X.cookie = sc.split(';')[0]; return { status: r.status, body: await r.json() }; };
+        const call = async (m, u, b, form) => { const h = {}; if (X.cookie) h.cookie = X.cookie; if (b) h['content-type'] = 'application/json'; const r = await fetch(`http://127.0.0.1:${geoPort}${u}`, { method: m, headers: h, body: form || (b ? JSON.stringify(b) : undefined) }); const sc = r.headers.get('set-cookie'); if (sc) X.cookie = sc.split(';')[0]; return { status: r.status, body: await r.json() }; };
         await call('POST', '/api/auth/signup', { acceptConduct: true, username: 'geo1', email: 'geo1@example.test', password: 'password123' });
         const d1 = (await call('POST', '/api/captures', null, postForm({}, jpgGps, 'c.jpg', 'image/jpeg'))).body.draft;
         assert.equal(d1.place.name, 'City Art Museum'); assert.equal(d1.place.resolved, true); assert.equal(d1.suggestions.category.slug, 'entertainment'); assert.equal(d1.suggestions.category.source, 'place');
@@ -525,7 +527,7 @@ async function signup(c, username) {
           res.writeHead(404); res.end();
         });
       });
-      await new Promise((r) => mock.listen(0, '127.0.0.1', r)); const mp = mock.address().port; const P = await devpg.freePort(45001, 46000);
+      await new Promise((r) => mock.listen(0, '127.0.0.1', r)); const mp = mock.address().port; const P = await harness.freePorts(1);
       const s6 = await spawnServer(P, { GEOCODER_DISABLED: '', NOMINATIM_URL: `http://127.0.0.1:${mp}`, PHOTON_URL: `http://127.0.0.1:${mp}/photon`, GEOCODER_CONTACT: 'test@example.test' });
       try {
         let cookie = '';
@@ -554,7 +556,7 @@ async function signup(c, username) {
           res.writeHead(404); res.end();
         });
       });
-      await new Promise((r) => mock.listen(0, '127.0.0.1', r)); const mp = mock.address().port; const P = await devpg.freePort(45001, 46000);
+      await new Promise((r) => mock.listen(0, '127.0.0.1', r)); const mp = mock.address().port; const P = await harness.freePorts(1);
       const s7 = await spawnServer(P, { GEOCODER_DISABLED: '', NOMINATIM_URL: `http://127.0.0.1:${mp}`, PHOTON_URL: `http://127.0.0.1:${mp}/photon`, OVERPASS_URL: `http://127.0.0.1:${mp}/interpreter`, GEOCODER_CONTACT: 'test@example.test' });
       try {
         let cookie = '';
@@ -576,7 +578,7 @@ async function signup(c, username) {
         });
       });
       await new Promise((r) => mock.listen(0, '127.0.0.1', r));
-      const mp = mock.address().port; const P = PORT + 670;
+      const mp = mock.address().port; const P = await harness.freePorts(1);
       const s3 = await spawnServer(P, { BECKA_AI_API_KEY: 'bk-test', BECKA_AI_API_URL: `http://127.0.0.1:${mp}/v1/chat/completions` });
       try {
         const X = new Client('ai');
@@ -637,7 +639,7 @@ async function signup(c, username) {
           res.writeHead(404); res.end();
         });
       });
-      await new Promise((r) => mock.listen(0, '127.0.0.1', r)); const mp = mock.address().port; const P = await devpg.freePort(43000, 44000);
+      await new Promise((r) => mock.listen(0, '127.0.0.1', r)); const mp = mock.address().port; const P = await harness.freePorts(1);
       const s4 = await spawnServer(P, { GEOCODER_DISABLED: '', NOMINATIM_URL: `http://127.0.0.1:${mp}`, OVERPASS_URL: `http://127.0.0.1:${mp}/interpreter`, PHOTON_URL: `http://127.0.0.1:${mp}/photon`, GEOCODE_FALLBACK_URL: `http://127.0.0.1:${mp}`, GEOCODER_CONTACT: 'beck-test@example.test' });
       try {
         let cookie = '';
@@ -710,7 +712,7 @@ async function signup(c, username) {
     });
     await t('Ask Beck optional AI only expands words, then matches the knowledge base (never invents topics)', async () => {
       const mock = http.createServer((req, res) => { req.resume(); req.on('end', () => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ choices: [{ message: { content: '["espresso","made-up-thing-xyz"]' } }] })); }); });
-      await new Promise((r) => mock.listen(0, '127.0.0.1', r)); const mp = mock.address().port; const P = await devpg.freePort(44001, 45000);
+      await new Promise((r) => mock.listen(0, '127.0.0.1', r)); const mp = mock.address().port; const P = await harness.freePorts(1);
       const s5 = await spawnServer(P, { BECKA_AI_API_KEY: 'bk-test', BECKA_AI_API_URL: `http://127.0.0.1:${mp}/v1/chat/completions` });
       try {
         let cookie = '';
@@ -772,7 +774,7 @@ async function signup(c, username) {
 
     await t('production refuses to start without DATABASE_URL / SESSION_SECRET', async () => {
       for (const env of [{ NODE_ENV: 'production', DATABASE_URL: '' }, { NODE_ENV: 'production', SESSION_SECRET: '' }]) {
-        const p = spawn('node', ['src/server.js'], { cwd: path.join(__dirname, '..'), env: { ...baseEnv, PORT: PORT + 700, ...env }, stdio: 'pipe' });
+        const p = spawn('node', ['src/server.js'], { cwd: path.join(__dirname, '..'), env: { ...baseEnv, PORT: 0, ...env }, stdio: 'pipe' });
         let out = ''; p.stderr.on('data', (d) => (out += d)); p.stdout.on('data', (d) => (out += d));
         const code = await new Promise((r) => p.on('exit', r)); assert.notEqual(code, 0, out); assert.ok(/required in production/.test(out), out);
       }

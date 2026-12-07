@@ -5,6 +5,7 @@
 // No console errors, no horizontal overflow. Own throwaway Postgres + server; publishers are a local fixture.
 // node test/e2e-follow.js
 const { spawn } = require('child_process');
+const harness = require('./harness');
 const http = require('http');
 const fs = require('fs');
 const os = require('os');
@@ -16,9 +17,9 @@ const devpg = require('../tools/dev-postgres');
 
 const SHOTS = process.env.SHOTS || '/workspace/feedessa-shots/follow';
 const CHROME = process.env.CHROME || '/usr/bin/google-chrome';
-const PORT = 4700 + Math.floor(Math.random() * 300);
+let PORT;
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'feedessa-e2e-follow-'));
-const BASE = `http://127.0.0.1:${PORT}`;
+let BASE;
 fs.mkdirSync(SHOTS, { recursive: true });
 const problems = [];
 const log = (m) => console.log('  •', m);
@@ -35,8 +36,9 @@ const fixture = http.createServer((req, res) => {
   await new Promise((r) => fixture.listen(0, '127.0.0.1', r));
   const FX = `http://127.0.0.1:${fixture.address().port}`;
   const pgs = devpg.start(TMP + '/pg', await devpg.freePort(54500, 55900)); await pgs.ensureDb();
+  PORT = await harness.freePorts(1); BASE = `http://127.0.0.1:${PORT}`;
   fs.mkdirSync(TMP + '/tmpup');
-  const srv = spawn('node', ['src/server.js'], { cwd: path.join(__dirname, '..'), env: { ...process.env, NODE_ENV: 'test', PORT, DATABASE_URL: pgs.url, DATA_DIR: TMP + '/data', UPLOAD_DIR: TMP + '/uploads', UPLOAD_TMP_DIR: TMP + '/tmpup', SESSION_SECRET: 'e2e-follow-secret-xyz', SUPABASE_URL: '', SOURCES_SCHEDULER: '0', FEED_TEST_LOOPBACK: '1', RATE_LIMIT_DISABLED: '1', GEOCODER_DISABLED: '1', PUBLIC_URL: BASE, LOG_LEVEL: 'error', FOLLOW_OPEN_DEDUPE_MIN: '0', BECKA_AI_API_KEY: '', VISION_API_KEY: '' }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const srv = spawn('node', ['src/server.js'], { cwd: path.join(__dirname, '..'), env: harness.cleanEnv({ NODE_ENV: 'test', PORT, DATABASE_URL: pgs.url, DATA_DIR: TMP + '/data', UPLOAD_DIR: TMP + '/uploads', UPLOAD_TMP_DIR: TMP + '/tmpup', SESSION_SECRET: 'e2e-follow-secret-xyz', SUPABASE_URL: '', SOURCES_SCHEDULER: '0', FEED_TEST_LOOPBACK: '1', RATE_LIMIT_DISABLED: '1', GEOCODER_DISABLED: '1', PUBLIC_URL: BASE, LOG_LEVEL: 'error', FOLLOW_OPEN_DEDUPE_MIN: '0', BECKA_AI_API_KEY: '', VISION_API_KEY: '' }), stdio: ['ignore', 'pipe', 'pipe'] });
   let slog = ''; srv.stdout.on('data', (d) => (slog += d)); srv.stderr.on('data', (d) => (slog += d));
   let up = false;
   for (let i = 0; i < 300 && !up; i++) { try { up = (await fetch(BASE + '/readyz')).ok; } catch { /* wait */ } if (!up) await new Promise((r) => setTimeout(r, 150)); }

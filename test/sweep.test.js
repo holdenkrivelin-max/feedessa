@@ -2,6 +2,7 @@
 // follows, saves and deletes. The rule under test: never a 5xx, never a leak past auth, counters always equal
 // the rows they count. Own throwaway Postgres + server; synthetic users exist only in that temp DB.
 const { spawn } = require('child_process');
+const harness = require('./harness');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -9,8 +10,8 @@ const assert = require('assert');
 const devpg = require('../tools/dev-postgres');
 
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'feedessa-sweep-test-'));
-const PORT = 4600 + Math.floor(Math.random() * 300);
-const BASE = `http://127.0.0.1:${PORT}`;
+let PORT;
+let BASE;
 const results = { pass: 0, fail: 0 };
 async function t(name, fn) { try { await fn(); results.pass++; console.log('  ✓', name); } catch (e) { results.fail++; console.log('  ✗', name, '\n    ', e && e.stack ? e.stack.split('\n').slice(0, 4).join('\n     ') : e); } }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -39,9 +40,10 @@ async function user(name) {
 
 (async () => {
   const pg = devpg.start(TMP + '/pg', await devpg.freePort(54500, 55900)); await pg.ensureDb();
-  const env = { ...process.env, PORT: String(PORT), DATABASE_URL: pg.url, DATA_DIR: TMP + '/data', UPLOAD_DIR: TMP + '/uploads', UPLOAD_TMP_DIR: TMP + '/tmpup',
+  PORT = await harness.freePorts(1); BASE = `http://127.0.0.1:${PORT}`;
+  const env = harness.cleanEnv({ PORT: String(PORT), DATABASE_URL: pg.url, DATA_DIR: TMP + '/data', UPLOAD_DIR: TMP + '/uploads', UPLOAD_TMP_DIR: TMP + '/tmpup',
     GEOCODER_DISABLED: '1', VISION_API_KEY: '', BECKA_AI_API_KEY: '', SOURCES_FETCH_DISABLED: '1', SESSION_SECRET: 'sweep-secret-sweep-secret', SUPABASE_URL: '', SUPABASE_SERVICE_ROLE_KEY: '', SUPABASE_KEY: '', SUPABASE_BUCKET: '',
-    TRUST_PROXY: '1', LOG_LEVEL: 'error', RATE_LIMIT_DISABLED: '1' };
+    TRUST_PROXY: '1', LOG_LEVEL: 'error', RATE_LIMIT_DISABLED: '1' });
   fs.mkdirSync(TMP + '/tmpup', { recursive: true });
   const srv = spawn('node', ['src/server.js'], { cwd: path.join(__dirname, '..'), env, stdio: ['ignore', 'pipe', 'pipe'] });
   srv.log = ''; srv.stdout.on('data', (d) => (srv.log += d)); srv.stderr.on('data', (d) => (srv.log += d));

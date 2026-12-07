@@ -165,6 +165,7 @@ async function ftfPage(params) {
   const view = h('div', { class: 'ff' }, loading());
   shell(view, 'discover');
   const base = {}; for (const k of ['post', 'product', 'topic', 'text', 'link']) if (params.query[k]) base[k] = params.query[k];
+  if (!Object.keys(base).length) { await ftfStart(view); return; } // opened without an item: a start page, no /api/ftf? request
   const load = async () => {
     try {
       const d = await api('/ftf?' + ffQs({ ...base, ...ffWhereQs(ffWhere()) }));
@@ -195,6 +196,23 @@ async function ftfPage(params) {
     } catch (e) { view.replaceChildren(errBox(e)); }
   };
   await load();
+}
+
+// Feed the Feed opened with nothing to look up (#/ftf): explain it and offer the ways in, plus saved pages.
+async function ftfStart(view) {
+  let saves = [];
+  try { saves = (await api('/ftf/saves')).saves || []; } catch { /* optional */ }
+  view.replaceChildren(
+    h('header', { class: 'ff-hero' },
+      h('div', { class: 'ff-kicker' }, 'Feed the Feed'),
+      h('h1', {}, 'Everything related to one thing'),
+      h('p', { class: 'small muted' }, 'Start from a post, a product, a topic or a link, and Feed the Feed gathers the related subjects, sources, people, places and newest posts. Tap Follow on what you want — nothing is followed for you.')),
+    h('div', { class: 'card' },
+      h('div', { class: 'row wrap' },
+        h('button', { type: 'button', class: 'btn small accent', onclick: () => openCapture() }, 'Capture something'),
+        h('a', { class: 'btn small ghost', href: '#/discover' }, 'Browse topics'))),
+    h('h2', { class: 'ff-h' }, 'Saved Feed the Feed pages'),
+    saves.length ? h('div', { class: 'list' }, saves.map((s) => ffRow({ title: s.title, sub: s.kind, href: '#/ftf?' + ffQs({ [s.kind]: s.ref }) }))) : ffEmpty('Nothing saved yet.'));
 }
 
 // ---------- product & tag pages ----------
