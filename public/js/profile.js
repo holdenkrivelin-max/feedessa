@@ -322,18 +322,18 @@ async function profileEditor({ onboarding = false, onDone } = {}) {
   } }, 'Reset to initials');
 
   view.replaceChildren(
-    preview,
+    ...(onboarding ? [] : [preview]),
     h('div', { class: 'pe-sec' }, h('h3', {}, 'Avatar'), modes, avBody, h('div', { style: 'margin-top:.5rem' }, reset)),
-    h('div', { class: 'pe-sec' }, h('h3', {}, 'Banner'), bannerBody),
-    h('div', { class: 'pe-sec' }, h('h3', {}, 'About you'),
+    ...(onboarding ? [] : [h('div', { class: 'pe-sec' }, h('h3', {}, 'Banner'), bannerBody)]),
+    ...(onboarding ? [] : [h('div', { class: 'pe-sec' }, h('h3', {}, 'About you'),
       h('label', { for: 'pe-dn' }, 'Display name'), dn,
       h('label', { for: 'pe-bio' }, 'Bio'), bio, bioCount,
       h('label', {}, 'Account type'), acctRow,
       h('label', { for: 'pe-pronouns' }, 'Pronouns (optional)'), pronouns,
       h('label', { for: 'pe-city' }, 'City (optional)'), city, h('p', { class: 'small muted' }, 'City only — never a street address.'),
-      h('label', {}, 'Links (up to 3)'), linkRows),
-    h('div', { class: 'pe-sec' }, h('h3', {}, 'Top interests'), h('p', { class: 'small muted' }, 'Up to 5 of the categories and topics you follow.'), topBody),
-    h('div', { class: 'pe-sec' }, h('h3', {}, 'Pinned post'), pin),
+      h('label', {}, 'Links (up to 3)'), linkRows)]),
+    ...(onboarding ? [] : [h('div', { class: 'pe-sec' }, h('h3', {}, 'Top interests'), h('p', { class: 'small muted' }, 'Up to 5 of the categories and topics you follow.'), topBody)]),
+    ...(onboarding ? [] : [h('div', { class: 'pe-sec' }, h('h3', {}, 'Pinned post'), pin)]),
     photoInput, bannerInput, err,
     h('div', { class: 'row', style: 'margin-top:1rem' }, save));
   paint();

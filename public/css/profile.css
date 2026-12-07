@@ -47,3 +47,6 @@
 .crop-mask .hole{position:absolute;box-shadow:0 0 0 9999px rgb(0 0 0 / .45);border:2px solid #fff}
 .crop-mask .hole.round{border-radius:50%}
 .crop-zoom{width:100%;margin:.6rem 0 0}
+/* comment avatars sit beside the name */
+.comment{position:relative}
+.comment .comment-av{float:left;margin:.1rem .5rem .1rem 0}

@@ -82,10 +82,14 @@ module.exports = (app) => {
         AND (a.user_id = @me OR (u.standing <> 'banned' AND NOT EXISTS (SELECT 1 FROM user_mutes m WHERE m.user_id = @me AND m.muted_id = a.user_id)))
       ORDER BY a.id DESC LIMIT 200`, { me, cat: cat.id, day });
     const shape = (r) => ({ id: r.id, body: r.body, createdAt: r.created_at, user: userShape(r), own: r.user_id === me, followed: !!r.followed });
+    const shaped = rows.map(shape);
+    await require('../profilekit/avatars').attachAvatars(shaped.map((a) => a.user));
+    const byId = new Map(shaped.map((a) => [a.id, a]));
+    const pick = (r) => byId.get(r.id);
     return {
-      mine: rows.filter((r) => r.user_id === me).map(shape)[0] || null,
-      followed: rows.filter((r) => r.user_id !== me && r.followed).map(shape),
-      everyone: rows.filter((r) => r.user_id !== me && !r.followed).map(shape),
+      mine: rows.filter((r) => r.user_id === me).map(pick)[0] || null,
+      followed: rows.filter((r) => r.user_id !== me && r.followed).map(pick),
+      everyone: rows.filter((r) => r.user_id !== me && !r.followed).map(pick),
       total: rows.length,
     };
   }

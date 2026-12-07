@@ -143,6 +143,7 @@ async function buildRelated(me, inf, ctx = {}) {
       GROUP BY u.id ORDER BY MAX(p.id) DESC LIMIT 8`, { me, subs: subIds, cat: catRow ? catRow.id : 0 });
     people = people.map((u) => ({ id: u.id, username: u.username, displayName: u.display_name, accountType: u.account_type, following: !!u.following, posts: u.n, last: u.last,
       why: `Posted ${u.n === 1 ? 'once' : `${u.n} times`} about ${catRow ? catRow.name : scopeName}` }));
+    await require('../profilekit/avatars').attachAvatars(people);
   }
 
   // ---- places ----

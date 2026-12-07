@@ -163,11 +163,11 @@ module.exports = (app) => {
     try {
       if (b.avatar !== undefined) {
         const a = b.avatar || {};
-        if (a.kind === 'initials') { set('avatar_kind', 'initials'); set('avatar_key', null); }
+        if (a.kind === 'initials') { set('avatar_kind', 'initials'); set('avatar_key', null); set('avatar_media', null); }
         else if (a.kind === 'drawn') {
           if (!av.DRAWN.has(a.key)) throw new Error('Choose one of the drawn avatars.');
           if (a.color != null && !av.isCat(a.color)) throw new Error('Choose one of the category colours.');
-          set('avatar_kind', 'drawn'); set('avatar_key', a.key); set('avatar_color', a.color || null);
+          set('avatar_kind', 'drawn'); set('avatar_key', a.key); set('avatar_color', a.color || null); set('avatar_media', null);
         } else if (a.kind === 'photo') {
           const own = typeof a.media === 'string' && await db.get("SELECT 1 AS x FROM profile_media WHERE name = ? AND user_id = ? AND kind = 'avatar'", [a.media, uid]);
           if (!own) throw new Error('Upload a photo first.');
@@ -271,7 +271,7 @@ module.exports = (app) => {
 
   // Reset the avatar back to initials (the coloured initial). Uploaded photo files that are no longer used are removed.
   app.delete('/api/profile/avatar', auth, wrap(async (req, res) => {
-    await db.run("UPDATE users SET avatar_kind = 'initials', avatar_key = NULL WHERE id = ?", [req.user.id]);
+    await db.run("UPDATE users SET avatar_kind = 'initials', avatar_key = NULL, avatar_media = NULL WHERE id = ?", [req.user.id]);
     await cleanupUnused(req.user.id);
     res.json(await profileExtras(req.user.id));
   }));
