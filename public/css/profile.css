@@ -50,3 +50,4 @@
 /* comment avatars sit beside the name */
 .comment{position:relative}
 .comment .comment-av{float:left;margin:.1rem .5rem .1rem 0}
+.pe-sec-first{border-top:0;padding-top:0}

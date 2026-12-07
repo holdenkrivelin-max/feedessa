@@ -323,7 +323,9 @@ async function profileEditor({ onboarding = false, onDone } = {}) {
 
   view.replaceChildren(
     ...(onboarding ? [] : [preview]),
-    h('div', { class: 'pe-sec' }, h('h3', {}, 'Avatar'), modes, avBody, h('div', { style: 'margin-top:.5rem' }, reset)),
+    onboarding
+      ? h('div', { class: 'pe-sec pe-sec-first' }, modes, avBody)
+      : h('div', { class: 'pe-sec' }, h('h3', {}, 'Avatar'), modes, avBody, h('div', { style: 'margin-top:.5rem' }, reset)),
     ...(onboarding ? [] : [h('div', { class: 'pe-sec' }, h('h3', {}, 'Banner'), bannerBody)]),
     ...(onboarding ? [] : [h('div', { class: 'pe-sec' }, h('h3', {}, 'About you'),
       h('label', { for: 'pe-dn' }, 'Display name'), dn,

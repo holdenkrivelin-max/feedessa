@@ -282,7 +282,8 @@ module.exports = (app) => {
     const u = await db.get(`SELECT u.id, u.username, u.display_name, u.standing, u.banner_media, ${av.avatarCols('u')} FROM users u WHERE lower(u.username) = lower(?)`, [un]);
     if (!u || u.standing === 'banned') return res.status(404).end();
     res.set('X-Content-Type-Options', 'nosniff');
-    res.set('Cache-Control', 'public, max-age=86400');
+    // Versioned URLs (?v=) are immutable; a bare URL is revalidated so a changed avatar shows up right away.
+    res.set('Cache-Control', req.query.v ? 'public, max-age=86400, immutable' : 'public, max-age=0, must-revalidate');
     if (which === 'banner') {
       if (!u.banner_media) return res.status(404).end();
       return res.type('image/webp').send(await storage.read(u.banner_media));
