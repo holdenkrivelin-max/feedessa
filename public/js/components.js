@@ -183,7 +183,7 @@ function postCard(p, { onRemove, nested = false } = {}) {
   const a = p.author;
   card.append(h('div', { class: 'head' },
     h('div', { class: 'avatar' + (a.accountType === 'publisher' ? ' pub' : '') }, initial(a.displayName)),
-    h('div', { class: 'grow' }, h('a', { href: '#/u/' + a.username }, a.displayName), h('div', { class: 'small muted' }, '@' + a.username + (a.accountType === 'publisher' ? ' · Publisher' : '') + ' · ' + timeAgo(p.createdAt) + (p.isCapture ? ' · Capture' : ''))),
+    h('div', { class: 'grow' }, h('a', { href: '#/u/' + a.username }, a.displayName), typeof founderBadge === 'function' ? founderBadge(a) : null, h('div', { class: 'small muted' }, '@' + a.username + (a.accountType === 'publisher' ? ' · Publisher' : '') + ' · ' + timeAgo(p.createdAt) + (p.isCapture ? ' · Capture' : ''))),
     !p.own && typeof moreButton === 'function' ? moreButton('Post options', () => [
       { label: 'Report post', danger: true, run: () => openReport({ type: 'post', id: p.id, user: a, name: a.displayName }) },
       ...userMenuItems(a, { onChange: () => { if (a.relationship && (a.relationship.muted || a.relationship.blocked)) card.remove(); } }).slice(1),

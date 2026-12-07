@@ -28,7 +28,7 @@ module.exports = (app) => {
   const isF = async (me, type, id) => !!(await db.get('SELECT 1 AS x FROM follows WHERE user_id=? AND target_type=? AND target_id=?', [me, type, id]));
   const catBySlug = (slug) => db.get("SELECT id, slug, name FROM interests WHERE kind='category' AND slug = ?", [String(slug || '')]);
 
-  const userCard = (u, me) => ({ id: u.id, username: u.username, displayName: u.display_name, bio: u.bio, accountType: u.account_type, following: !!u.following, isMe: u.id === me });
+  const userCard = (u, me) => ({ id: u.id, username: u.username, displayName: u.display_name, bio: u.bio, accountType: u.account_type, founderNo: u.founder_no || undefined, following: !!u.following, isMe: u.id === me });
   const USER_FOLLOW = `EXISTS(SELECT 1 FROM follows f WHERE f.user_id = @me AND f.target_type='user' AND f.target_id = u.id) AS following`;
   const SUBJ_COLS = `s.id, s.slug, s.name, c.slug AS "categorySlug", c.name AS "categoryName",
     (SELECT COUNT(*) FROM follows f WHERE f.target_type='subject' AND f.target_id = s.id) AS followers,

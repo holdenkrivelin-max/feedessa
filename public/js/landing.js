@@ -35,6 +35,7 @@ function mountLanding(panel, ctl) {
       h('section', { class: 'lp-hero' }, h('div', { class: 'lp-wrap lp-hero-grid' },
         h('div', { class: 'lp-copy' },
           h('span', { class: 'kicker rise', style: '--i:0' }, 'A follow-built feed · never algorithmic'),
+          typeof inviteLandingBlock === 'function' ? inviteLandingBlock('top') : null,
           h('h1', { class: 'lp-h1 rise', style: '--i:1' }, 'The only feed that shows what ', h('em', {}, 'you'), ' chose.'),
           h('p', { class: 'tagline lp-tag rise', style: '--i:2' }, 'Your Interests. Your Feed.'),
           h('p', { class: 'lp-lead rise', style: '--i:3' }, 'Every other feed decides for you. Feedessa shows only the creators, subjects and places you follow — newest first, no ranking, no filler.'),

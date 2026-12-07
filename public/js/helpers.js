@@ -29,7 +29,7 @@ const fmtM = (m) => (m < 950 ? `${Math.max(50, Math.round(m / 50) * 50)} m` : `$
 // One proposal card. s = { key, kind, title, reason, accept, role?, topic?, place?, following? }
 function proposalCard(s, { who, onGone, onAsk } = {}) {
   const card = h('div', { class: 'hx-card', 'data-key': s.key });
-  const kindLabel = { interest: 'Interest', subject: 'Subject', creator: 'Creator', publisher: 'Company or publisher', community: 'Community', center: 'Place', tidy: 'Tidy up', reminder: 'Reminder', friend: 'Friend', topic: 'Topic', place: 'Place', source: 'Public source' };
+  const kindLabel = { interest: 'Interest', subject: 'Subject', creator: 'Creator', publisher: 'Company or publisher', community: 'Community', center: 'Place', tidy: 'Tidy up', reminder: 'Reminder', friend: 'Friend', topic: 'Topic', place: 'Place', source: 'Public source', invite: 'Invites' };
   const chip = h('span', { class: 'hx-chip ' + (s.kind || '') }, s.role || (s.kind === 'topic' && s.topic ? s.topic.categoryName : s.kind === 'place' && s.place ? s.place.kind : s.kind === 'source' && s.source ? s.source.kindLabel : kindLabel[s.kind] || s.kind));
   const whyBox = h('div', { class: 'hx-why hidden' });
   const fillWhy = () => {

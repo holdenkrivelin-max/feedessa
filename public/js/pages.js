@@ -23,7 +23,7 @@ function authPage(params) {
       try {
         const r = mode === 'signin'
           ? await api('/auth/signin', { method: 'POST', body: { identifier: v('identifier'), password: v('password') } })
-          : await api('/auth/signup', { method: 'POST', body: { username: v('username'), email: v('email'), displayName: v('displayName'), password: v('password'), acceptConduct: true, website: v('website'), formToken: signupToken || (await fetchSignupToken()) } });
+          : await api('/auth/signup', { method: 'POST', body: { username: v('username'), email: v('email'), displayName: v('displayName'), password: v('password'), acceptConduct: true, inviteCode: form.querySelector('#inviteCode') ? v('inviteCode') : undefined, website: v('website'), formToken: signupToken || (await fetchSignupToken()) } });
         if (r.mfaRequired) return secondStepPanel(r, panel, () => draw());
         await refreshMe();
         liveStart();
@@ -37,6 +37,7 @@ function authPage(params) {
            f('displayName', 'Display name (optional)', 'text', { required: false, maxlength: '50' }),
            f('email', 'Email', 'email', { autocomplete: 'email' }),
            f('password', 'Password', 'password', { autocomplete: 'new-password', minlength: '8' }),
+           typeof inviteCodeField === 'function' ? inviteCodeField() : null,
            honeypot(), agree],
       h('button', { class: 'btn accent block', type: 'submit', style: 'margin-top:1.1rem' }, mode === 'signin' ? 'Sign in' : 'Create my account'),
       mode === 'signin' && passkeysSupported() ? h('button', { class: 'btn ghost block', type: 'button', style: 'margin-top:.5rem', onclick: async () => { errSlot.replaceChildren(); try { const r = await passkeySignIn(); await refreshMe(); liveStart(); go(r.onboarded ? '#/' : '#/onboarding'); } catch (er) { errSlot.replaceChildren(errBox(er)); } } }, 'Sign in with a passkey') : null);
@@ -44,7 +45,7 @@ function authPage(params) {
     // "Invited by @name" when this visit came through someone's shared ?ref= link (signed cookie, set by the server).
     const invited = h('div');
     api('/share/ref', { quiet401: true }).then((r) => { if (r && r.referrer) invited.replaceChildren(h('div', { class: 'ref-banner', 'data-ref-banner': r.referrer.username }, 'Invited by ', h('b', {}, r.referrer.displayName), ' (@' + r.referrer.username + ')')); }).catch(() => {});
-    panel.replaceChildren(invited, tabs, form, errSlot);
+    panel.replaceChildren(invited, tabs, form, errSlot, typeof inviteSignupFooter === 'function' ? inviteSignupFooter(mode) : null);
   }
   draw();
   // The landing story + illustrated previews live in landing.js; the real form (above) stays here.

@@ -207,6 +207,8 @@ function buildApp() {
   require('./daily')(app);
   require('./ftf/routes')(app);
   require('./follow/routes')(app);
+  require('./invites')(app);
+  require('./invites').beckaInviteExtra(app);
   require('./social')(app);
   require('./media-jobs');
 

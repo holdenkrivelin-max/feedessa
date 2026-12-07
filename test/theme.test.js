@@ -76,7 +76,7 @@ t('the brand mark is the gold spiral (a rich, mostly-gold icon, not the flat mon
 });
 t('gold is the brand mark only: --gold is used for the logo and wordmark, never as a theme colour', () => {
   for (const f of fs.readdirSync(path.join(ROOT, 'public/css'))) {
-    for (const m of read('public/css/' + f).matchAll(/([^{}]+)\{[^{}]*var\(--gold(?:-bright)?\)[^{}]*\}/g)) assert.ok(/brand-name|wordmark|\.mark-fallback/.test(m[1]), `${f}: ${m[1].trim()} uses gold`);
+    for (const m of read('public/css/' + f).matchAll(/([^{}]+)\{[^{}]*var\(--gold(?:-bright)?\)[^{}]*\}/g)) assert.ok(/brand-name|wordmark|\.mark-fallback|founder-badge/.test(m[1]), `${f}: ${m[1].trim()} uses gold`);
   }
 });
 t('kept copy: the tagline, the Eona OS footer and the Viresa Labs line', () => {

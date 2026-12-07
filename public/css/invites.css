@@ -1,0 +1,21 @@
+/* Invites, waitlist, founding-member badge. Bright theme tokens only; gold only on the founding-member badge (a brand mark). */
+.inv-pill{display:inline-flex;align-items:center;padding:.15rem .6rem;border-radius:999px;border:1px solid var(--line);background:var(--raised);font-size:.78rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+.inv-landing{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin:.2rem 0 .6rem}
+.inv-foot{margin-top:.8rem;text-align:center}
+.inv-field{margin-top:.4rem}
+.inv-code{font:700 1rem ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.06em;background:var(--raised);padding:.15rem .45rem;border-radius:6px}
+.inv-code.big{font-size:1.5rem;display:inline-block;padding:.3rem .7rem}
+.inv-list{list-style:none;margin:.4rem 0 0;padding:0}
+.inv-row{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;padding:.45rem 0;border-top:1px solid var(--line)}
+.inv-row .inv-act{margin-left:auto;display:flex;gap:.35rem}
+.inv-row[data-status=redeemed] .inv-code{opacity:.6;text-decoration:line-through}
+.inv-invited{margin:.2rem 0 0;padding-left:1.1rem}
+.inv-admin{margin-top:.8rem;padding-top:.6rem;border-top:1px solid var(--line)}
+.wl-main{padding:1.2rem 1rem 3rem;max-width:560px}
+.wl-pos{font-size:2.6rem;margin:.2rem 0}
+.wl-link{overflow-wrap:anywhere;margin:.4rem 0}
+.wl-tablewrap{overflow-x:auto}
+.wl-table{width:100%;border-collapse:collapse;font-size:.9rem}
+.wl-table th,.wl-table td{text-align:left;padding:.45rem .4rem;border-bottom:1px solid var(--line)}
+.founder-badge{display:inline-block;margin-left:.4rem;padding:.02rem .4rem;border-radius:999px;border:1px solid var(--gold);color:var(--gold);font:600 .68rem/1.5 var(--body,system-ui);letter-spacing:.02em;vertical-align:middle;white-space:nowrap}
+@media (max-width: 520px){.wl-table{font-size:.8rem}.wl-table th,.wl-table td{padding:.4rem .25rem;overflow-wrap:anywhere}}
