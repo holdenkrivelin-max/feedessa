@@ -20,8 +20,9 @@
     const all = [];
     if (root.matches && root.matches(NAME_ONLY)) all.push(root);
     root.querySelectorAll(NAME_ONLY).forEach((e) => all.push(e));
-    for (const el of all) { if (el.dataset.cat) continue; const t = (el.textContent || '').trim(); if (CATEGORY_SLUG_BY_NAME[t]) apply(el, t); else if (el.matches('.catcard')) apply(el, first(el)); }
+    for (const el of all) { if (el.dataset.cat) continue; const t = (el.textContent || '').trim(); if (CATEGORY_SLUG_BY_NAME[t]) apply(el, t); else if (el.matches('.ob-tabs button') && CATEGORY_SLUG_BY_SHORT[t]) el.dataset.cat = CATEGORY_SLUG_BY_SHORT[t]; else if (el.matches('.catcard')) apply(el, first(el)); }
     root.querySelectorAll('.cat-tile .ct-name').forEach((n) => { const t = n.closest('.cat-tile'); if (t && !t.dataset.cat) apply(t, n.textContent.trim()); });
+    root.querySelectorAll('.item .t, .stand-list .grow').forEach((n) => { const sl = CATEGORY_SLUG_BY_NAME[n.textContent.trim()]; const it = sl && n.closest('.item,li'); if (it && !it.dataset.cat) it.dataset.cat = sl; });
     root.querySelectorAll('.item .s, .item .small').forEach((n) => { const m = /^([^·]+?) ·/.exec(n.textContent.trim()); if (m && CATEGORY_SLUG_BY_NAME[m[1]]) { const it = n.closest('.item'); if (it && !it.dataset.cat) apply(it, m[1]); } });
   }
   let pending = new Set(), scheduled = false;

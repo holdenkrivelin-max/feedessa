@@ -145,7 +145,7 @@ const ISO = (expr) => `to_char((${expr}) AT TIME ZONE 'utc','YYYY-MM-DD"T"HH24:M
     await call(dana, 'POST', `/api/posts/${old1.id}/save`).catch(() => null);
     await dana.goto('/#/week?w=current'); await dana.waitForSelector('.wr-card');
     const wr = await dana.locator('.wr-card').innerText();
-    assert.match(wr, /What you followed/i); assert.match(wr, /Prompts you answered/i); assert.match(wr, /picked for next week: Food/i);
+    assert.match(wr, /What you followed/i); assert.match(wr, /Prompts you answered/i); assert.match(wr, /(picked for next week: Food|Food and hospitality: still open)/i); // on a Monday the pick is for the week in progress, so it reads "still open"
     await noSideScroll(dana, 'week');
     await shot(dana, '03-week-in-review');
     await dana.getByRole('button', { name: /Share/ }).first().click(); await dana.waitForSelector('.sheet .wr-preview');

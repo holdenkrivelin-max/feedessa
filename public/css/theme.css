@@ -229,3 +229,19 @@ html[data-cat] main .hx-topic-hero :is(h1,p,.hx-about,.hx-mute,.hx-kicker){color
 .pill,.tb{background:var(--primary);color:var(--on-accent)}
 .mrow.own .bubble{background:var(--primary);color:var(--on-accent);border-color:var(--primary)}
 .mrow.own .bubble a{color:var(--on-accent)}
+.stand-list li[data-cat]{border-left:6px solid var(--cat)}
+.spark polyline{stroke:var(--cat-text)}
+.pbar i{background:var(--primary)}
+.move.up{color:var(--text)}
+/* shared pages: the category's band on its title, spectrum bars on safety/conduct cards */
+html[data-cat] main > h1:first-of-type{background:var(--cat);color:var(--cat-ink);padding:.7rem .9rem;border-radius:16px;margin:.4rem 0 .8rem}
+.doc-card{background:var(--spectrum) top/100% 5px no-repeat,var(--surface);padding-top:calc(.4rem + 5px)}
+.rempty{background:linear-gradient(180deg,var(--plum-tint),var(--surface) 70%)}
+.rempty:before{height:5px;background:var(--spectrum)}
+.wr-card{background:var(--surface);overflow:hidden}
+.wr-card:before{content:'';display:block;height:6px;margin:-1rem -1rem .8rem;background:var(--spectrum)}
+/* page titles carry a short spectrum bar (a category page wears its band instead) */
+html:not([data-cat]) main > div > h1:first-child:after,html:not([data-cat]) main > div > h1:first-of-type:after{content:'';display:block;width:56px;height:5px;border-radius:3px;background:var(--spectrum);margin-top:.4rem}
+.art .gf{fill:var(--cat)}
+html[data-cat] main .hx-topic-hero .hxb.ghost{color:var(--cat-ink);border-color:color-mix(in srgb,var(--cat-ink) 70%,transparent);background:transparent}
+html[data-cat] main .hx-topic-hero .hxb.ghost:hover{background:color-mix(in srgb,var(--cat-ink) 16%,transparent);border-color:var(--cat-ink)}
