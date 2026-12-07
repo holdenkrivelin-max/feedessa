@@ -62,9 +62,9 @@ module.exports = (app) => {
     if (inv.inviteOnly()) {
       const code = inv.normalizeCode(req.body.inviteCode);
       if (!code) return bad(res, 'Feedessa is invite only. Enter the invite code a member gave you, or join the waitlist.', 403);
-      const row = await db.get('SELECT id, redeemed_by FROM invite_codes WHERE code = ?', [code]);
+      const row = await db.get('SELECT id, redeemed_at FROM invite_codes WHERE code = ?', [code]);
       if (!row) return bad(res, 'That invite code isn’t valid. Check it and try again, or join the waitlist.', 403);
-      if (row.redeemed_by) return bad(res, 'That invite code has already been used. Ask for another one, or join the waitlist.', 403);
+      if (row.redeemed_at) return bad(res, 'That invite code has already been used. Ask for another one, or join the waitlist.', 403);
       inviteCodeId = row.id;
     }
     const hash = await bcrypt.hash(password, 11);

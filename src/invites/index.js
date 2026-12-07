@@ -185,14 +185,14 @@ module.exports = (app) => {
   // ---------- public invite link ----------
   app.get('/join/:code', wrap(async (req, res) => {
     const code = core.normalizeCode(req.params.code);
-    const row = code ? await db.get('SELECT c.id, c.redeemed_by, u.username, u.display_name FROM invite_codes c LEFT JOIN users u ON u.id = c.owner_id WHERE c.code = ?', [code]) : null;
+    const row = code ? await db.get('SELECT c.id, c.redeemed_at, u.username, u.display_name FROM invite_codes c LEFT JOIN users u ON u.id = c.owner_id WHERE c.code = ?', [code]) : null;
     const pretty = code ? core.prettyCode(code) : '';
     if (!row) {
       return page({ status: 404, title: 'This invite isn’t available — Feedessa', description: 'Your Interests. Your Feed.',
         body: `<p class="kicker">Invite</p><h1>This invite isn’t available</h1><p class="muted">The code might be mistyped. You can <a href="/#/waitlist">join the waitlist</a>.</p>` })(req, res);
     }
     const who = row.username ? `@${row.username}` : 'A member';
-    const used = !!row.redeemed_by;
+    const used = !!row.redeemed_at;
     const title = `${who} invited you to Feedessa — Your Interests. Your Feed.`;
     return page({
       title,
@@ -216,7 +216,7 @@ module.exports.beckaInviteExtra = (app) => {
     if (follows < 5) return;
     if (await db.get("SELECT 1 AS x FROM becka_dismissals WHERE user_id = ? AND key = 'invite:nudge'", [me])) return;
     await core.ensureStarterCodes(me);
-    const left = (await db.get('SELECT COUNT(*)::int AS n FROM invite_codes WHERE owner_id = ? AND redeemed_by IS NULL', [me])).n;
+    const left = (await db.get('SELECT COUNT(*)::int AS n FROM invite_codes WHERE owner_id = ? AND redeemed_at IS NULL', [me])).n;
     if (!left && !core.isAdmin(await db.get('SELECT id, username, role FROM users WHERE id = ?', [me]))) return;
     add({ key: 'invite:nudge', kind: 'invite', title: left ? `You have ${left} invite${left === 1 ? '' : 's'} — bring someone whose taste you trust.` : 'Bring someone whose taste you trust.',
       reason: `You follow ${follows} things. Invites let a friend in, and you earn another code when someone you invited stays active.`, score: 0.5,

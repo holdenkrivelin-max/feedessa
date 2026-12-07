@@ -109,7 +109,7 @@ module.exports = { inviteOnly, newCode, normalizeCode, prettyCode, insertCode, e
 // the brand-new account is removed again and the caller is told.
 async function onSignedUp(userId, username, codeId) {
   if (codeId) {
-    const r = await db.run('UPDATE invite_codes SET redeemed_by = ?, redeemed_at = now() WHERE id = ? AND redeemed_by IS NULL', [userId, codeId]);
+    const r = await db.run('UPDATE invite_codes SET redeemed_by = ?, redeemed_at = now() WHERE id = ? AND redeemed_at IS NULL', [userId, codeId]);
     if (!r.changes) {
       await db.run('DELETE FROM users WHERE id = ?', [userId]);
       const e = new Error('That invite code has already been used. Ask for another one, or join the waitlist.');
