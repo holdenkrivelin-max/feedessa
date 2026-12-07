@@ -70,6 +70,26 @@ One component, `public/js/share.js`, behind every Share button: posts, source it
 - **Attribution**: shared links carry `?ref=<username>`. The first visit sets a signed 30-day `fref` cookie, counts one open per visitor per day (link-preview bots are not counted; suspended/banned sharers and self-opens never count), and sign-up writes exactly one `referrals` row. Profile -> **Your reach** shows shared / opened / joined by surface. Migration `070_share.sql`: `share_events`, `share_clicks`, `referrals`, `share_snapshots` (RLS on, no Data API grants).
 - Tests: `npm run test:share`, `npm run e2e:share` (screenshots in `/workspace/feedessa-shots/share`).
 
+## Follow with Beck & Becka (followed means on your feed)
+
+Your feed is only what you follow, newest first. Nothing is ever followed for you.
+
+- **Beck's map** (`src/follow/map.js`, Discover + the Home "Build your feed" strip). Beck offers topics, news sources, public figures and celebrities, publishers and creators, real people, and places. Each one has a one-tap Follow and an honest reason line, for example "Because you follow Technology and innovation". Suggestions come only from the catalog and real users. Bundles such as "Tech News" have a **Follow all** button. Public figures are listed only if they have an official channel (a YouTube channel feed or their own blog) that is checked to be working (`tools/sources/figures.js`). Anyone without one is left out.
+- **Becka** confirms every follow ("Tech News is on your feed now · 18 posts are there now"). If Feed Control hides it, she says so and offers a one-tap way to turn it back on.
+- **Nudges.** Becka nudges with "You keep opening Film — follow it?" after 3 opens in 14 days without a follow. Opens are counted server-side in `follow_opens`, migration `080_follow.sql`. Tap **Not now** and she won't ask about it again.
+- **Following screen.** Becka tidies (a subject already covered by a followed category, duplicates, follows never opened) and Beck names the gaps. Tidying is a proposal only.
+- **What each follow brings** (`src/follow/index.js` `feedSources` + `FEED_SQL`):
+  - a person or publisher brings their posts
+  - a subject or topic (a brand is a subject) brings posts tagged with it, plus every catalog source on that topic
+  - a whole category brings all of its topics and sources
+  - a place or attraction brings posts at it and inside it, Digital Tags there and the claimed place's own updates
+  - a community brings its posts
+  - a product brings its Digital Tags
+  - a news source or figure brings its items
+- **When posts arrive.** Following fetches the sources at once (within a time limit). New items send a live `post` event over SSE, and `/api/feed/updates?since=` counts them. The feed refreshes in place without a reload. Unfollowing removes an item unless another follow still covers it, and "Why you see this" lists every follow that brings it.
+- **Knobs:** `FOLLOW_NUDGE_OPENS` (3), `FOLLOW_NUDGE_DAYS` (14), `FOLLOW_OPEN_DEDUPE_MIN` (3).
+- **Tests:** `node test/follow.test.js` and `node test/e2e-follow.js`. Screenshots are saved in `/workspace/feedessa-shots/follow`.
+
 ## Run locally
 
 ```bash
