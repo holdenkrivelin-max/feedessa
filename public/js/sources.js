@@ -3,22 +3,6 @@
 // Browse surfaces (topic / category / source pages) show the latest items newest first, never ranked.
 // Nothing enters the feed until the user taps Follow. Every item links out to the original.
 
-function shareLink({ url, title, text }) {
-  const fallback = () => {
-    let m;
-    const copy = h('button', { class: 'btn block', type: 'button' }, 'Copy link');
-    copy.addEventListener('click', async () => {
-      try { await navigator.clipboard.writeText(url); toast('Link copied'); m.close(); }
-      catch { const inp = h('input', { value: url, readonly: true, 'aria-label': 'Link' }); copy.replaceWith(inp); inp.focus(); inp.select(); toast('Copy the link above'); }
-    });
-    m = modal('Share', h('div', { class: 'share-sheet' }, copy,
-      h('a', { class: 'btn block ghost', href: 'sms:&body=' + encodeURIComponent(text + ' ' + url) }, 'Text it'),
-      h('a', { class: 'btn block ghost', href: 'mailto:?subject=' + encodeURIComponent(title) + '&body=' + encodeURIComponent(text + '\n' + url) }, 'Email')));
-  };
-  if (navigator.share) { navigator.share({ title, text, url }).catch((e) => { if (e && e.name !== 'AbortError') fallback(); }); return; }
-  fallback();
-}
-
 const srcAvatar = (s) => h('div', { class: 'avatar src-av', 'data-kind': s.kind || '' }, initial(s.name));
 
 // One item from a public source: a ticket-stub card (.post) with the publisher, original title, short excerpt,
@@ -47,7 +31,7 @@ function itemCard(it, { onRemove } = {}) {
     busy = false;
   });
   const shareBtn = h('button', { type: 'button', 'aria-label': 'Share' }, icon('share'), h('span', {}, 'Share'));
-  shareBtn.addEventListener('click', () => shareLink({ url: it.url, title: it.title, text: `${it.title} — ${s.name} (found on Feedessa)` }));
+  shareBtn.addEventListener('click', () => feShare({ kind: 'item', target: s.id, path: `/s/source/${s.id}`, title: s.name, text: `${it.title} — ${s.name} (found on Feedessa)` }));
   card.append(h('div', { class: 'actions' }, h('a', { class: 'src-open', href: it.url, target: '_blank', rel: 'noopener noreferrer nofollow', 'data-trusted': '1', 'aria-label': 'Open original' }, '↗', h('span', {}, 'Open')), saveBtn, shareBtn,
     typeof moreButton === 'function' ? moreButton('Item options', () => [{ label: 'Report this item', danger: true, run: () => openReport({ type: 'source_item', id: it.id, name: s.name }) }]) : null));
   return card;
@@ -80,7 +64,7 @@ function sourcesSection(path, { name, share } = {}) {
       kids.push(all);
     }
     const head = h('div', { class: 'src-h' }, h('h2', {}, 'Latest from these sources'),
-      h('span', { class: 'row' }, share && h('button', { class: 'btn small ghost', type: 'button', onclick: () => shareLink({ url: location.origin + '/' + share.path, title: share.title, text: `${share.title} on Feedessa` }) }, icon('share'), ' Share')));
+      h('span', { class: 'row' }, share && shareChip({ kind: share.kind, path: share.path, title: share.title, text: `${share.title} on Feedessa` })));
     kids.push(head, h('p', { class: 'small muted' }, 'Newest first, straight from each publisher. Not in your feed unless you follow the source.'));
     const list = h('div', { class: 'src-list' });
     kids.push(list);
@@ -127,6 +111,7 @@ async function sourcePage(params) {
       h('p', { class: 'small' }, h('a', { href: '#/discover', onclick: (e) => { if (history.length > 1) { e.preventDefault(); history.back(); } } }, '← Back')),
       h('section', { class: 'src-hero' }, srcAvatar(s), h('div', { class: 'grow' }, h('h1', {}, s.name), h('p', { class: 'muted' }, `${s.kindLabel} · ${plural(s.followers, 'follower')} on Feedessa`),
         h('p', {}, s.why), h('div', { class: 'row wrap' }, followBtn('source', s.id, s.following, { onchange: (on) => toast(on ? 'Following — new posts will appear in your feed' : 'Unfollowed') }),
+          shareChip({ kind: 'source', target: s.id, path: `/s/source/${s.id}`, title: s.name, text: `${s.name} — a public source on Feedessa` }),
           h('a', { class: 'btn small ghost', href: s.homepage, target: '_blank', rel: 'noopener noreferrer nofollow' }, 'Website ↗')))),
       r.topics.length ? h('div', { class: 'tags' }, r.topics.map((t) => h('a', { class: 'chip', href: '#/topic/' + t.key }, t.name))) : null,
       sectionHead('Latest', h('span', { class: 'small muted' }, 'newest first · from ' + domainOf(s.homepage))));

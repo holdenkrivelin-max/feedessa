@@ -63,6 +63,7 @@ function page({ status = 200, title, description, canonical, image, body, large 
   <link rel="stylesheet" href="/css/showcase.css">
   <link rel="stylesheet" href="/css/theme.css">
   <link rel="stylesheet" href="/css/daily.css">
+  <link rel="stylesheet" href="/css/share.css">
 </head>
 <body>
   <div class="shell permalink-page">

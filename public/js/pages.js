@@ -41,7 +41,10 @@ function authPage(params) {
       h('button', { class: 'btn accent block', type: 'submit', style: 'margin-top:1.1rem' }, mode === 'signin' ? 'Sign in' : 'Create my account'),
       mode === 'signin' && passkeysSupported() ? h('button', { class: 'btn ghost block', type: 'button', style: 'margin-top:.5rem', onclick: async () => { errSlot.replaceChildren(); try { const r = await passkeySignIn(); await refreshMe(); liveStart(); go(r.onboarded ? '#/' : '#/onboarding'); } catch (er) { errSlot.replaceChildren(errBox(er)); } } }, 'Sign in with a passkey') : null);
     if (mode === 'signup') { const pw = form.querySelector('#password'); pw.after(passwordMeter(pw, () => [form.querySelector('#username').value, form.querySelector('#email').value.split('@')[0]])); pw.nextElementSibling.nextElementSibling?.classList.contains('small') && pw.nextElementSibling.nextElementSibling.remove(); }
-    panel.replaceChildren(tabs, form, errSlot);
+    // "Invited by @name" when this visit came through someone's shared ?ref= link (signed cookie, set by the server).
+    const invited = h('div');
+    api('/share/ref', { quiet401: true }).then((r) => { if (r && r.referrer) invited.replaceChildren(h('div', { class: 'ref-banner', 'data-ref-banner': r.referrer.username }, 'Invited by ', h('b', {}, r.referrer.displayName), ' (@' + r.referrer.username + ')')); }).catch(() => {});
+    panel.replaceChildren(invited, tabs, form, errSlot);
   }
   draw();
   // The landing story + illustrated previews live in landing.js; the real form (above) stays here.
@@ -106,7 +109,7 @@ async function feedPage() {
     const totalFollows = Object.values(fc).reduce((a, b) => a + b, 0);
     const summary = h('div', { class: 'card small', style: 'margin-bottom:.9rem' },
       h('div', { class: 'spread' }, h('div', {}, h('b', {}, 'Your feed'), ' · newest first, only what you follow'),
-        h('a', { href: '#/control', class: 'chip' }, 'Feed Control')),
+        h('span', { class: 'row', style: 'gap:.4rem' }, shareInviteChip({ cls: 'chip', label: 'Invite', aria: 'Invite friends to Feedessa' }), h('a', { href: '#/control', class: 'chip' }, 'Feed Control'))),
       h('div', { class: 'muted', style: 'margin-top:.3rem' }, totalFollows
         ? `Following ${plural(fc.user || 0, 'creator/publisher', 'creators/publishers')}, ${plural(fc.subject || 0, 'subject')}, ${plural(fc.community || 0, 'community', 'communities')}, ${plural(fc.category || 0, 'whole category', 'whole categories')}, ${plural(fc.center || 0, 'place or attraction', 'places or attractions')}${fc.source ? `, ${plural(fc.source, 'public source')}${first.sourcesInFeed === false ? ' (turned off in Feed Control)' : ''}` : ''}. `
         : 'You aren’t following anything yet. '),

@@ -326,6 +326,37 @@ module.exports = (app) => {
     })(req, res);
   }));
 
+  // Id-based entry points used by Becka / Beck cards (they know ids, not usernames or slugs): hop to the real page, keeping ?ref=.
+  const qsOf = (req) => { const i = req.originalUrl.indexOf('?'); return i < 0 ? '' : req.originalUrl.slice(i); };
+  app.get('/s/person/:id', wrap(async (req, res) => {
+    const id = intParam(req.params.id);
+    const u = id && await db.get("SELECT username FROM users WHERE id = ? AND standing = 'good'", [id]);
+    if (!u) return notFound(req, res, 'profile');
+    res.redirect(302, `/u/${encodeURIComponent(u.username)}${qsOf(req)}`);
+  }));
+  app.get('/s/subject/:id', wrap(async (req, res) => {
+    const id = intParam(req.params.id);
+    const s = id && await db.get("SELECT s.name, s.slug, c.slug AS cat FROM interests s JOIN interests c ON c.id = s.parent_id WHERE s.id = ? AND s.kind = 'subject'", [id]);
+    if (!s) return notFound(req, res, 'topic');
+    const t = kb.topicsIn(s.cat).find((x) => x.slug === s.slug || x.name.toLowerCase() === s.name.toLowerCase());
+    res.redirect(302, (t ? `/s/topic/${t.key}` : `/s/cat/${s.cat}`) + qsOf(req));
+  }));
+  // A map place Beck found (OpenStreetMap, not yet a Feedessa place): the link carries a signed copy of the three facts shown.
+  app.get('/s/osm', (req, res) => {
+    const q = req.query; const n = String(q.n || '').slice(0, 120); const k = String(q.k || '').slice(0, 60); const r = String(q.r || '').slice(0, 40);
+    if (!n || String(q.sig || '') !== osmSig(n, k, r)) return notFound(req, res, 'place');
+    const osm = /^osm:(node|way|relation)\/\d+$/.test(r) ? `https://www.openstreetmap.org/${r.replace('osm:', '')}` : '';
+    return page({
+      title: `${n} on Feedessa`, description: `${k || 'Place'} found with Beck on Feedessa. Your Interests. Your Feed.`,
+      canonical: `${origin(req)}/s/osm?${new URLSearchParams({ n, k, r, sig: String(q.sig) })}`,
+      og: { kicker: `Place${k ? ' · ' + k : ''}`, title: n, subtitle: 'Found with Beck, Feedessa’s explorer' },
+      body: `<p class="kicker">Place${k ? ' · ' + esc(k) : ''}</p><h1>${esc(n)}</h1><p class="tagline">Your Interests. Your Feed.</p>
+        <div class="card permalink-card"><p style="margin:0">Beck, Feedessa’s explorer, found this on the map. Follow places and what is posted there joins your feed — only after you tap Follow.</p>
+        <p class="muted small" style="margin:.6rem 0 0">Place data © OpenStreetMap contributors${osm ? ` · <a href="${esc(osm)}" rel="noopener nofollow">see on the map</a>` : ''}</p></div>
+        ${sharedBy(req)}${cta(req, 'Join Feedessa', '/')}`,
+    })(req, res);
+  });
+
   // Becka / Beck picks, frozen at the moment they were shared.
   const SNAP = {
     becka: { who: 'Becka', kicker: 'Becka’s picks', line: 'people, communities and sources worth following' },
@@ -358,6 +389,9 @@ module.exports = (app) => {
 };
 
 function clipText(s, n) { return card.clip(s, n); }
+function osmSig(n, k, r) { return sc.hmac('osm-place', `${n}|${k}|${r}`).slice(0, 24); }
+// Public path for a map place (name, kind, osm ref) found by Beck.
+module.exports.osmPath = (p) => `/s/osm?${new URLSearchParams({ n: String(p.name).slice(0, 120), k: String(p.kind || '').slice(0, 60), r: String(p.ref || '').slice(0, 40), sig: osmSig(String(p.name).slice(0, 120), String(p.kind || '').slice(0, 60), String(p.ref || '').slice(0, 40)) })}`;
 module.exports.refMiddleware = refMiddleware;
 module.exports.attribute = attribute;
 module.exports.describe = describe;

@@ -233,18 +233,7 @@ function nearbyControl(preload) {
 
 // ---------- week in review ----------
 const WR_LABELS = { saved: 'What you saved', followed: 'What you followed', posted: 'What you posted', answered: 'Prompts you answered', streaks: 'Your streaks', predictions: 'Your predictions' };
-function shareLink(url, text) {
-  const full = location.origin + url;
-  const fallback = () => {
-    let m;
-    const copy = h('button', { class: 'btn block', type: 'button', onclick: async () => { try { await navigator.clipboard.writeText(full); toast('Link copied'); m.close(); } catch { toast('Copy: ' + full); } } }, 'Copy link');
-    m = modal('Share', h('div', { class: 'share-sheet' }, copy,
-      h('a', { class: 'btn block ghost', href: 'sms:&body=' + encodeURIComponent(text + ' ' + full) }, 'Text it (iMessage)'),
-      h('a', { class: 'btn block ghost', href: 'mailto:?subject=' + encodeURIComponent('My week on Feedessa') + '&body=' + encodeURIComponent(text + '\n' + full) }, 'Email')));
-  };
-  if (navigator.share) { navigator.share({ title: 'My week on Feedessa', text, url: full }).catch((e) => { if (e && e.name === 'AbortError') return; fallback(); }); return; }
-  fallback();
-}
+function shareWeekLink(url, text) { feShare({ kind: 'week', target: url.split('/').pop().slice(0, 6), path: url, title: 'My week on Feedessa', text }); }
 async function weekReviewPage(params) {
   const view = h('div', { class: 'weekreview' }, loading());
   shell(view, 'profile');
@@ -294,12 +283,12 @@ async function weekReviewPage(params) {
           if (mode === 'image') {
             const blob = await (await fetch(preview.src, { credentials: 'same-origin' })).blob();
             const file = new File([blob], `feedessa-week-${r.week}.png`, { type: 'image/png' });
-            if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'My week on Feedessa' }); m.close(); return; }
+            if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'My week on Feedessa' }); shareLog('week', '', 'image'); m.close(); return; }
             const a = h('a', { href: URL.createObjectURL(blob), download: file.name }); document.body.append(a); a.click(); a.remove(); toast('Image saved'); m.close(); return;
           }
           const s = await api('/daily/week/share', { method: 'POST', body: { week: weekParam, sections: picks } });
           m.close(); render();
-          shareLink(s.url, 'My week on Feedessa');
+          shareWeekLink(s.url, 'My week on Feedessa');
         } catch (e) { if (e && e.name === 'AbortError') return; err.replaceChildren(errBox(e)); }
       };
       const m = modal('Share your week', h('div', {},

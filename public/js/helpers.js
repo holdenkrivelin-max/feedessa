@@ -56,6 +56,8 @@ function proposalCard(s, { who, onGone, onAsk } = {}) {
   const row = h('div', { class: 'hx-actions' }, accept);
   if (s.alt) { const alt = hxBtn(s.alt.label, 'ghost'); alt.addEventListener('click', () => helperAct(s, s.alt, card, alt, onGone)); row.append(alt); }
   row.append(notNow, whyBtn);
+  const sp = typeof proposalSharePath === 'function' ? proposalSharePath(s) : null;
+  if (sp) row.append(shareChip(sp, { cls: 'btn small hxb ghost', aria: 'Share ' + sp.title }));
   const latest = s.kind === 'source' && s.source ? h('div', { class: 'src-latest' },
     s.source.latest ? h('span', {}, 'Latest: ', h('i', {}, s.source.latest.title), ' · ' + timeAgo(s.source.latest.at)) : h('span', {}, 'Posts load when you open it.'),
     h('a', { class: 'hx-link', href: '#/source/' + s.source.id, onclick: () => closeHelpers() }, 'Preview →')) : null;
@@ -164,7 +166,7 @@ async function beckaPane(pane, opts, show) {
         hxBtn('Remove', 'ghost tiny', async (e) => { e.target.disabled = true; try { await api('/becka/forget', { method: 'POST', body: { key: sig.key } }); el.remove(); toast('Removed from what I know'); } catch (er) { toast(er.message); e.target.disabled = false; } })); prof.append(el); });
     } else prof.append(h('p', { class: 'hx-mute' }, 'I learn from your interests, searches, likes, saves, comments, captures, who you follow and who they follow.'));
 
-    pane.replaceChildren(helperHead('becka'), ask.el, h('h3', { class: 'hx-h' }, 'People for you'), sug, h('h3', { class: 'hx-h' }, 'Who to look for'), teach, prof, h('p', { class: 'hx-foot' }, 'Becka only proposes. Nothing reaches your feed unless you tap Follow.'));
+    pane.replaceChildren(helperHead('becka'), ask.el, h('div', { class: 'row spread hx-picks-h' }, h('h3', { class: 'hx-h' }, 'People for you'), data.suggestions.length ? picksChip('becka') : null), sug, h('h3', { class: 'hx-h' }, 'Who to look for'), teach, prof, h('p', { class: 'hx-foot' }, 'Becka only proposes. Nothing reaches your feed unless you tap Follow.'));
     if (opts.ask) { ask.input.value = opts.ask; ask.el.querySelector('form').requestSubmit(); }
   } catch (e) { pane.replaceChildren(errBox(e)); }
 }
@@ -261,7 +263,7 @@ async function beckPane(pane, opts, show) {
     }));
 
     pane.replaceChildren(helperHead('beck'), ask.el,
-      h('h3', { class: 'hx-h' }, data.coldStart ? 'Good first topics' : 'Topics for you'), sug,
+      h('div', { class: 'row spread hx-picks-h' }, h('h3', { class: 'hx-h' }, data.coldStart ? 'Good first topics' : 'Topics for you'), data.suggestions.length ? picksChip('beck') : null), sug,
       h('h3', { class: 'hx-h', id: 'beck-places' }, 'Places'), placesBox,
       h('h3', { class: 'hx-h' }, 'Explore by interest'), explore,
       h('p', { class: 'hx-foot' }, 'Beck only proposes. Topics come from his built-in guide; places from OpenStreetMap. Nothing reaches your feed unless you tap Follow.'));
@@ -325,7 +327,7 @@ async function topicPage(params) {
         h('p', { class: 'hx-about' }, t.about),
         h('div', { class: 'hx-actions' }, fb, t.placeable && hxBtn('Places for this', 'ghost', () => openHelper('beck', { topic: t.key, topicName: t.name })), hxBtn('Ask Beck', 'ghost', () => openHelper('beck', { ask: t.name })), hxBtn('Feed the Feed', 'ghost', () => openFtf({ topic: t.key }))),
         h('p', { class: 'hx-mute' }, d.subject ? `${d.subject.followers === 1 ? '1 person follows' : d.subject.followers + ' people follow'} this on Feedessa · ${plural(d.subject.posts, 'post')}` : 'Nobody on Feedessa follows this yet — you could be first. Following it brings posts tagged with it into your feed.')),
-      sourcesSection(`/sources/topic/${encodeURIComponent(params.cat)}/${encodeURIComponent(params.slug)}`, { name: t.name, share: { title: t.name, path: `#/topic/${t.key}` } }),
+      sourcesSection(`/sources/topic/${encodeURIComponent(params.cat)}/${encodeURIComponent(params.slug)}`, { name: t.name, share: { title: t.name, kind: 'topic', path: `/s/topic/${t.key}` } }),
       h('section', { class: 'hx-card flat' }, h('h3', { class: 'hx-h' }, 'What to look for'),
         h('ul', {}, d.lookFor.sources.map((s) => h('li', {}, s[0].toUpperCase() + s.slice(1)))),
         h('div', { class: 'hx-handoff' }, helperAvatar('becka', 30), h('div', { class: 'grow' }, h('b', {}, 'Becka'), h('small', {}, 'finds real people who post about this')), hxBtn(d.handoff.label.replace('Ask Becka ', '').replace(/^w/, 'W') + ' →', 'handoff', () => openHelper('becka', { ask: t.name })))),

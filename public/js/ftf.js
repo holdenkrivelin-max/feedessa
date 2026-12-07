@@ -62,18 +62,8 @@ function ffRow({ title, sub, why, href, right, lead }) {
     h('div', { class: 'grow' }, href ? h('a', { href, class: 'ff-row-t' }, title) : h('b', { class: 'ff-row-t' }, title), sub && h('div', { class: 'small muted' }, sub), why && h('div', { class: 'ff-row-why' }, why)),
     right || null);
 }
-function ffShare({ url, title, text }) {
-  const full = url.startsWith('http') ? url : location.origin + url;
-  if (navigator.share) { navigator.share({ title, text, url: full }).catch((e) => { if (e && e.name !== 'AbortError') ffShareSheet(full, text); }); return; }
-  ffShareSheet(full, text);
-}
-function ffShareSheet(url, text) {
-  let m;
-  const copy = h('button', { class: 'btn block', type: 'button', onclick: async () => { try { await navigator.clipboard.writeText(url); toast('Link copied'); m.close(); } catch { toast('Copy the link: ' + url); } } }, 'Copy link');
-  m = modal('Share', h('div', { class: 'share-sheet' }, copy,
-    h('a', { class: 'btn block ghost', href: 'sms:&body=' + encodeURIComponent(text + ' ' + url) }, 'Text it (iMessage)'),
-    h('a', { class: 'btn block ghost', href: 'mailto:?subject=Feedessa&body=' + encodeURIComponent(text + '\n' + url) }, 'Email')));
-}
+// Feed the Feed / digital-tag shares go through the one Share component (share.js): same sheet, same ?ref= attribution.
+function ffShare({ url, title, text }) { feShare({ url, title, text }); }
 function showQr(title, svgUrl, linkUrl, caption) {
   const full = linkUrl.startsWith('http') ? linkUrl : location.origin + linkUrl;
   modal(title, h('div', { class: 'ff-qr-sheet' },

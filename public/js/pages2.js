@@ -44,7 +44,7 @@ async function categoryPage(params) {
       DISCOVER_NOTE('Browsing this page never changes your feed. Only a Follow tap does.'),
       await beckCategoryBlock(params.slug, d.category.name),
       helperStrip({ context: 'category', category: params.slug, categoryName: d.category.name }),
-      sourcesSection('/sources/category/' + encodeURIComponent(params.slug), { name: d.category.name, share: { title: d.category.name, path: '#/cat/' + params.slug } }),
+      sourcesSection('/sources/category/' + encodeURIComponent(params.slug), { name: d.category.name, share: { title: d.category.name, kind: 'category', path: '/s/cat/' + params.slug } }),
       typeof topicSocialBar === 'function' ? topicSocialBar(d.category) : null,
       prompt ? h('div', { id: 'topic-prompt' }, promptCard(params.slug, { compact: !params.query.prompt, focus: !!params.query.prompt, preload: prompt })) : null,
       blocks,
@@ -65,7 +65,7 @@ async function communityPage(params) {
     const c = d.community;
     view.replaceChildren(h('p', { class: 'small' }, h('a', { href: '#/discover' }, '← Discover')), h('h1', {}, c.name),
       h('p', { class: 'muted' }, c.categoryName + ' · ' + plural(c.followers, 'follower')), c.description && h('p', {}, c.description),
-      h('div', { class: 'row' }, followBtn('community', c.id, c.following), h('a', { class: 'btn small ghost', href: '#/compose' }, 'Post')),
+      h('div', { class: 'row' }, followBtn('community', c.id, c.following), h('a', { class: 'btn small ghost', href: '#/compose' }, 'Post'), shareChip({ kind: 'community', target: c.id, path: `/s/c/${c.id}`, title: c.name, text: `${c.name} — a community on Feedessa` })),
       DISCOVER_NOTE('Following a community is what brings its posts into your feed.'), h('h3', { style: 'margin-top:1rem' }, 'Posts'));
     await pagedList(view, (b) => api(`/communities/${c.id}` + (b ? '?before=' + b : '')), (p) => postCard(p), richEmpty({ compact: true, art: 'people', title: 'No posts in this community yet', body: 'Follow it to bring its posts into your feed, or start the conversation.', actions: [{ label: 'Write a post', href: '#/compose' }] }));
   } catch (e) { view.replaceChildren(errBox(e)); }
@@ -151,6 +151,8 @@ async function profilePage(params) {
       h('div', { class: 'row card', style: 'margin:.8rem 0' }, h('div', { class: 'stat' }, h('b', {}, String(d.stats.posts)), h('span', {}, 'posts')), h('div', { class: 'stat' }, h('b', {}, String(d.stats.captures)), h('span', {}, 'captures')), h('div', { class: 'stat' }, h('b', {}, String(me.followers)), h('span', {}, 'followers')), h('div', { class: 'stat' }, h('b', {}, String(Object.values(me.followCounts.reduce((a, c) => ({ ...a, [c.type]: c.n }), {})).reduce((a, b) => a + b, 0))), h('span', {}, 'following'))),
       h('div', { class: 'row wrap' }, h('button', { class: 'btn small', onclick: () => editProfile() }, 'Edit profile'), h('a', { class: 'btn small ghost', href: '#/control' }, 'Feed Control'), h('a', { class: 'btn small ghost', href: '#/tags' }, 'Digital tags'), h('button', { class: 'btn small ghost', type: 'button', onclick: () => showQr('My digital tag', `/qr/u/${encodeURIComponent(me.user.username)}.svg`, `/u/${encodeURIComponent(me.user.username)}`, 'Scan to open your Feedessa profile.') }, 'My QR'), me.isAdmin && h('a', { class: 'btn small ghost', href: '#/admin/claims' }, 'Place claims'), h('a', { class: 'btn small ghost', href: '#/security' }, 'Security & privacy', me.safety && me.safety.unread ? h('span', { class: 'dot-badge', 'aria-label': plural(me.safety.unread, 'new alert') }, String(me.safety.unread)) : null), h('a', { class: 'btn small ghost', href: '#/following' }, 'Manage following'), h('a', { class: 'btn small ghost', href: '#/week' }, 'Week in review'), h('a', { class: 'btn small ghost', href: '#/tour' }, 'Take the tour'),
         h('button', { class: 'btn small danger', onclick: async () => { try { await api('/auth/signout', { method: 'POST' }); } catch { /* signed out anyway */ } F.me = null; clearPrivateCaches(); go('#/auth'); } }, 'Sign out')),
+      h('div', { class: 'row wrap', style: 'margin-top:.6rem' }, shareChip({ kind: 'user', target: me.user.username.toLowerCase(), path: `/u/${me.user.username}`, title: `${me.user.displayName} (@${me.user.username}) on Feedessa`, text: `Follow @${me.user.username} on Feedessa` }, { label: 'Share my profile' }), shareInviteChip()),
+      reachCard(),
       tabs, content);
     content.style.marginTop = '.8rem';
     if (tab === 'interests') {
@@ -216,7 +218,7 @@ async function userPage(params) {
       u.bio && h('p', {}, u.bio),
       h('div', { class: 'row wrap' }, d.postsIn.map((c) => h('a', { class: 'chip', href: '#/cat/' + c.slug }, c.name))),
       h('div', { class: 'row card', style: 'margin:.8rem 0' }, h('div', { class: 'stat' }, h('b', {}, String(d.stats.posts)), h('span', {}, 'posts')), h('div', { class: 'stat' }, h('b', {}, String(d.stats.captures)), h('span', {}, 'captures')), h('div', { class: 'stat' }, h('b', {}, String(d.stats.followers)), h('span', {}, 'followers'))),
-      h('div', { class: 'row wrap' }, followBtn('user', u.id, u.following, { onchange: (on) => { u.following = on; toast('Updated your feed sources'); } }), typeof messageBtn === 'function' ? messageBtn(u) : null,
+      h('div', { class: 'row wrap' }, followBtn('user', u.id, u.following, { onchange: (on) => { u.following = on; toast('Updated your feed sources'); } }), shareChip({ kind: 'user', target: u.username.toLowerCase(), path: `/u/${u.username}`, title: `${u.displayName} (@${u.username}) on Feedessa`, text: `Follow @${u.username} on Feedessa` }), typeof messageBtn === 'function' ? messageBtn(u) : null,
         typeof moreButton === 'function' ? moreButton('Profile options', () => userMenuItems({ ...u, relationship: d.relationship || {} }, { onChange: () => render() })) : null),
       d.relationship && (d.relationship.blocked || d.relationship.muted) ? h('p', { class: 'small muted' }, d.relationship.blocked ? 'You blocked this account. Their posts and comments are hidden from you.' : 'You muted this account. Their posts and comments stay out of your feed.') : null,
       tabs, content);
@@ -244,7 +246,7 @@ async function centerPage(params) {
     view.replaceChildren(h('p', { class: 'small' }, h('a', { href: '#/' }, '← Home')),
       h('div', { class: 'small muted' }, 'Expanding thread'), h('h1', {}, d.center.chain[d.center.chain.length - 1].name),
       d.center.chain.length > 1 && h('p', { class: 'muted' }, 'Part of ', sep.slice(0, -2)),
-      h('div', { class: 'row', style: 'margin:.6rem 0' }, followBtn('center', d.center.id, !!d.center.following, { label: 'Follow this place' })),
+      h('div', { class: 'row', style: 'margin:.6rem 0' }, followBtn('center', d.center.id, !!d.center.following, { label: 'Follow this place' }), shareChip({ kind: 'place', target: d.center.id, path: `/s/place/${d.center.id}`, title: d.center.chain[d.center.chain.length - 1].name, text: `${d.center.chain[d.center.chain.length - 1].name} on Feedessa` })),
       panel,
       h('p', { class: 'small muted' }, 'Following a place or attraction puts its posts in your feed — only after you tap Follow.'),
       h('div', { class: 'card small' }, h('b', {}, plural(d.total, 'capture/post')), ' around this center from you and the sources you follow. Every new capture of it widens this thread.',

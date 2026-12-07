@@ -1,0 +1,22 @@
+/* Share: the one sheet, the chips, the picks list, "Your reach", and the public /s/ preview pages. */
+.fe-share{display:inline-flex;align-items:center;gap:.3rem}
+.fe-share svg{width:1em;height:1em}
+.chip.fe-share{cursor:pointer;font:inherit;background:var(--raised);color:var(--text);border:1px solid var(--line);padding:.2rem .6rem;border-radius:999px}
+.share-preview{border:1px solid var(--line);background:var(--raised);border-radius:12px;padding:.6rem .75rem;margin:0 0 .7rem;overflow-wrap:anywhere}
+.share-url{opacity:.85}
+.share-picks{display:flex;flex-direction:column;gap:.35rem;margin:.6rem 0}
+.share-pick{display:flex;gap:.6rem;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:.5rem .65rem;background:var(--raised);font-weight:400}
+.share-pick input{margin-top:.25rem;width:auto}
+.share-pick span{display:flex;flex-direction:column;min-width:0}
+.share-pick small{color:var(--muted)}
+.hx-picks-h{align-items:center;gap:.5rem}
+.share-reach{margin:.8rem 0}
+.reach-stats{display:flex;gap:.6rem}
+.reach-stat{flex:1;text-align:center;border:1px solid var(--line);background:var(--raised);border-radius:12px;padding:.5rem .3rem}
+.reach-stat b{display:block;font-size:1.4rem}
+.reach-stat span{font-size:.8rem;color:var(--muted)}
+.reach-kinds{padding-left:1.1rem;margin:.4rem 0}
+.share-list{margin:.4rem 0 0;padding-left:1.1rem}
+.share-list li{margin:.2rem 0}
+.share-h{margin:1rem 0 .2rem;font-size:1rem}
+.ref-banner{border:1px solid var(--line-strong);background:var(--plum-tint);border-radius:12px;padding:.5rem .75rem;margin:0 0 .8rem;font-size:.92rem}

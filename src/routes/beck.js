@@ -165,7 +165,7 @@ module.exports = (app) => {
           const key = `beck:place:${p.ref}`;
           if (ctx.dismissed.has(key)) continue;
           out.push({
-            key, kind: 'place', place: p, following: followedRefs.has(p.ref), title: `Follow ${p.name}?`,
+            key, kind: 'place', place: p, share: require('../share').osmPath(p), following: followedRefs.has(p.ref), title: `Follow ${p.name}?`,
             reason: `Why: ${g.why}, and it’s a ${p.kind}${p.cuisine ? ` (${p.cuisine})` : ''} ${fmtDist(p.distance)} from ${/city/.test(where.source || "") ? `central ${where.name}` : where.name}.`,
             accept: { label: 'Follow place', action: 'followPlace', ref: p.ref },
           });
