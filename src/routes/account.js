@@ -80,7 +80,9 @@ module.exports = (app) => {
     try { await require('../invites/core').onSignedUp(id, username, inviteCodeId); } // founding-member number, starter codes, mark the invite code used
     catch (e) { if (e.status === 403) return bad(res, e.message, 403); throw e; }
     await app.locals.finishSignIn(req, res, { id }, 'signup');
-    res.json({ user: publicUser(await db.get('SELECT * FROM users WHERE id = ?', [id])), onboarded: false });
+    const su = publicUser(await db.get('SELECT * FROM users WHERE id = ?', [id]));
+    await require('../profilekit/avatars').attachAvatars([su]);
+    res.json({ user: su, onboarded: false });
   }));
 
   const DUMMY_HASH = bcrypt.hashSync('not-a-real-password', 11);
@@ -98,7 +100,9 @@ module.exports = (app) => {
       return res.json({ mfaRequired: true, methods: ['totp', 'recovery', ...(hasPasskey ? ['passkey'] : [])] });
     }
     await app.locals.finishSignIn(req, res, u, 'password');
-    res.json({ user: publicUser(u), onboarded: !!u.onboarded });
+    const pu = publicUser(u);
+    await require('../profilekit/avatars').attachAvatars([pu]);
+    res.json({ user: pu, onboarded: !!u.onboarded });
   }));
 
   app.post('/api/auth/signout', wrap(async (req, res) => { await app.locals.endSession(req, res); res.json({ ok: true }); }));

@@ -119,7 +119,7 @@ module.exports = (app) => {
         <p class="tagline">Your Interests. Your Feed.</p>
         <div class="card permalink-card">
           <div class="row gap">
-            <div class="avatar" aria-hidden="true">${esc(initial)}</div>
+            <img class="avatar pav" src="/avatar/${encodeURIComponent(row.username)}" alt="" width="40" height="40">
             <div>
               <b>${esc(name)}</b>
               <div class="muted small">${esc(at)}${publisher}</div>

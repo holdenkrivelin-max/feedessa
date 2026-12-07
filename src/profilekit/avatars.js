@@ -34,12 +34,15 @@ function avatarOf(r, { id, username } = {}) {
   const uid = id ?? r.id ?? r.user_id;
   const uname = username ?? r.username;
   const tint = isCat(r.av_tint) ? r.av_tint : CAT_SLUGS[Math.abs(Number(uid) || 0) % CAT_SLUGS.length];
-  const kind = ['drawn', 'photo'].includes(r.av_kind) ? r.av_kind : 'initials';
-  if (kind === 'photo' && r.av_media) {
-    const v = String(r.av_media).slice(0, 8);
+  const rawKind = r.av_kind ?? r.avatar_kind;
+  const kind = ['drawn', 'photo'].includes(rawKind) ? rawKind : 'initials';
+  const media = r.av_media ?? r.avatar_media;
+  if (kind === 'photo' && media) {
+    const v = String(media).slice(0, 8);
     return { kind: 'photo', color: tint, url: `/avatar/${encodeURIComponent(uname)}?v=${encodeURIComponent(v)}` };
   }
-  if (kind === 'drawn' && DRAWN.has(r.av_key)) return { kind: 'drawn', key: r.av_key, color: isCat(r.av_color) ? r.av_color : tint };
+  const key = r.av_key ?? r.avatar_key, col = r.av_color ?? r.avatar_color;
+  if (kind === 'drawn' && DRAWN.has(key)) return { kind: 'drawn', key, color: isCat(col) ? col : tint };
   return { kind: 'initials', color: tint };
 }
 

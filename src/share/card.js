@@ -20,10 +20,12 @@ function normalize(c) {
     s: clip(c.subtitle, 140),
     l: (c.lines || []).map((x) => clip(x, 70)).filter(Boolean).slice(0, 5),
     c: Object.prototype.hasOwnProperty.call(CATEGORY_COLORS, c.cat) ? c.cat : '',   // category slug: picks the colour band
+    a: typeof c.avatar === 'string' && /^[a-zA-Z0-9_]{3,20}$/.test(c.avatar) ? c.avatar : '',   // username whose avatar is drawn on the card
   };
 }
 // The category joins the signed text only when present, so every card URL signed before it existed still verifies.
-const sigOf = (n) => sc.hmac('og-card', JSON.stringify(n.c ? [n.k, n.t, n.s, n.l, n.c] : [n.k, n.t, n.s, n.l])).slice(0, 32);
+// Later additions (category, avatar) join the signed text only when present, so card URLs signed before them still verify.
+const sigOf = (n) => sc.hmac('og-card', JSON.stringify([n.k, n.t, n.s, n.l, ...(n.c || n.a ? [n.c] : []), ...(n.a ? [n.a] : [])])).slice(0, 32);
 
 function cardUrl(origin, card) {
   const n = normalize(card);
@@ -31,17 +33,20 @@ function cardUrl(origin, card) {
   if (n.k) q.set('k', n.k); if (n.t) q.set('t', n.t); if (n.s) q.set('s', n.s);
   if (n.l.length) q.set('l', n.l.join('\n'));
   if (n.c) q.set('c', n.c);
+  if (n.a) q.set('a', n.a);
   q.set('sig', sigOf(n));
   return `${origin}/og/card.png?${q.toString()}`;
 }
 function fromQuery(query) {
-  const n = normalize({ kicker: query.k, title: query.t, subtitle: query.s, lines: String(query.l || '').split('\n'), cat: String(query.c || '') });
+  const n = normalize({ kicker: query.k, title: query.t, subtitle: query.s, lines: String(query.l || '').split('\n'), cat: String(query.c || ''), avatar: typeof query.a === 'string' ? query.a : '' });
   const sig = String(query.sig || '');
   // normalize() is idempotent, so a card that was signed once verifies after the round trip through the URL.
   return sig.length === 32 && sig === sigOf(n) ? n : null;
 }
 
 const SPECTRUM = Object.keys(CATEGORY_COLORS).map((k) => CATEGORY_COLORS[k].bg);
+let avatarPng = null; // set by the OG route: username -> circular PNG buffer
+const setAvatarRenderer = (fn) => { avatarPng = fn; };
 async function render(n) {
   const sharp = require('sharp');
   const sh = n.c ? shades(n.c) : null;
@@ -67,6 +72,9 @@ async function render(n) {
     layers.push({ input: await text('•  ' + line, { size: 26, width: 1040 }), top: y, left: 80 });
     y += 40;
   }
+  if (n.a && avatarPng) {
+    try { const av = await avatarPng(n.a, 150); if (av) layers.push({ input: av, top: H - 150 - 118, left: W - 80 - 150 - 20 }); } catch { /* card without avatar */ }
+  }
   layers.push({ input: await text('Your Interests. Your Feed.', { size: 22, color: '#5b5249' }), top: H - 86, left: 80 });
   layers.push({ input: await text('Join Feedessa', { size: 22, bold: true, color: bandInk }), top: H - 106, left: W - 306 });
   return sharp(bg).composite(layers).png({ compressionLevel: 9 }).toBuffer();
@@ -89,4 +97,4 @@ async function markPng() {
   return sharp(path.join(__dirname, '..', '..', 'public', 'brand', 'icon-192.png')).resize(56, 56)
     .composite([{ input: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="56" height="56"><rect width="56" height="56" rx="14"/></svg>'), blend: 'dest-in' }]).png().toBuffer();
 }
-module.exports = { cardUrl, fromQuery, render, normalize, clip, frameSvg, markPng, inkMuted, W, H };
+module.exports = { setAvatarRenderer, cardUrl, fromQuery, render, normalize, clip, frameSvg, markPng, inkMuted, W, H };
