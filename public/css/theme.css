@@ -245,3 +245,4 @@ html:not([data-cat]) main > div > h1:first-child:after,html:not([data-cat]) main
 .art .gf{fill:var(--cat)}
 html[data-cat] main .hx-topic-hero .hxb.ghost{color:var(--cat-ink);border-color:color-mix(in srgb,var(--cat-ink) 70%,transparent);background:transparent}
 html[data-cat] main .hx-topic-hero .hxb.ghost:hover{background:color-mix(in srgb,var(--cat-ink) 16%,transparent);border-color:var(--cat-ink)}
+html:not([data-cat]) .art .gf{fill:#d11f68}
