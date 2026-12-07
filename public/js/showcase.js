@@ -61,7 +61,7 @@ function pvTag(text = 'Preview') { return h('span', { class: 'pv-tag' }, h('i', 
 function pv(children, { note, cls = '' } = {}) {
   return h('div', { class: 'pv ' + cls }, pvTag(), h('div', { class: 'pv-body' }, children), note && h('p', { class: 'pv-note' }, note));
 }
-const THUMBS = { loaf: ['#4a4c5c', '#1c1c20'], rain: ['#3a3f52', '#17171a'], stage: ['#44444e', '#141417'], plate: ['#585a70', '#1f1f27'], wing: ['#2a2a31', '#6a6d86'], news: ['#1c1c20', '#3d3d46'] };
+const THUMBS = { loaf: ['#ff7b5c', '#f5a60b'], rain: ['#1d5fd6', '#0b7f8c'], stage: ['#8b47d6', '#d11f68'], plate: ['#d11f68', '#ff7b5c'], wing: ['#0a7a47', '#a8cf3f'], news: ['#8c1c26', '#2b2c93'] };
 function thumb(kind) {
   const [a, b] = THUMBS[kind] || THUMBS.loaf;
   const t = h('div', { class: 'mthumb', 'aria-hidden': 'true', style: `background:linear-gradient(135deg,${a},${b})` });
