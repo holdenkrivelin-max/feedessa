@@ -115,9 +115,9 @@ async function api() {
   const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'feedessa-ftf-'));
   const stub = await startStub();
   const pg = devpg.start(TMP + '/pg', await devpg.freePort(54500, 55900)); await pg.ensureDb();
+  let PORT; let BASE;
   PORT = await harness.freePorts(1); BASE = `http://127.0.0.1:${PORT}`;
   fs.mkdirSync(TMP + '/tmpup', { recursive: true });
-  let PORT; let BASE;
   const env = harness.cleanEnv({ PORT, DATABASE_URL: pg.url, DATA_DIR: TMP + '/data', UPLOAD_DIR: TMP + '/uploads', UPLOAD_TMP_DIR: TMP + '/tmpup', SESSION_SECRET: 'test-secret-test-secret', SUPABASE_URL: '', SUPABASE_SERVICE_ROLE_KEY: '', SUPABASE_BUCKET: '',
     ...stubEnv(stub.base), SOURCES_FETCH_DISABLED: '1', ADMIN_USERNAMES: 'ftfadmin', RATE_LIMIT_DISABLED: '1' });
   const srv = spawn('node', ['src/server.js'], { cwd: path.join(__dirname, '..'), env, stdio: ['ignore', 'pipe', 'pipe'] });
