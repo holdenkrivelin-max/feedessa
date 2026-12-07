@@ -241,6 +241,7 @@ module.exports = (app) => {
     const sources = await publicSources('? = ANY(categories)', [c.slug], 6);
     const lines = c.topics.slice(0, 4).map((t) => t.name);
     return page({
+      cat: c.slug,
       title: `${c.name} on Feedessa`,
       description: `${clipText(c.intro, 150)} Follow what you like. Your Interests. Your Feed.`,
       canonical: `${origin(req)}/s/cat/${c.slug}`,
@@ -260,6 +261,7 @@ module.exports = (app) => {
     const sources = await publicSources('? = ANY(topics)', [t.key], 6);
     const rel = kb.related(t).slice(0, 5);
     return page({
+      cat: t.category,
       title: `${t.name} — ${t.categoryName} on Feedessa`,
       description: `${clipText(t.about, 150)} Follow what you like. Your Interests. Your Feed.`,
       canonical: `${origin(req)}/s/topic/${t.key}`,
@@ -280,6 +282,7 @@ module.exports = (app) => {
     if (req.user) return res.redirect(302, `/#/c/${c.id}`);
     const n = Number(c.followers);
     return page({
+      cat: (require('../categories').find((x) => x.name === c.cat) || {}).slug || '',
       title: `${c.name} — a community on Feedessa`,
       description: `${c.cat} · ${n === 1 ? '1 follower' : n + ' followers'}. Join Feedessa to follow it. Your Interests. Your Feed.`,
       canonical: `${origin(req)}/s/c/${c.id}`,

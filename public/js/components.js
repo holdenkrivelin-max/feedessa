@@ -1,7 +1,7 @@
 'use strict';
 // ---- shared UI components ----
 // Brand images are not fingerprinted when referenced from JS; bump BRAND_REV whenever public/brand/ is regenerated.
-const BRAND_REV = 'graphite1';
+const BRAND_REV = 'bright1';
 const brandUrl = (p) => `${p}?r=${BRAND_REV}`;
 function brandMark() {
   const img = h('img', { class: 'mark', src: brandUrl('/brand/icon-192.png'), srcset: `${brandUrl('/brand/icon-192.png')} 192w, ${brandUrl('/brand/logo-mark.png')} 512w`, sizes: '34px', width: '34', height: '34', alt: '' });

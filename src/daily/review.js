@@ -117,31 +117,27 @@ function lines(snap) {
 async function cardPng(snap) {
   const sharp = require('sharp');
   const W = 1200, H = 630;
-  const bg = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}">
-    <defs><radialGradient id="g" cx="50%" cy="-10%" r="80%"><stop offset="0" stop-color="#2a2a31"/><stop offset="1" stop-color="#0f0f11"/></radialGradient></defs>
-    <rect width="${W}" height="${H}" fill="url(#g)"/>
-    <rect x="40" y="40" width="${W - 80}" height="${H - 80}" rx="28" fill="#17171a" stroke="#3d3d46" stroke-width="2"/>
-    <rect x="80" y="86" width="56" height="56" rx="14" fill="#0a0a0c" stroke="#3d3d46"/>
-    <path d="M98 100h22v6h-15v8h12v6h-12v12h-7z" fill="#ececee"/><rect x="98" y="134" width="22" height="3" rx="1.5" fill="#a9acc6"/>
-  </svg>`);
-  const text = (t, { size = 28, bold = false, color = '#ececee', width } = {}) => sharp({ text: { text: `<span foreground="${color}">${xml(t)}</span>`, fontfile: bold ? FONT_B : FONT, font: (bold ? 'DejaVu Sans Bold ' : 'DejaVu Sans ') + size, rgba: true, dpi: 72, width, wrap: 'word' } }).png().toBuffer();
+  const og = require('../share/card'); const { PAPER } = require('../category-colors');
+  const bg = og.frameSvg();
+  const text = (t, { size = 28, bold = false, color = PAPER.ink, width } = {}) => sharp({ text: { text: `<span foreground="${color}">${xml(t)}</span>`, fontfile: bold ? FONT_B : FONT, font: (bold ? 'DejaVu Sans Bold ' : 'DejaVu Sans ') + size, rgba: true, dpi: 72, width, wrap: 'word' } }).png().toBuffer();
   const layers = [
-    { input: await text('FEEDESSA', { size: 22, bold: true, color: '#a1a3ae' }), top: 92, left: 156 },
-    { input: await text('Your week in review', { size: 22, color: '#a9acc6' }), top: 118, left: 156 },
+    { input: await og.markPng(), top: 86, left: 80 },
+    { input: await text('FEEDESSA', { size: 22, bold: true, color: PAPER.gold }), top: 92, left: 156 },
+    { input: await text('Your week in review', { size: 22, color: og.inkMuted }), top: 118, left: 156 },
     { input: await text(`${snap.name} · @${snap.username}`, { size: 40, bold: true, width: 1000 }), top: 176, left: 80 },
-    { input: await text(weekRange(snap.week), { size: 24, color: '#a1a3ae' }), top: 230, left: 80 },
+    { input: await text(weekRange(snap.week), { size: 24, color: og.inkMuted }), top: 230, left: 80 },
   ];
   const L = lines(snap);
   let y = 272;
   for (const [label, big, sub] of L) {
-    layers.push({ input: await text(label.toUpperCase(), { size: 18, bold: true, color: '#a1a3ae' }), top: y + 8, left: 80 });
+    layers.push({ input: await text(label.toUpperCase(), { size: 18, bold: true, color: og.inkMuted }), top: y + 8, left: 80 });
     layers.push({ input: await text(big, { size: 30, bold: true }), top: y, left: 240 });
-    if (sub) layers.push({ input: await text(sub.length > 70 ? sub.slice(0, 68) + '…' : sub, { size: 22, color: '#a1a3ae', width: 820 }), top: y + 6, left: 340 });
+    if (sub) layers.push({ input: await text(sub.length > 70 ? sub.slice(0, 68) + '…' : sub, { size: 22, color: og.inkMuted, width: 820 }), top: y + 6, left: 340 });
     y += 42;
   }
-  if (!L.length) layers.push({ input: await text('A quiet week.', { size: 28, color: '#a1a3ae' }), top: 300, left: 80 });
-  layers.push({ input: await text('Your Interests. Your Feed.', { size: 22, color: '#a9acc6' }), top: H - 86, left: 80 });
-  layers.push({ input: await text('Powered by Eona OS', { size: 18, color: '#a1a3ae' }), top: H - 82, left: W - 300 });
+  if (!L.length) layers.push({ input: await text('A quiet week.', { size: 28, color: og.inkMuted }), top: 300, left: 80 });
+  layers.push({ input: await text('Your Interests. Your Feed.', { size: 22, color: og.inkMuted }), top: H - 86, left: 80 });
+  layers.push({ input: await text('Powered by Eona OS', { size: 18, color: og.inkMuted }), top: H - 82, left: W - 300 });
   return sharp(bg).composite(layers).png({ compressionLevel: 9 }).toBuffer();
 }
 

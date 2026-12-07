@@ -1,5 +1,5 @@
 // Public, server-rendered /conduct and /safety pages (readable without an account, linkable, and fast
-// on a phone). Same Graphite theme files as the app. Transparency numbers come straight from the
+// on a phone). Same Bright theme files as the app. Transparency numbers come straight from the
 // database; when there are none the page says so instead of inventing any.
 const { wrap } = require('../lib');
 const conduct = require('./conduct');
@@ -15,9 +15,9 @@ function layout(req, res, { title, description, body }) {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0f0f11">
-  <meta name="color-scheme" content="dark">
-  <style>html,body{background:#0f0f11;color-scheme:dark}</style>
+  <meta name="theme-color" content="#fbf6ea">
+  <meta name="color-scheme" content="light">
+  <style>html,body{background:#fbf6ea;color:#1f1a17;color-scheme:light}</style>
   <title>${esc(title)}</title>
   <meta name="description" content="${esc(description)}">
   <meta name="author" content="Viresa Labs">
@@ -25,8 +25,8 @@ function layout(req, res, { title, description, body }) {
   <meta property="og:site_name" content="Feedessa">
   <meta property="og:title" content="${esc(title)}">
   <meta property="og:description" content="${esc(description)}">
-  <link rel="icon" type="image/png" sizes="32x32" href="/brand/favicon-32.png?r=graphite1">
-  <link rel="apple-touch-icon" sizes="180x180" href="/brand/favicon-180.png?r=graphite1">
+  <link rel="icon" type="image/png" sizes="32x32" href="/brand/favicon-32.png?r=bright1">
+  <link rel="apple-touch-icon" sizes="180x180" href="/brand/favicon-180.png?r=bright1">
   <link rel="stylesheet" href="/css/app.css">
   <link rel="stylesheet" href="/css/theme.css">
   <link rel="stylesheet" href="/css/safety.css">
@@ -34,7 +34,7 @@ function layout(req, res, { title, description, body }) {
 <body>
   <div class="shell doc-page">
     <header class="topbar">
-      <a class="brand" href="/"><img class="mark" src="/brand/icon-192.png?r=graphite1" width="34" height="34" alt=""><span class="brand-name">Feedessa</span></a>
+      <a class="brand" href="/"><img class="mark" src="/brand/icon-192.png?r=bright1" width="34" height="34" alt=""><span class="brand-name">Feedessa</span></a>
       <nav class="doc-nav" aria-label="Safety pages"><a href="/conduct"${req.path === '/conduct' ? ' aria-current="page"' : ''}>Code of Conduct</a><a href="/safety"${req.path === '/safety' ? ' aria-current="page"' : ''}>Safety</a></nav>
     </header>
     <main id="main">${body}</main>

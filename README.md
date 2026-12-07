@@ -6,25 +6,24 @@ A personal feed that is *follow-built, never algorithmic*. Your home feed shows 
 subjects, communities and (optionally) whole categories **you** follow — newest first. No trending pile, no injected
 content, no fake activity, no seeded demo data: a brand-new install has zero users and zero posts.
 
-Brand: "Midnight" — a dark, mysterious palette with Georgia serif headlines. All colours are CSS custom properties in `public/css/app.css` (`:root`); never hard-code a colour.
+Brand: **"Bright"**: warm cream paper, clean warm-ink text, and the ten category jewel colours as bold surfaces. All colours are CSS custom properties (`:root` in `public/css/app.css`); never hard-code a colour. Gold is the brand mark only (the spiral logo and the FEEDESSA wordmark), never a theme colour.
 
 | Variable | Value | Use |
 | --- | --- | --- |
-| `--bg` / `--bg-deep` | `#0a0710` / `#06040a` | page background / media wells |
-| `--surface` | `#130d1c` | cards, posts, inputs, sheets |
-| `--raised` | `#1d1429` | raised and hover surfaces, chips |
-| `--plum` (`--plum-tint`) | `#2f1a42` (`#20132d`) | filled controls, selected states |
-| `--accent` (`--accent-hi`) | `#b48ad6` (`#cdb0e6`) | amethyst: primary actions, links, focus |
-| `--on-accent` | `#1a0f26` | text on amethyst fills |
-| `--rose` (`--rose-hi`) | `#d98ca8` (`#eaa9c0`) | likes, badges, secondary accent |
-| `--text` / `--muted` | `#ece6f2` / `#a99bb8` | text |
-| `--line` (`--line-strong`) | `#2f2340` (`#4a395f`) | borders |
-| `--danger` | `#f2929c` | errors |
-| `--grad`, `--glow` | plum→amethyst gradient, soft amethyst glow | accents |
+| `--bg` / `--bg-deep` | `#fbf6ea` / `#efe6d1` | page paper / media wells |
+| `--surface` / `--raised` | `#fffdf7` / `#f6efdf` | cards, posts, inputs, sheets / hover surfaces |
+| `--text` / `--muted` | `#1f1a17` / `#5b5249` | text (both pass AA on every surface) |
+| `--primary` / `--on-accent` | `#27211d` / `#fffaf0` | generic buttons when no category is in scope (ink) |
+| `--ctl` | `#8d8166` | control borders (3:1 on paper) |
+| `--ring` | `#1b1630` | focus ring (3px, with a cream halo) |
+| `--gold` | `#946a00` | wordmark text on paper (the logo itself is the original gold spiral) |
+| `--cat`, `--cat-ink`, `--cat-soft`, `--cat-text`, `--cat-deep` | set per category | bold surface, text on it, pale wash, readable text colour, edge |
 
-Theme colour (`<meta theme-color>`, manifest `theme_color`/`background_color`, iOS status bar `black-translucent`, launch screens in `public/brand/splash/`) is the near-black plum `#0a0710`. Amethyst and rose are used sparingly, as glowing accents; a soft vignette and faint grain sit over the page.
+**Category colours.** One map, `src/category-colors.js`: technology sapphire, business emerald, food coral, entertainment amethyst, sports topaz, travel teal, fashion ruby, news garnet, education indigo, lifestyle peridot. White or dark text is chosen per tone so every pairing passes WCAG AA. `node tools/make-category-css.js` generates `public/css/categories.css` (the scoping rules) and `public/js/catmap.js` from it; `test/theme.test.js` checks contrast, distinctness and that nothing drifted. A category is "in scope" on its own page (`html[data-cat]`, set by `public/js/theme.js`), on any link to it, on every post tagged with it, and on category tiles/tabs/chips; buttons, section headers, post bands, chips and tiles inside that scope take its colour. Share pages and the OG/week PNG cards use the same map.
 
-Use `.btn.accent` for the primary action (`.btn.gold` is a legacy alias). Text pairings meet WCAG AA. The logo is the original spiral remapped to amethyst/rose (`tools/make-brand-assets.py`); the retired gold artwork is kept, unused, in `public/brand/original/`.
+Theme colour (`<meta theme-color>`, manifest `theme_color`/`background_color`, launch screens in `public/brand/splash/`) is the cream `#fbf6ea`. The logo is the original gold spiral (`assets/brand/spiral-1024.png`, cropped from the owner's logo file); `node tools/make-brand-assets.js` renders the app icons, favicon, full logo and launch screens from it. After regenerating, bump `BRAND_REV` (`public/js/components.js`) and the `?r=` tags (`src/permalink.js`, `src/safety/pages.js`, `public/manifest.webmanifest`).
+
+Use `.btn.accent` for the primary action. Text pairings meet WCAG AA.
 
 ## What's in the app
 

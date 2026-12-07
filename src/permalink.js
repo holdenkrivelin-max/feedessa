@@ -22,12 +22,12 @@ function publicOrigin(req) {
 
 // og: { kicker, title, subtitle, lines } renders a signed 1200x630 card (src/share/card.js) as the preview image, so every
 // shared link unfurls as a Feedessa card. Pages that bring their own image keep it.
-function page({ status = 200, title, description, canonical, image, body, large = false, og = null }) {
+function page({ status = 200, title, description, canonical, image, body, large = false, og = null, cat = '' }) {
   return (req, res) => {
     const origin = publicOrigin(req);
     const url = canonical || `${origin}${req.path}`;
-    if (og && !image) { image = card.cardUrl(origin, og); large = true; }
-    const img = image || `${origin}/brand/icon-512.png?r=graphite1`;
+    if (og && !image) { image = card.cardUrl(origin, cat && !og.cat ? { ...og, cat } : og); large = true; }
+    const img = image || `${origin}/brand/icon-512.png?r=bright1`;
     // Keep the sharer's ?ref= on every join link so attribution survives the trip to the sign-up form.
     const ref = req.shareRef && req.shareRef.username;
     if (ref) body = String(body).replaceAll('href="/#/auth"', `href="/?ref=${encodeURIComponent(ref)}#/auth"`);
@@ -35,14 +35,14 @@ function page({ status = 200, title, description, canonical, image, body, large 
     // A page that carries someone's ?ref= (cookie, "shared by", join links) is per-visitor: never cache it in a shared cache.
     res.status(status).type('html').set('Cache-Control', status !== 200 ? 'no-store' : ref ? 'private, max-age=60, must-revalidate' : 'public, max-age=60, must-revalidate');
     res.send(`<!doctype html>
-<html lang="en">
+<html lang="en"${/^[a-z]+$/.test(cat) ? ` data-cat="${cat}"` : ''}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0f0f11">
-  <meta name="color-scheme" content="dark">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <style>html,body{background:#0f0f11;color-scheme:dark}</style>
+  <meta name="theme-color" content="#fbf6ea">
+  <meta name="color-scheme" content="light">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <style>html,body{background:#fbf6ea;color:#1f1a17;color-scheme:light}</style>
   <title>${esc(title)}</title>
   <meta name="description" content="${esc(desc)}">
   <meta name="author" content="Viresa Labs">
@@ -58,10 +58,11 @@ function page({ status = 200, title, description, canonical, image, body, large 
   <meta name="twitter:title" content="${esc(title)}">
   <meta name="twitter:description" content="${esc(desc)}">
   <meta name="twitter:image" content="${esc(img)}">
-  <link rel="icon" type="image/png" sizes="32x32" href="/brand/favicon-32.png?r=graphite1">
-  <link rel="apple-touch-icon" sizes="180x180" href="/brand/favicon-180.png?r=graphite1">
+  <link rel="icon" type="image/png" sizes="32x32" href="/brand/favicon-32.png?r=bright1">
+  <link rel="apple-touch-icon" sizes="180x180" href="/brand/favicon-180.png?r=bright1">
   <link rel="stylesheet" href="/css/app.css">
   <link rel="stylesheet" href="/css/showcase.css">
+  <link rel="stylesheet" href="/css/categories.css">
   <link rel="stylesheet" href="/css/theme.css">
   <link rel="stylesheet" href="/css/daily.css">
   <link rel="stylesheet" href="/css/share.css">
@@ -70,7 +71,7 @@ function page({ status = 200, title, description, canonical, image, body, large 
   <div class="shell permalink-page">
     <header class="topbar">
       <a class="brand" href="/">
-        <img class="mark" src="/brand/icon-192.png?r=graphite1" width="34" height="34" alt="">
+        <img class="mark" src="/brand/icon-192.png?r=bright1" width="34" height="34" alt="">
         <span class="brand-name">Feedessa</span>
       </a>
     </header>
