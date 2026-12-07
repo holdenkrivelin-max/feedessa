@@ -208,8 +208,8 @@ async function adminWaitlistPage() {
     const picked = new Set();
     const rows = d.rows.map((r) => {
       const cb = r.released ? null : h('input', { type: 'checkbox', 'aria-label': 'Select @' + r.username, onchange: (e) => { if (e.target.checked) picked.add(r.id); else picked.delete(r.id); } });
-      return h('tr', {}, h('td', {}, cb), h('td', {}, r.released ? '—' : '#' + r.position), h('td', {}, '@' + r.username), h('td', { class: 'small' }, r.email), h('td', {}, String(r.referrals)),
-        h('td', { class: 'small' }, r.released ? (r.joined ? 'Joined' : 'Released' + (r.code ? ' · ' + r.code : '')) : 'Waiting'));
+      return h('tr', {}, h('td', { class: 'wl-cb' }, cb), h('td', { 'data-label': 'Place' }, r.released ? '—' : '#' + r.position), h('td', { 'data-label': 'Username' }, '@' + r.username), h('td', { class: 'small', 'data-label': 'Email' }, r.email), h('td', { 'data-label': 'Links joined' }, String(r.referrals)),
+        h('td', { class: 'small', 'data-label': 'Status' }, r.released ? (r.joined ? 'Joined' : 'Released' + (r.code ? ' · ' + r.code : '')) : 'Waiting'));
     });
     const release = async (body) => { try { const r = await api('/admin/waitlist/release', { method: 'POST', body }); toast(`Released ${r.released}`); draw(); } catch (e) { toast(e.message); } };
     view.replaceChildren(
