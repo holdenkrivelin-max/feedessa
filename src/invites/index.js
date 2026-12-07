@@ -121,14 +121,14 @@ module.exports = (app) => {
 
   async function waitlistStatus(token) {
     if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{8,64}$/.test(token)) return null;
-    const w = await db.get('SELECT w.*, c.code, c.redeemed_by FROM waitlist w LEFT JOIN invite_codes c ON c.id = w.code_id WHERE w.token_hash = ?', [sha(token)]);
+    const w = await db.get('SELECT w.*, c.code, c.redeemed_at FROM waitlist w LEFT JOIN invite_codes c ON c.id = w.code_id WHERE w.token_hash = ?', [sha(token)]);
     if (!w) return null;
     const refs = (await db.get('SELECT COUNT(*)::int AS n FROM waitlist WHERE referred_by = ?', [w.id])).n;
     const out = { username: w.username, released: !!w.released_at, referrals: refs, shareUrl: null };
     out.shareUrl = `/?wl=${encodeURIComponent(token)}#/waitlist`;
     if (w.released_at) {
       out.code = w.code ? core.prettyCode(w.code) : null;
-      out.codeUsed = !!w.redeemed_by;
+      out.codeUsed = !!w.redeemed_at;
       out.joinUrl = w.code ? `/join/${core.prettyCode(w.code)}` : null;
     } else {
       const p = await db.get(`${POSITION_SQL} SELECT pos::int AS pos, (SELECT COUNT(*) FROM waiting)::int AS total FROM ranked WHERE id = ?`, [w.id]);
@@ -146,14 +146,14 @@ module.exports = (app) => {
   // ---------- admin waitlist ----------
   app.get('/api/admin/waitlist', admin, wrap(async (req, res) => {
     const rows = await db.all(`${POSITION_SQL.replace(') SELECT pos', ') SELECT pos')}
-      SELECT w.id, w.email, w.username, w.created_at, w.released_at, w.joined_user_id, c.code, c.redeemed_by, rk.pos, rk.refs
+      SELECT w.id, w.email, w.username, w.created_at, w.released_at, w.joined_user_id, c.code, c.redeemed_at, rk.pos, rk.refs
       FROM waitlist w LEFT JOIN invite_codes c ON c.id = w.code_id LEFT JOIN ranked rk ON rk.id = w.id
       ORDER BY (w.released_at IS NOT NULL), rk.pos NULLS LAST, w.created_at LIMIT 500`, []);
     res.json({
       waiting: rows.filter((r) => !r.released_at).length,
       released: rows.filter((r) => r.released_at).length,
       emailConfigured: false,
-      rows: rows.map((r) => ({ id: r.id, email: r.email, username: r.username, position: r.pos ? Number(r.pos) : null, referrals: Number(r.refs || 0), released: !!r.released_at, joined: !!r.joined_user_id, code: r.code ? core.prettyCode(r.code) : null, codeUsed: !!r.redeemed_by, createdAt: r.created_at })),
+      rows: rows.map((r) => ({ id: r.id, email: r.email, username: r.username, position: r.pos ? Number(r.pos) : null, referrals: Number(r.refs || 0), released: !!r.released_at, joined: !!r.joined_user_id, code: r.code ? core.prettyCode(r.code) : null, codeUsed: !!r.redeemed_at, createdAt: r.created_at })),
     });
   }));
 
