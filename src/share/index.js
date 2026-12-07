@@ -211,9 +211,11 @@ module.exports = (app) => {
   app.get('/og/card.png', wrap(async (req, res) => {
     const n = card.fromQuery(req.query);
     if (!n) return res.status(404).type('text').send('Not found');
-    const key = JSON.stringify(n);
+    card.setAvatarRenderer(require('../profilekit/og-avatar').avatarPng);
+    // A card with an avatar changes when the person changes their avatar, so those are rendered fresh.
+    const key = n.a ? null : JSON.stringify(n);
     let png = pngCache.get(key);
-    if (!png) { png = await card.render(n); if (pngCache.size > 200) pngCache.clear(); pngCache.set(key, png); }
+    if (!png) { png = await card.render(n); if (key) { if (pngCache.size > 200) pngCache.clear(); pngCache.set(key, png); } }
     res.set({ 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400', 'Cross-Origin-Resource-Policy': 'cross-origin' }).send(png);
   }));
 

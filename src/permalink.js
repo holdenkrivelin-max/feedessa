@@ -66,6 +66,7 @@ function page({ status = 200, title, description, canonical, image, body, large 
   <link rel="stylesheet" href="/css/theme.css">
   <link rel="stylesheet" href="/css/daily.css">
   <link rel="stylesheet" href="/css/share.css">
+  <link rel="stylesheet" href="/css/profile.css">
 </head>
 <body>
   <div class="shell permalink-page">
@@ -113,7 +114,7 @@ module.exports = (app) => {
       title,
       description,
       canonical: `${publicOrigin(req)}/p/${row.id}`,
-      og: { kicker: 'Shared post' + publisher, title: `A post from ${name}`, subtitle: `${at} on Feedessa. Post content stays in Feedessa for people who follow the source.` },
+      og: { kicker: 'Shared post' + publisher, title: `A post from ${name}`, subtitle: `${at} on Feedessa. Post content stays in Feedessa for people who follow the source.`, avatar: row.username },
       body: `<p class="kicker">Shared post</p>
         <h1>A post from ${esc(name)}</h1>
         <p class="tagline">Your Interests. Your Feed.</p>

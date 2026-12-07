@@ -73,7 +73,8 @@ async function render(n) {
     y += 40;
   }
   if (n.a && avatarPng) {
-    try { const av = await avatarPng(n.a, 150); if (av) layers.push({ input: av, top: H - 150 - 118, left: W - 80 - 150 - 20 }); } catch { /* card without avatar */ }
+    // Top-right of the card, clear of the brand (top-left), the text column and the "Join Feedessa" pill (bottom-right).
+    try { const av = await avatarPng(n.a, 160); if (av) layers.push({ input: av, top: 84, left: W - 80 - 160 }); } catch { /* card without avatar */ }
   }
   layers.push({ input: await text('Your Interests. Your Feed.', { size: 22, color: '#5b5249' }), top: H - 86, left: 80 });
   layers.push({ input: await text('Join Feedessa', { size: 22, bold: true, color: bandInk }), top: H - 106, left: W - 306 });

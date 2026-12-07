@@ -393,7 +393,7 @@ module.exports = (app) => {
       title: `${name} (@${u.username}) — digital tag on Feedessa`,
       description: `Follow @${u.username} on Feedessa. Your Interests. Your Feed.`,
       canonical: `${publicOrigin(req)}/u/${encodeURIComponent(u.username)}`,
-      og: { kicker: u.account_type === 'publisher' ? 'Publisher on Feedessa' : 'Profile on Feedessa', title: name, subtitle: `@${u.username} · follow them on Feedessa` },
+      og: { kicker: u.account_type === 'publisher' ? 'Publisher on Feedessa' : 'Profile on Feedessa', title: name, subtitle: `@${u.username} · follow them on Feedessa`, avatar: u.username },
       body: `<p class="kicker">Digital tag</p><h1>${esc(name)}</h1><p class="tagline">Your Interests. Your Feed.</p>
         <div class="card permalink-card"><div class="row gap"><img class="avatar pav" src="/avatar/${encodeURIComponent(u.username)}" alt="" width="40" height="40"><div><b>${esc(name)}</b><div class="muted small">@${esc(u.username)}${u.account_type === 'publisher' ? ' · Publisher' : ''}</div></div></div>
         <p class="muted" style="margin:.8rem 0 0">Their posts stay in Feedessa for people who follow them — never an algorithm.</p></div>
