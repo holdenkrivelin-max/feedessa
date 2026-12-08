@@ -58,7 +58,7 @@ async function categoryPage(params) {
     const list = h('div'); view.append(list);
     if (!d.posts.length) list.append(richEmpty({ compact: true, art: 'feed', title: 'No posts here yet', body: 'Be the first to post in this category — or follow it above and its posts will show up in your feed as soon as anyone writes one.', actions: [{ label: 'Write a post', href: '#/compose' }] }));
     d.posts.forEach((p) => list.append(postCard(p)));
-    beckP.then((b) => { if (b && beckSlot.isConnected) beckSlot.replaceChildren(...b.childNodes); }).catch(() => {});
+    beckP.then((b) => { if (b && beckSlot.isConnected) beckSlot.replaceChildren(b); }).catch(() => {});
     if (params.query.prompt) setTimeout(() => document.getElementById('topic-prompt')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 120);
     view.append(h('p', { class: 'small' }, h('a', { href: '#/control' }, d.category.hidden ? 'This category is hidden in your Feed Control.' : 'Hide this category from your feed →')));
   } catch (e) { view.replaceChildren(errBox(e)); }
