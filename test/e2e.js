@@ -126,7 +126,7 @@ async function photo(name, c1, c2, label, withGps = false) {
     await signUp(pB, 'bob'); log('bob signed up');
     await shot(pB, 'interest-picker');
     // onboarding polish: 10 rich tiles, live counter, 3-step progress
-    assert.equal(await pB.locator('.cat-tile').count(), 10); assert.equal(await pB.locator('.cat-tile svg.cat-ic').count(), 10); assert.equal(await pB.locator('.ob-st').count(), 3);
+    assert.equal(await pB.locator('.cat-tile').count(), 10); assert.equal(await pB.locator('.cat-tile svg.cat-ic').count(), 10); assert.equal(await pB.locator('.ob-st').count(), 4); // Interests, You, Follow, Avatar
     assert.ok(await pB.locator('.ob-count', { hasText: '0 of 10' }).count() === 1);
     await pB.getByRole('button', { name: 'Technology and innovation' }).click(); assert.equal(await pB.locator('.cat-tile[aria-pressed=true]').count(), 1); assert.ok(await pB.locator('.ob-count', { hasText: '1 of 10' }).count() === 1);
     await pB.getByRole('button', { name: 'Technology and innovation' }).click(); assert.equal(await pB.locator('.cat-tile[aria-pressed=true]').count(), 0);
