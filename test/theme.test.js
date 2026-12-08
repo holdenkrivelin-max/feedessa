@@ -67,12 +67,23 @@ t('generated category CSS and name map are in sync with src/category-colors.js',
   const css = read('public/css/categories.css');
   for (const c of CATS) { const s = shades(c.slug); assert.ok(css.includes(`--cat:${s.bg};--cat-ink:${s.ink}`), c.slug); }
 });
-t('brand images carry the bright1 revision everywhere, and the old graphite tag is gone', () => {
-  for (const f of ['public/js/components.js', 'src/permalink.js', 'src/safety/pages.js', 'public/manifest.webmanifest']) { assert.ok(/bright1/.test(read(f)), f); assert.ok(!/graphite1/.test(read(f)), f); }
+t('brand images carry the color1 revision everywhere, and the old graphite tag is gone', () => {
+  for (const f of ['public/js/components.js', 'src/permalink.js', 'src/safety/pages.js', 'public/manifest.webmanifest']) { assert.ok(/color1/.test(read(f)), f); assert.ok(!/bright1|graphite1/.test(read(f)), f); }
 });
-t('the brand mark is the gold spiral (a rich, mostly-gold icon, not the flat monogram)', () => {
+t('the brand mark is the colourful spiral (many hues on a black tile, not the flat monogram), and the maskable icons exist', () => {
   const sharp = require('sharp');
-  return sharp(path.join(ROOT, 'public/brand/icon-512.png')).stats().then((st) => { const [r, g, b] = st.channels.map((c) => c.mean); assert.ok(r > b * 1.6 && r > 60, `mean rgb ${r.toFixed(0)},${g.toFixed(0)},${b.toFixed(0)} should read gold`); });
+  const man = JSON.parse(read('public/manifest.webmanifest'));
+  for (const size of ['192x192', '512x512']) assert.ok(man.icons.some((i) => i.purpose === 'maskable' && i.sizes === size && fs.existsSync(path.join(ROOT, 'public', i.src.split('?')[0]))), 'maskable ' + size);
+  return sharp(path.join(ROOT, 'public/brand/icon-512.png')).resize(128, 128).raw().toBuffer().then((buf) => {
+    const hues = new Set();
+    for (let i = 0; i < buf.length; i += 3) {
+      const r = buf[i] / 255, g = buf[i + 1] / 255, b = buf[i + 2] / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+      if (mx < 0.2 || d / mx < 0.35) continue;
+      let h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+      hues.add(Math.floor(((h * 60 + 360) % 360) / 30));
+    }
+    assert.ok(hues.size >= 6, `expected a multicolour mark, found ${hues.size} hue buckets`);
+  });
 });
 t('gold is the brand mark only: --gold is used for the logo and wordmark, never as a theme colour', () => {
   for (const f of fs.readdirSync(path.join(ROOT, 'public/css'))) {

@@ -17,16 +17,28 @@
   ],
   "icons": [
     {
-      "src": "/brand/icon-192.png?r=bright1",
+      "src": "/brand/icon-192.png?r=color1",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/brand/icon-512.png?r=bright1",
+      "src": "/brand/icon-512.png?r=color1",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
+    },
+    {
+      "src": "/brand/icon-192-maskable.png?r=color1",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/brand/icon-512-maskable.png?r=color1",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ],
   "shortcuts": [
@@ -35,7 +47,7 @@
       "url": "/#/compose",
       "icons": [
         {
-          "src": "/brand/icon-192.png?r=bright1",
+          "src": "/brand/icon-192.png?r=color1",
           "sizes": "192x192"
         }
       ]
@@ -45,7 +57,7 @@
       "url": "/#/search",
       "icons": [
         {
-          "src": "/brand/icon-192.png?r=bright1",
+          "src": "/brand/icon-192.png?r=color1",
           "sizes": "192x192"
         }
       ]

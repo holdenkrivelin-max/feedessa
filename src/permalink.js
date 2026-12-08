@@ -27,7 +27,7 @@ function page({ status = 200, title, description, canonical, image, body, large 
     const origin = publicOrigin(req);
     const url = canonical || `${origin}${req.path}`;
     if (og && !image) { image = card.cardUrl(origin, cat && !og.cat ? { ...og, cat } : og); large = true; }
-    const img = image || `${origin}/brand/icon-512.png?r=bright1`;
+    const img = image || `${origin}/brand/icon-512.png?r=color1`;
     // Keep the sharer's ?ref= on every join link so attribution survives the trip to the sign-up form.
     const ref = req.shareRef && req.shareRef.username;
     if (ref) body = String(body).replaceAll('href="/#/auth"', `href="/?ref=${encodeURIComponent(ref)}#/auth"`);
@@ -58,8 +58,8 @@ function page({ status = 200, title, description, canonical, image, body, large 
   <meta name="twitter:title" content="${esc(title)}">
   <meta name="twitter:description" content="${esc(desc)}">
   <meta name="twitter:image" content="${esc(img)}">
-  <link rel="icon" type="image/png" sizes="32x32" href="/brand/favicon-32.png?r=bright1">
-  <link rel="apple-touch-icon" sizes="180x180" href="/brand/favicon-180.png?r=bright1">
+  <link rel="icon" type="image/png" sizes="32x32" href="/brand/favicon-32.png?r=color1">
+  <link rel="apple-touch-icon" sizes="180x180" href="/brand/favicon-180.png?r=color1">
   <link rel="stylesheet" href="/css/app.css">
   <link rel="stylesheet" href="/css/showcase.css">
   <link rel="stylesheet" href="/css/categories.css">
@@ -72,7 +72,7 @@ function page({ status = 200, title, description, canonical, image, body, large 
   <div class="shell permalink-page">
     <header class="topbar">
       <a class="brand" href="/">
-        <img class="mark" src="/brand/icon-192.png?r=bright1" width="34" height="34" alt="">
+        <img class="mark" src="/brand/icon-192.png?r=color1" width="34" height="34" alt="">
         <span class="brand-name">Feedessa</span>
       </a>
     </header>

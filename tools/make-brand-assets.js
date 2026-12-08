@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Generates every Feedessa brand image from the original gold spiral logo (assets/brand/spiral-1024.png).
+// Generates every Feedessa brand image from the colourful spiral logo (assets/brand/spiral-color-1024.png).
 //   node tools/make-brand-assets.js          (needs devDependencies: playwright-core + sharp, and Chrome at $CHROME or /usr/bin/google-chrome)
 // The spiral is the gold-on-black original; app icons are full-bleed black squares (iOS and Android apply their own rounding),
 // while the full logo, splash screens and in-app tiles sit on the Bright theme's cream paper with the spiral in a rounded black tile.
@@ -10,7 +10,9 @@ const path = require('path');
 const sharp = require('sharp');
 const { chromium } = require('playwright-core');
 const { PAPER } = require('../src/category-colors');
-const SRC = path.join(__dirname, '..', 'assets', 'brand', 'spiral-1024.png');
+// Colourful spiral: the gold original recoloured so the stroke flows through the ten category colours (tools/make-color-spiral.py).
+// The gold original is kept in assets/brand/archive-gold/.
+const SRC = path.join(__dirname, '..', 'assets', 'brand', 'spiral-color-1024.png');
 const OUT = path.join(__dirname, '..', 'public', 'brand');
 const SPLASH = [[1290, 2796], [1179, 2556], [1284, 2778], [1170, 2532], [1125, 2436], [1242, 2688], [828, 1792], [750, 1334], [1668, 2388], [1536, 2048], [2048, 2732]];
 const SERIF = "Georgia,'Times New Roman','Liberation Serif','DejaVu Serif',serif";
@@ -30,6 +32,13 @@ const dataUri = (buf) => 'data:image/png;base64,' + buf.toString('base64');
   await sharp(m512).webp({ quality: 92 }).toFile(path.join(OUT, 'logo-mark.webp'));
   for (const [name, size] of [['favicon-180.png', 180], ['icon-192.png', 192], ['favicon-32.png', 32]]) fs.writeFileSync(path.join(OUT, name), await square(size));
   await sharp(path.join(OUT, 'icon-192.png')).webp({ quality: 92 }).toFile(path.join(OUT, 'icon-192.webp'));
+  // maskable icons (Android adaptive icons crop to a circle/squircle): the spiral scaled to 76% on a full-bleed black square
+  for (const size of [192, 512]) {
+    const inner = Math.round(size * 0.76), pad = Math.round((size - inner) / 2);
+    const buf = await sharp({ create: { width: size, height: size, channels: 3, background: '#000000' } })
+      .composite([{ input: await square(inner), left: pad, top: pad }]).png({ compressionLevel: 9 }).toBuffer();
+    fs.writeFileSync(path.join(OUT, `icon-${size}-maskable.png`), buf);
+  }
 
   const browser = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--no-sandbox'] });
   const shot = async (html, w, h, dsf = 1) => {
