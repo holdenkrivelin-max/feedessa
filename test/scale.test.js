@@ -2,6 +2,7 @@
 // Postgres job queue (SKIP LOCKED, retries, dedupe), counters under concurrency, realtime SSE, caching,
 // compression, health/readiness. Own throwaway Postgres + servers; synthetic users exist only in that temp DB.
 const { spawn } = require('child_process');
+const harness = require('./harness');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -11,7 +12,7 @@ const sharp = require('sharp');
 const devpg = require('../tools/dev-postgres');
 
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'feedessa-scale-test-'));
-const PORT = 4100 + Math.floor(Math.random() * 400);
+let PORT;
 const results = { pass: 0, fail: 0 };
 async function t(name, fn) { try { await fn(); results.pass++; console.log('  ✓', name); } catch (e) { results.fail++; console.log('  ✗', name, '\n    ', e && e.stack ? e.stack.split('\n').slice(0, 3).join('\n     ') : e); } }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -36,9 +37,11 @@ class Client {
 (async () => {
   let DB_URL = process.env.TEST_DATABASE_URL; let ownPg = false;
   if (!DB_URL) { const pg = devpg.start(TMP + '/pg', await devpg.freePort(54500, 55900)); await pg.ensureDb(); DB_URL = pg.url; ownPg = true; }
-  const baseEnv = { ...process.env, DATABASE_URL: DB_URL, DATA_DIR: TMP + '/data', UPLOAD_DIR: TMP + '/uploads', UPLOAD_TMP_DIR: TMP + '/tmpup', GEOCODER_DISABLED: '1', SOURCES_FETCH_DISABLED: '1', SESSION_SECRET: 'scale-secret-scale-secret', SUPABASE_URL: '', SUPABASE_SERVICE_ROLE_KEY: '', SUPABASE_BUCKET: '', TRUST_PROXY: '1', LOG_LEVEL: 'warn' };
+  PORT = await harness.freePorts(1);
+  const baseEnv = harness.cleanEnv({ DATABASE_URL: DB_URL, DATA_DIR: TMP + '/data', UPLOAD_DIR: TMP + '/uploads', UPLOAD_TMP_DIR: TMP + '/tmpup', GEOCODER_DISABLED: '1', SOURCES_FETCH_DISABLED: '1', SESSION_SECRET: 'scale-secret-scale-secret', SUPABASE_URL: '', SUPABASE_SERVICE_ROLE_KEY: '', SUPABASE_BUCKET: '', TRUST_PROXY: '1', LOG_LEVEL: 'warn' });
   fs.mkdirSync(TMP + '/tmpup', { recursive: true });
   const procs = [];
+  let realtimeOffPort;
   const spawnServer = async (port, extra = {}) => {
     const p = spawn('node', ['src/server.js'], { cwd: path.join(__dirname, '..'), env: { ...baseEnv, PORT: port, ...extra }, stdio: ['ignore', 'pipe', 'pipe'] });
     p.log = ''; p.stdout.on('data', (d) => (p.log += d)); p.stderr.on('data', (d) => (p.log += d));
@@ -225,7 +228,7 @@ class Client {
 
     console.log('Rate limits');
     await t('per-user write limit (memory store) with RateLimit headers and Retry-After', async () => {
-      const P2 = PORT + 1; await spawnServer(P2, { API_WRITE_RATE_PER_MIN: '5', JOBS_WORKER: '0', REALTIME: 'off' });
+      realtimeOffPort = await harness.freePorts(1); const P2 = realtimeOffPort; await spawnServer(P2, { API_WRITE_RATE_PER_MIN: '5', JOBS_WORKER: '0', REALTIME: 'off' });
       const X = new Client(`http://127.0.0.1:${P2}`); X.cookie = A.cookie; X.ip = A.ip;
       let last; for (let i = 0; i < 7; i++) last = await X.post('/api/becka/dismiss', { key: 'k' + i });
       assert.equal(last.status, 429); assert.ok(Number(last.headers.get('retry-after')) >= 1); assert.equal(last.headers.get('ratelimit-limit'), '5');
@@ -233,7 +236,7 @@ class Client {
       const Y = new Client(`http://127.0.0.1:${P2}`); Y.cookie = B.cookie; assert.equal((await Y.post('/api/becka/dismiss', { key: 'y' })).status, 200, 'other users unaffected');
     });
     await t('shared Postgres store: two instances share one sign-in budget', async () => {
-      const P3 = PORT + 2; const P4 = PORT + 3;
+      const [P3, P4] = await harness.freePorts(2);
       await spawnServer(P3, { RATE_LIMIT_STORE: 'postgres', JOBS_WORKER: '0', REALTIME: 'off' }); await spawnServer(P4, { RATE_LIMIT_STORE: 'postgres', JOBS_WORKER: '0', REALTIME: 'off' });
       const ip = '203.0.113.77'; let codes = [];
       for (let i = 0; i < 12; i++) { const r = await fetch(`http://127.0.0.1:${i % 2 ? P3 : P4}/api/auth/signin`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-for': ip }, body: JSON.stringify({ identifier: 'nobody', password: 'x' }) }); codes.push(r.status); }
@@ -261,7 +264,7 @@ class Client {
       la.close(); lc.close();
     });
     await t('realtime off → 503 with a polling hint', async () => {
-      const r = await fetch(`http://127.0.0.1:${PORT + 1}/api/stream`, { headers: { cookie: A.cookie } }); assert.equal(r.status, 503); assert.equal((await r.json()).fallback, 'poll');
+      const r = await fetch(`http://127.0.0.1:${realtimeOffPort}/api/stream`, { headers: { cookie: A.cookie } }); assert.equal(r.status, 503); assert.equal((await r.json()).fallback, 'poll');
     });
 
     console.log('HTTP: caching, compression, health, headers');
@@ -297,7 +300,7 @@ class Client {
       const api = await A.get('/api/me'); assert.equal(api.headers.get('cache-control'), 'private, no-store', 'API responses are never cached by shared caches');
     });
     await t('graceful shutdown: SIGTERM drains and exits 0', async () => {
-      const P5 = PORT + 4; const p = await spawnServer(P5, { JOBS_WORKER: '1' });
+      const P5 = await harness.freePorts(1); const p = await spawnServer(P5, { JOBS_WORKER: '1' });
       const code = await new Promise((resolve) => { p.on('exit', resolve); p.kill('SIGTERM'); });
       assert.equal(code, 0, p.log);
     });

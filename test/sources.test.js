@@ -3,6 +3,7 @@
 // add-by-URL autodiscovery, saving items, and "who should I follow for X" from Becka and Beck.
 // A local fixture server stands in for every publisher (no internet); its own throwaway Postgres + server.
 const { spawn } = require('child_process');
+const harness = require('./harness');
 const http = require('http');
 const fs = require('fs');
 const os = require('os');
@@ -15,8 +16,8 @@ const kb = require('../src/knowledge');
 const CATEGORIES = require('../src/categories');
 
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'feedessa-sources-test-'));
-const PORT = 5200 + Math.floor(Math.random() * 300);
-const BASE = `http://127.0.0.1:${PORT}`;
+let PORT;
+let BASE;
 const results = { pass: 0, fail: 0 };
 async function t(name, fn) { try { await fn(); results.pass++; console.log('  ✓', name); } catch (e) { results.fail++; console.log('  ✗', name, '\n    ', e && e.stack ? e.stack.split('\n').slice(0, 5).join('\n     ') : e); } }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -147,9 +148,10 @@ const fixture = http.createServer((req, res) => {
   await new Promise((r) => fixture.listen(0, '127.0.0.1', r));
   const FX = `http://127.0.0.1:${fixture.address().port}`;
   const pg = devpg.start(TMP + '/pg', await devpg.freePort(54500, 55900)); await pg.ensureDb();
-  const env = { ...process.env, PORT: String(PORT), DATABASE_URL: pg.url, DATA_DIR: TMP + '/data', UPLOAD_DIR: TMP + '/uploads', UPLOAD_TMP_DIR: TMP + '/tmpup',
+  PORT = await harness.freePorts(1); BASE = `http://127.0.0.1:${PORT}`;
+  const env = harness.cleanEnv({ PORT: String(PORT), DATABASE_URL: pg.url, DATA_DIR: TMP + '/data', UPLOAD_DIR: TMP + '/uploads', UPLOAD_TMP_DIR: TMP + '/tmpup',
     GEOCODER_DISABLED: '1', VISION_API_KEY: '', BECKA_AI_API_KEY: '', SESSION_SECRET: 'src-secret-src-secret', SUPABASE_URL: '', SUPABASE_SERVICE_ROLE_KEY: '', SUPABASE_BUCKET: '',
-    LOG_LEVEL: 'error', RATE_LIMIT_DISABLED: '1', FEED_TEST_LOOPBACK: '1', SOURCES_SCHEDULER: '0', SOURCES_FETCH_DISABLED: '' };
+    LOG_LEVEL: 'error', RATE_LIMIT_DISABLED: '1', FEED_TEST_LOOPBACK: '1', SOURCES_SCHEDULER: '0', SOURCES_FETCH_DISABLED: '' });
   fs.mkdirSync(TMP + '/tmpup', { recursive: true });
   const { Pool } = require('pg');
   const pool = new Pool({ connectionString: pg.url, max: 2 });

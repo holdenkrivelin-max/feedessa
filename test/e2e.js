@@ -1,6 +1,7 @@
 // End-to-end browser test (phone viewport). Spawns its own server + throwaway Postgres; never touches real data.
 //   node test/e2e.js            (CHROME=/path/to/chrome, SHOTS=/dir for screenshots)
 const { spawn } = require('child_process');
+const harness = require('./harness');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -28,6 +29,7 @@ async function photo(name, c1, c2, label, withGps = false) {
 
 (async () => {
   const pg = devpg.start(TMP + '/pg', await devpg.freePort(54500, 55900)); await pg.ensureDb();
+  PORT = await harness.freePorts(1);
   // Offline stand-in for OpenStreetMap (Nominatim + Overpass) so Beck's place flow is tested without the network.
   const osm = require('http').createServer((req, res) => { const ch = []; req.on('data', (c) => ch.push(c)); req.on('end', () => {
     const j = (x) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(x)); };
@@ -37,8 +39,8 @@ async function photo(name, c1, c2, label, withGps = false) {
     res.writeHead(404); res.end(); }); });
   await new Promise((r) => osm.listen(0, '127.0.0.1', r));
   fs.mkdirSync(TMP + '/tmpup');
-  PORT = await devpg.freePort(46000, 47000); BASE = `http://127.0.0.1:${PORT}`;
-  const srv = spawn('node', ['src/server.js'], { cwd: path.join(__dirname, '..'), env: { ...process.env, PORT, DATABASE_URL: pg.url, DATA_DIR: TMP + '/data', UPLOAD_DIR: TMP + '/uploads', UPLOAD_TMP_DIR: TMP + '/tmpup', GEOCODER_DISABLED: '', NOMINATIM_URL: `http://127.0.0.1:${osm.address().port}`, OVERPASS_URL: `http://127.0.0.1:${osm.address().port}/interpreter`, PHOTON_URL: '', GEOCODER_CONTACT: 'e2e@example.test', BECKA_AI_API_KEY: '', SOURCES_FETCH_DISABLED: '1', SESSION_SECRET: 'e2e-secret-e2e-secret', SUPABASE_URL: '' }, stdio: ['ignore', 'pipe', 'pipe'] });
+  PORT = await harness.freePorts(1); BASE = `http://127.0.0.1:${PORT}`;
+  const srv = spawn('node', ['src/server.js'], { cwd: path.join(__dirname, '..'), env: harness.cleanEnv({ PORT, DATABASE_URL: pg.url, DATA_DIR: TMP + '/data', UPLOAD_DIR: TMP + '/uploads', UPLOAD_TMP_DIR: TMP + '/tmpup', GEOCODER_DISABLED: '', NOMINATIM_URL: `http://127.0.0.1:${osm.address().port}`, OVERPASS_URL: `http://127.0.0.1:${osm.address().port}/interpreter`, PHOTON_URL: '', GEOCODER_CONTACT: 'e2e@example.test', BECKA_AI_API_KEY: '', SOURCES_FETCH_DISABLED: '1', SESSION_SECRET: 'e2e-secret-e2e-secret', SUPABASE_URL: '' }), stdio: ['ignore', 'pipe', 'pipe'] });
   let slog = ''; srv.stdout.on('data', (d) => (slog += d)); srv.stderr.on('data', (d) => (slog += d));
   for (let i = 0; i < 100; i++) { try { if ((await fetch(BASE + '/healthz')).ok) break; } catch { /* wait */ } await new Promise((r) => setTimeout(r, 150)); }
   const browser = await chromium.launch({ executablePath: CHROME, args: ['--no-sandbox'] });

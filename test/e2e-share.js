@@ -4,6 +4,7 @@
 // ?ref= carried through sign-up so the sharer is credited, and "Your reach" on Profile.
 // Own server + throwaway Postgres: every person below exists only in that temp DB.   node test/e2e-share.js
 const { spawn } = require('child_process');
+const harness = require('./harness');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -14,9 +15,9 @@ const devpg = require('../tools/dev-postgres');
 
 const SHOTS = process.env.SHOTS || '/workspace/feedessa-shots/share';
 const CHROME = process.env.CHROME || '/usr/bin/google-chrome';
-const PORT = 4400 + Math.floor(Math.random() * 300);
+let PORT;
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'feedessa-e2e-share-'));
-const BASE = `http://127.0.0.1:${PORT}`;
+let BASE;
 const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
 fs.mkdirSync(SHOTS, { recursive: true });
 const problems = [];
@@ -26,8 +27,9 @@ const NATIVE = "(() => { window.__shared = []; Object.defineProperty(navigator, 
 
 (async () => {
   const pgs = devpg.start(TMP + '/pg', await devpg.freePort(54500, 55900)); await pgs.ensureDb();
+  PORT = await harness.freePorts(1); BASE = `http://127.0.0.1:${PORT}`;
   fs.mkdirSync(TMP + '/tmpup');
-  const srv = spawn('node', ['src/server.js'], { cwd: path.join(__dirname, '..'), env: { ...process.env, NODE_ENV: 'test', PORT, DATABASE_URL: pgs.url, DATA_DIR: TMP + '/data', UPLOAD_DIR: TMP + '/uploads', UPLOAD_TMP_DIR: TMP + '/tmpup', SESSION_SECRET: 'e2e-share-secret-xyz', SUPABASE_URL: '', SOURCES_FETCH_DISABLED: '1', RATE_LIMIT_DISABLED: '1', GEOCODER_DISABLED: '1', PUBLIC_URL: BASE, LOG_LEVEL: 'error' }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const srv = spawn('node', ['src/server.js'], { cwd: path.join(__dirname, '..'), env: harness.cleanEnv({ NODE_ENV: 'test', PORT, DATABASE_URL: pgs.url, DATA_DIR: TMP + '/data', UPLOAD_DIR: TMP + '/uploads', UPLOAD_TMP_DIR: TMP + '/tmpup', SESSION_SECRET: 'e2e-share-secret-xyz', SUPABASE_URL: '', SOURCES_FETCH_DISABLED: '1', RATE_LIMIT_DISABLED: '1', GEOCODER_DISABLED: '1', PUBLIC_URL: BASE, LOG_LEVEL: 'error' }), stdio: ['ignore', 'pipe', 'pipe'] });
   let slog = ''; srv.stdout.on('data', (d) => (slog += d)); srv.stderr.on('data', (d) => (slog += d));
   let up = false;
   for (let i = 0; i < 300 && !up; i++) { try { up = (await fetch(BASE + '/healthz')).ok; } catch { /* wait */ } if (!up) await new Promise((r) => setTimeout(r, 150)); }

@@ -2,6 +2,7 @@
 // live daily standings, opt-in "near you" alerts, week in review (+ public permalink and image).
 // Own throwaway Postgres + server; every user here exists only in that temp DB.
 const { spawn } = require('child_process');
+const harness = require('./harness');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -9,8 +10,8 @@ const assert = require('assert');
 const devpg = require('../tools/dev-postgres');
 
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'feedessa-daily-test-'));
-const PORT = 5000 + Math.floor(Math.random() * 400);
-const BASE = `http://127.0.0.1:${PORT}`;
+let PORT;
+let BASE;
 const results = { pass: 0, fail: 0 };
 async function t(name, fn) { try { await fn(); results.pass++; console.log('  ✓', name); } catch (e) { results.fail++; console.log('  ✗', name, '\n    ', e && e.stack ? e.stack.split('\n').slice(0, 4).join('\n     ') : e); } }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -43,9 +44,10 @@ async function user(name) {
 
 (async () => {
   const pg = devpg.start(TMP + '/pg', await devpg.freePort(54500, 55900)); await pg.ensureDb();
-  const env = { ...process.env, PORT: String(PORT), DATABASE_URL: pg.url, DATA_DIR: TMP + '/data', UPLOAD_DIR: TMP + '/uploads', UPLOAD_TMP_DIR: TMP + '/tmpup',
+  PORT = await harness.freePorts(1); BASE = `http://127.0.0.1:${PORT}`;
+  const env = harness.cleanEnv({ PORT: String(PORT), DATABASE_URL: pg.url, DATA_DIR: TMP + '/data', UPLOAD_DIR: TMP + '/uploads', UPLOAD_TMP_DIR: TMP + '/tmpup',
     GEOCODER_DISABLED: '1', VISION_API_KEY: '', BECKA_AI_API_KEY: '', SESSION_SECRET: 'daily-secret-daily-secret', SUPABASE_URL: '', SUPABASE_SERVICE_ROLE_KEY: '', SUPABASE_KEY: '', SUPABASE_BUCKET: '',
-    TRUST_PROXY: '1', LOG_LEVEL: 'error', RATE_LIMIT_DISABLED: '1', VAPID_PUBLIC_KEY: '', VAPID_PRIVATE_KEY: '', JOB_POLL_MS: '200' };
+    TRUST_PROXY: '1', LOG_LEVEL: 'error', RATE_LIMIT_DISABLED: '1', VAPID_PUBLIC_KEY: '', VAPID_PRIVATE_KEY: '', JOB_POLL_MS: '200' });
   fs.mkdirSync(TMP + '/tmpup', { recursive: true });
   const srv = spawn('node', ['src/server.js'], { cwd: path.join(__dirname, '..'), env, stdio: ['ignore', 'pipe', 'pipe'] });
   srv.log = ''; srv.stdout.on('data', (d) => (srv.log += d)); srv.stderr.on('data', (d) => (srv.log += d));
