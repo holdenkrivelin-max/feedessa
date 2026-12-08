@@ -67,8 +67,8 @@ t('generated category CSS and name map are in sync with src/category-colors.js',
   const css = read('public/css/categories.css');
   for (const c of CATS) { const s = shades(c.slug); assert.ok(css.includes(`--cat:${s.bg};--cat-ink:${s.ink}`), c.slug); }
 });
-t('brand images carry the color1 revision everywhere, and the old graphite tag is gone', () => {
-  for (const f of ['public/js/components.js', 'src/permalink.js', 'src/safety/pages.js', 'public/manifest.webmanifest']) { assert.ok(/color1/.test(read(f)), f); assert.ok(!/bright1|graphite1/.test(read(f)), f); }
+t('brand images carry the color2 revision everywhere, and the old graphite tag is gone', () => {
+  for (const f of ['public/js/components.js', 'src/permalink.js', 'src/safety/pages.js', 'public/manifest.webmanifest']) { assert.ok(/color2/.test(read(f)), f); assert.ok(!/bright1|graphite1/.test(read(f)), f); }
 });
 t('the brand mark is the colourful spiral (many hues on a black tile, not the flat monogram), and the maskable icons exist', () => {
   const sharp = require('sharp');

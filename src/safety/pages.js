@@ -25,8 +25,8 @@ function layout(req, res, { title, description, body }) {
   <meta property="og:site_name" content="Feedessa">
   <meta property="og:title" content="${esc(title)}">
   <meta property="og:description" content="${esc(description)}">
-  <link rel="icon" type="image/png" sizes="32x32" href="/brand/favicon-32.png?r=color1">
-  <link rel="apple-touch-icon" sizes="180x180" href="/brand/favicon-180.png?r=color1">
+  <link rel="icon" type="image/png" sizes="32x32" href="/brand/favicon-32.png?r=color2">
+  <link rel="apple-touch-icon" sizes="180x180" href="/brand/favicon-180.png?r=color2">
   <link rel="stylesheet" href="/css/app.css">
   <link rel="stylesheet" href="/css/theme.css">
   <link rel="stylesheet" href="/css/safety.css">
@@ -34,7 +34,7 @@ function layout(req, res, { title, description, body }) {
 <body>
   <div class="shell doc-page">
     <header class="topbar">
-      <a class="brand" href="/"><img class="mark" src="/brand/icon-192.png?r=color1" width="34" height="34" alt=""><span class="brand-name">Feedessa</span></a>
+      <a class="brand" href="/"><img class="mark" src="/brand/icon-192.png?r=color2" width="34" height="34" alt=""><span class="brand-name">Feedessa</span></a>
       <nav class="doc-nav" aria-label="Safety pages"><a href="/conduct"${req.path === '/conduct' ? ' aria-current="page"' : ''}>Code of Conduct</a><a href="/safety"${req.path === '/safety' ? ' aria-current="page"' : ''}>Safety</a></nav>
     </header>
     <main id="main">${body}</main>
