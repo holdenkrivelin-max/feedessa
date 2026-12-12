@@ -13,6 +13,7 @@ route('/auth', async (p) => { if (F.me) { return go(F.me.onboarded ? '#/' : '#/o
 route('/tour', tourPage);
 route('/onboarding', async (p) => { if (!F.me) { try { await refreshMe(); } catch { return go('#/auth'); } } if (F.me.onboarded && !p.query.redo) return go('#/'); onboardingPage(p); });
 route('/', needAuth(() => feedPage()));
+route('/feed', needAuth(() => feedTabPage()));
 route('/compose', needAuth(() => composePage()));
 route('/discover', needAuth(discoverPage));
 route('/search', needAuth(searchPage));

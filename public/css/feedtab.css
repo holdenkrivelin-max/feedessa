@@ -1,0 +1,12 @@
+.feedtab-root .ft-head h1{margin:.2rem 0 .1rem}
+.ft-following{display:flex;flex-wrap:wrap;gap:.35rem;align-items:center;margin:.6rem 0 .9rem}
+.ft-chip{font-size:.8rem;padding:.2rem .55rem}
+.ft-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.7rem}
+.ft-item{padding:.75rem .85rem}
+.ft-link{display:flex;gap:.75rem;text-decoration:none;color:inherit}
+.ft-img{width:88px;height:88px;object-fit:cover;border-radius:10px;flex:none;background:var(--raised)}
+.ft-body{min-width:0;flex:1}
+.ft-title{font-size:1rem;line-height:1.3;margin:.2rem 0}
+.ft-ex{margin:.2rem 0 0;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ft-why{margin-top:.45rem;border-top:1px solid var(--line);padding-top:.4rem}
+.bottomnav.six{grid-template-columns:1fr 1fr 1fr 76px 1fr 1fr}

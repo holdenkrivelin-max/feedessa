@@ -38,8 +38,8 @@ function shell(content, active) {
   msgTab.append(h('span', { class: 'badge hidden', id: 'msg-badge', 'aria-label': 'unread messages' }));
   const search = h('a', { class: 'iconbtn' + (active === 'search' ? ' on' : ''), href: '#/search', 'aria-label': 'Search', title: 'Search' }, icon('search'));
   search.querySelector('svg').style.cssText = 'width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.9';
-  const nav = h('nav', { class: 'bottomnav', 'aria-label': 'Main' },
-    tab('#/', 'home', 'Home', 'home'), tab('#/discover', 'discover', 'Discover', 'discover'),
+  const nav = h('nav', { class: 'bottomnav six', 'aria-label': 'Main' },
+    tab('#/', 'home', 'Home', 'home'), tab('#/feed', 'news', 'Feed', 'feed'), tab('#/discover', 'discover', 'Discover', 'discover'),
     h('button', { class: 'capture-btn', 'aria-label': 'Capture', onclick: () => openCapture() }, icon('camera'), h('span', { class: 'capture-label' }, 'Capture')),
     msgTab, tab('#/profile', 'user', 'Profile', 'profile'));
   const root = h('div', { class: 'shell' },
